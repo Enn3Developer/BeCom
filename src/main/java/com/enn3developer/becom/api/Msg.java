@@ -181,8 +181,13 @@ public final class Msg<T> {
         return Value.table("type", type, "key", key);
     }
 
-    /** @throws IllegalArgumentException when it isn't one of the app's own, as {@code what} needs */
-    void requireOwn(String what) {
+    /**
+     * Checks it's one of the app's own messages, as what sends it ({@code what}: a widget's field, an effect's result,
+     * a timer) needs.
+     *
+     * @throws IllegalArgumentException when it's an inbox message
+     */
+    public void requireOwn(String what) {
         if (tree != Tree.ON) throw new IllegalArgumentException(
             what + " sends one of the app's own messages: " + type + " is an inbox." + tree.word() + " message");
     }
