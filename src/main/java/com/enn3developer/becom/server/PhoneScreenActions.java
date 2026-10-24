@@ -302,8 +302,8 @@ public final class PhoneScreenActions {
                     .version(),
                 offer.author(),
                 offer.where(),
-                offer.source()
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8).length,
+                offer.files()
+                    .size(),
                 offer.manifest()
                     .uses(),
                 offer.manifest()

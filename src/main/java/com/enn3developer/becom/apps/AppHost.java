@@ -18,6 +18,7 @@ import com.enn3developer.becom.data.AppsSavedData;
 import com.enn3developer.becom.item.ItemCarriedPhone;
 import com.enn3developer.becom.logic.Tunables;
 import com.enn3developer.becom.logic.app.AppManifest;
+import com.enn3developer.becom.logic.app.AppPackage;
 import com.enn3developer.becom.logic.app.AppTree;
 import com.enn3developer.becom.logic.app.PhoneApps;
 import com.enn3developer.becom.logic.call.CallBook;
@@ -218,10 +219,10 @@ public final class AppHost {
     // region Installs
 
     /** Installs an app on phone {@code number}, as {@link PhoneApps#install} says. */
-    PhoneApps.Installed install(int number, String source, String author, PhoneApps.Origin origin) {
+    PhoneApps.Installed install(int number, AppPackage files, String author, PhoneApps.Origin origin) {
         return data.get()
             .apps(number)
-            .install(source, author, origin);
+            .install(files, author, origin);
     }
 
     /** Tells the phone's OS to drop an app it may have loaded: it was installed again or updated. */
@@ -242,9 +243,12 @@ public final class AppHost {
         return net.signal(number);
     }
 
+    /** An installed app's main.lua, which BeCom OS runs. */
     String source(int number, String id) {
         PhoneApps.App app = app(number, id);
-        return app == null ? null : app.source();
+        return app == null ? null
+            : app.files()
+                .main();
     }
 
     void show(int number, String id, List<AppTree.Widget> widgets) {

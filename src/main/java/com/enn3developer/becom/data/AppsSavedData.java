@@ -1,5 +1,6 @@
 package com.enn3developer.becom.data;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -13,12 +14,13 @@ import net.minecraftforge.common.util.Constants;
 
 import com.enn3developer.becom.logic.app.AppLimits;
 import com.enn3developer.becom.logic.app.AppManifest;
+import com.enn3developer.becom.logic.app.AppPackage;
 import com.enn3developer.becom.logic.app.AppStore;
 import com.enn3developer.becom.logic.app.PhoneApps;
 
 /**
  * Phone apps, kept with the Overworld: every phone's installed Lua apps and their settings, and the server-wide App
- * Store. An app's source is kept here, not on the phone's own storage, so a phone's OpenComputers machine can stop
+ * Store. An app's files are kept here, not on the phone's own storage, so a phone's OpenComputers machine can stop
  * whenever it's put away and lose nothing.
  */
 public final class AppsSavedData extends WorldSavedData {
@@ -111,12 +113,13 @@ public final class AppsSavedData extends WorldSavedData {
             NBTTagList installed = phone.getTagList("apps", Constants.NBT.TAG_COMPOUND);
             for (int j = 0; j < installed.tagCount(); j++) {
                 NBTTagCompound tag = installed.getCompoundTagAt(j);
-                AppManifest manifest = AppManifest.parse(source(tag));
+                AppPackage files = files(tag);
+                AppManifest manifest = AppManifest.parse(files.main());
                 if (manifest == null) continue;
                 apps.restore(
                     new PhoneApps.App(
                         manifest,
-                        source(tag),
+                        files,
                         tag.getString("author"),
                         new PhoneApps.Origin(tag.getBoolean("store"), tag.getString("where")),
                         tag.getBoolean("background"),
@@ -129,7 +132,8 @@ public final class AppsSavedData extends WorldSavedData {
         NBTTagList entries = nbt.getTagList("store", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < entries.tagCount(); i++) {
             NBTTagCompound tag = entries.getCompoundTagAt(i);
-            AppManifest manifest = AppManifest.parse(source(tag));
+            AppPackage files = files(tag);
+            AppManifest manifest = AppManifest.parse(files.main());
             if (manifest == null) continue;
             store.restore(
                 new AppStore.Entry(
@@ -141,7 +145,7 @@ public final class AppsSavedData extends WorldSavedData {
                     manifest.about(),
                     new UUID(tag.getLong("authorMost"), tag.getLong("authorLeast")),
                     tag.getString("authorName"),
-                    source(tag),
+                    files,
                     tag.getLong("published"),
                     tag.getInteger("installs"),
                     tag.getBoolean("hidden"),
@@ -173,7 +177,7 @@ public final class AppsSavedData extends WorldSavedData {
             for (PhoneApps.App app : entry.getValue()
                 .all()) {
                 NBTTagCompound tag = new NBTTagCompound();
-                source(tag, app.source());
+                files(tag, app.files());
                 tag.setString("author", app.author());
                 tag.setBoolean(
                     "store",
@@ -197,7 +201,7 @@ public final class AppsSavedData extends WorldSavedData {
         NBTTagList entries = new NBTTagList();
         for (AppStore.Entry e : store.all()) {
             NBTTagCompound tag = new NBTTagCompound();
-            source(tag, e.source());
+            files(tag, e.files());
             tag.setLong(
                 "authorMost",
                 e.author()
@@ -239,14 +243,33 @@ public final class AppsSavedData extends WorldSavedData {
         nbt.setTag("seen", computers);
     }
 
-    // A source is up to 64 KB of UTF-8: too big for an NBT string, which writeUTF caps at 65,535 bytes, failing the
-    // whole
-    // save. As bytes it has no such limit.
-    private static void source(NBTTagCompound tag, String source) {
-        tag.setByteArray("source", source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    // A file is up to 64 KB of UTF-8: too big for an NBT string, which writeUTF caps at 65,535 bytes, failing the
+    // whole save. As bytes it has no such limit.
+    private static void files(NBTTagCompound tag, AppPackage files) {
+        NBTTagList list = new NBTTagList();
+        for (Map.Entry<String, String> file : files.files()
+            .entrySet()) {
+            NBTTagCompound one = new NBTTagCompound();
+            one.setString("path", file.getKey());
+            one.setByteArray(
+                "source",
+                file.getValue()
+                    .getBytes(StandardCharsets.UTF_8));
+            list.appendTag(one);
+        }
+        tag.setTag("files", list);
     }
 
-    private static String source(NBTTagCompound tag) {
-        return new String(tag.getByteArray("source"), java.nio.charset.StandardCharsets.UTF_8);
+    private static AppPackage files(NBTTagCompound tag) {
+        // Saved before apps were packages: one source, which is its main.lua.
+        if (!tag.hasKey("files"))
+            return AppPackage.single(new String(tag.getByteArray("source"), StandardCharsets.UTF_8));
+        Map<String, String> files = new HashMap<>();
+        NBTTagList list = tag.getTagList("files", Constants.NBT.TAG_COMPOUND);
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound one = list.getCompoundTagAt(i);
+            files.put(one.getString("path"), new String(one.getByteArray("source"), StandardCharsets.UTF_8));
+        }
+        return new AppPackage(files);
     }
 }

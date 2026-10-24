@@ -197,7 +197,8 @@ public final class BeComConfig {
         integer(config, v, PHONES, "phoneAppDrain", "EU/t more a phone uses while its apps run.");
         integer(config, v, PHONES, "phoneStorageKB", 1, 16384, "KB of storage a phone's apps share.");
         integer(config, v, APPS, "appsPerPhone", 1, 64, "Most apps one phone holds.");
-        integer(config, v, APPS, "appSourceKB", 1, 64, "KB an app's one Lua file may take.");
+        integer(config, v, APPS, "appSourceKB", 1, 64, "KB a Lua app's files may take together.");
+        integer(config, v, APPS, "appFiles", 1, 128, "Most files one Lua app may have.");
         integer(
             config,
             v,

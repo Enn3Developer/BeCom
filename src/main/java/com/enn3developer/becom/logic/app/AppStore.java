@@ -29,10 +29,10 @@ public final class AppStore {
      * author's team sees it.
      */
     public record Entry(String id, String name, String version, int accent, String icon, String about, UUID author,
-        String authorName, String source, long published, int installs, boolean hidden, boolean team) {
+        String authorName, AppPackage files, long published, int installs, boolean hidden, boolean team) {
 
         public int size() {
-            return source.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            return files.size();
         }
 
         Entry with(int installs, boolean hidden) {
@@ -45,7 +45,7 @@ public final class AppStore {
                 about,
                 author,
                 authorName,
-                source,
+                files,
                 published,
                 installs,
                 hidden,
@@ -53,7 +53,7 @@ public final class AppStore {
         }
 
         public AppManifest manifest() {
-            return AppManifest.parse(source);
+            return AppManifest.parse(files.main());
         }
     }
 
@@ -75,14 +75,15 @@ public final class AppStore {
     private final Map<String, Set<UUID>> reports = new java.util.TreeMap<>();
     private long version;
 
-    public Published publish(UUID author, String authorName, String source, long now) {
-        return publish(author, authorName, source, now, false);
+    public Published publish(UUID author, String authorName, AppPackage files, long now) {
+        return publish(author, authorName, files, now, false);
     }
 
     /** Publishes for everyone, or with {@code team} for its author's team only. */
-    public Published publish(UUID author, String authorName, String source, long now, boolean team) {
-        if (!limits.fits(source)) return Published.TOO_BIG;
-        AppManifest manifest = AppManifest.parse(source);
+    public Published publish(UUID author, String authorName, AppPackage files, long now, boolean team) {
+        if (files.malformed() != null) return Published.NOT_AN_APP;
+        if (limits.misfit(files) != null) return Published.TOO_BIG;
+        AppManifest manifest = AppManifest.parse(files.main());
         if (manifest == null) return Published.NOT_AN_APP;
         if (removed.contains(manifest.id())) return Published.REMOVED;
         Entry old = entries.get(manifest.id());
@@ -101,7 +102,7 @@ public final class AppStore {
                 manifest.about(),
                 author,
                 authorName,
-                source,
+                files,
                 now,
                 old == null ? 0 : old.installs(),
                 old != null && old.hidden(),

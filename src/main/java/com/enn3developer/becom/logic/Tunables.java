@@ -37,9 +37,9 @@ public record Tunables(
     int phoneScreenDrain, int phoneSaverPercent, int phoneAppDrain, int phoneStorageKB, double weatherRainLoss,
     double weatherStormLoss,
     // Apps
-    int appsPerPhone, int appSourceKB, int appStorageKB, int appMessageKB, int appWakeSeconds, int appAwakeSeconds,
-    int appOfferSeconds, int appAuthorReach, int storeApps, int storeAppsPerAuthor, int computerForgetDays,
-    int mirrorPower,
+    int appsPerPhone, int appSourceKB, int appFiles, int appStorageKB, int appMessageKB, int appWakeSeconds,
+    int appAwakeSeconds, int appOfferSeconds, int appAuthorReach, int storeApps, int storeAppsPerAuthor,
+    int computerForgetDays, int mirrorPower,
     // Video
     int videoPoseRate, int videoHeightMedium, int videoHeightHigh, int videoHeightMax, int videoFpsMedium,
     int videoFpsHigh, int videoFpsMax, int rearWidthHigh, int rearHeightHigh, int rearFpsHigh, int rearWidthMax,
@@ -179,6 +179,7 @@ public record Tunables(
         d.put("phoneStorageKB", 256);
         d.put("appsPerPhone", 16);
         d.put("appSourceKB", 64);
+        d.put("appFiles", 32);
         d.put("appStorageKB", 64);
         d.put("appMessageKB", 8);
         d.put("appWakeSeconds", 60);
@@ -369,6 +370,7 @@ public record Tunables(
         }
         if (appsPerPhone < 1 || appsPerPhone > 64) throw invalid("appsPerPhone", appsPerPhone, "1 to 64");
         if (appSourceKB < 1 || appSourceKB > 64) throw invalid("appSourceKB", appSourceKB, "1 to 64");
+        if (appFiles < 1 || appFiles > 128) throw invalid("appFiles", appFiles, "1 to 128");
         if (appStorageKB < 1 || appStorageKB > 16384) throw invalid("appStorageKB", appStorageKB, "1 to 16384");
         if (appMessageKB < 1 || appMessageKB > 64) throw invalid("appMessageKB", appMessageKB, "1 to 64");
         if (appWakeSeconds < 10 || appWakeSeconds > 3600) throw invalid("appWakeSeconds", appWakeSeconds, "10 to 3600");

@@ -1,10 +1,15 @@
 package com.enn3developer.becom.apps;
 
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.enn3developer.becom.item.ItemBecomCard;
+import com.enn3developer.becom.logic.app.AppPackage;
 import com.enn3developer.becom.logic.net.BlockPos;
 import com.enn3developer.becom.server.BeComServer;
 
@@ -167,23 +172,51 @@ public final class BecomCard extends ManagedEnvironment {
     }
 
     @Callback(
-        doc = "function(number:number, source:string):boolean[, string] -- Offers an app to a phone; its "
-            + "holder accepts or declines, and the answer comes as becom_install.")
+        doc = "function(number:number, app:table|string):boolean[, string] -- Offers an app to a phone: its files "
+            + "by path, or one source for a one-file app. Its holder accepts or declines, and the answer comes as "
+            + "becom_install.")
     public Object[] install(Context context, Arguments args) {
         Apps apps = apps();
         if (apps == null || number < 0) return new Object[] { null, "no number yet" };
-        String reason = apps.offers.offer(this, args.checkInteger(0), args.checkString(1));
+        Object files = files(args.checkAny(1));
+        if (files instanceof String why) return new Object[] { null, why };
+        String reason = apps.offers.offer(this, args.checkInteger(0), (AppPackage) files);
         return reason == null ? new Object[] { true } : new Object[] { null, reason };
     }
 
     @Callback(
-        doc = "function(source:string):boolean[, string] -- Asks the nearest player, on their phone, to publish an "
+        doc = "function(app:table|string):boolean[, string] -- Asks the nearest player, on their phone, to publish an "
             + "app to the App Store under their name; the answer comes as becom_publish.")
     public Object[] publish(Context context, Arguments args) {
         Apps apps = apps();
         if (apps == null || number < 0) return new Object[] { null, "no number yet" };
-        String reason = apps.offers.publish(this, args.checkString(0));
+        Object files = files(args.checkAny(0));
+        if (files instanceof String why) return new Object[] { null, why };
+        String reason = apps.offers.publish(this, (AppPackage) files);
         return reason == null ? new Object[] { true } : new Object[] { null, reason };
+    }
+
+    /**
+     * The package a computer hands over: a table of sources by path, or one source as its main.lua. A string when it
+     * isn't one, saying why.
+     */
+    private static Object files(Object arg) {
+        if (arg instanceof byte[]source) return AppPackage.single(new String(source, StandardCharsets.UTF_8));
+        if (arg instanceof String source) return AppPackage.single(source);
+        if (!(arg instanceof Map<?, ?>table)) return "not an app: give its files by path, or one source";
+        Map<String, String> files = new HashMap<>();
+        for (Map.Entry<?, ?> file : table.entrySet()) {
+            String path = text(file.getKey());
+            String source = text(file.getValue());
+            if (path == null || source == null) return "not an app: every file is a path and its source";
+            files.put(path, source);
+        }
+        return new AppPackage(files);
+    }
+
+    private static String text(Object o) {
+        if (o instanceof byte[]bytes) return new String(bytes, StandardCharsets.UTF_8);
+        return o instanceof String s ? s : null;
     }
 
     // endregion

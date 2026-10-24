@@ -1,0 +1,5 @@
+// Loaded by the GTNH convention plugin after the build script: what BeCom adds to the build.
+
+tasks.named("test") {
+    useJUnitPlatform()
+}

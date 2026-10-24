@@ -188,7 +188,7 @@ public final class StoreService {
         // Hidden while it came down: only an operator still gets it, as only they could start it.
         if (entry.hidden() && !player.mcServer.getConfigurationManager()
             .func_152596_g(player.getGameProfile())) return;
-        PhoneApps.Installed result = host.install(number, entry.source(), entry.authorName(), PhoneApps.Origin.STORE);
+        PhoneApps.Installed result = host.install(number, entry.files(), entry.authorName(), PhoneApps.Origin.STORE);
         Chat.tell(
             player,
             "becom.apps.installed." + result.name()

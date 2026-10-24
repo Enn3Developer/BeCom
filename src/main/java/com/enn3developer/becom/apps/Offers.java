@@ -18,6 +18,7 @@ import com.enn3developer.becom.logic.SignalLevel;
 import com.enn3developer.becom.logic.Tunables;
 import com.enn3developer.becom.logic.app.AppLimits;
 import com.enn3developer.becom.logic.app.AppManifest;
+import com.enn3developer.becom.logic.app.AppPackage;
 import com.enn3developer.becom.logic.app.AppStore;
 import com.enn3developer.becom.logic.app.PhoneApps;
 import com.enn3developer.becom.logic.net.BlockPos;
@@ -38,7 +39,7 @@ public final class Offers {
      * An app a computer offers a phone, waiting for its holder: to install, or, with {@code publish}, to put in the App
      * Store under the holder's own name. {@code id} ties the holder's answer to this offer and no later one.
      */
-    public record Offer(long id, int computer, String source, AppManifest manifest, String author, String where,
+    public record Offer(long id, int computer, AppPackage files, AppManifest manifest, String author, String where,
         long until, boolean publish) {}
 
     private final Tunables t;
@@ -93,7 +94,7 @@ public final class Offers {
                 .publish(
                     player.getUniqueID(),
                     player.getCommandSenderName(),
-                    offer.source(),
+                    offer.files(),
                     System.currentTimeMillis(),
                     team);
             data.get()
@@ -112,7 +113,7 @@ public final class Offers {
             return;
         }
         PhoneApps.Installed result = host
-            .install(number, offer.source(), offer.author(), new PhoneApps.Origin(false, offer.where()));
+            .install(number, offer.files(), offer.author(), new PhoneApps.Origin(false, offer.where()));
         data.get()
             .markDirty();
         host.unload(
@@ -134,8 +135,8 @@ public final class Offers {
     }
 
     /** A computer offers an app to a phone; null once its holder is asked, else why not. */
-    String offer(BecomCard card, int number, String source) {
-        String why = offerable(source);
+    String offer(BecomCard card, int number, AppPackage files) {
+        String why = offerable(files);
         if (why != null) return why;
         PhoneRecord record = phones.record(number);
         if (record == null || !record.kind()
@@ -145,15 +146,15 @@ public final class Offers {
         if (holder == null) return "nobody carries it";
         if (levels.levelOf(calls.width(card.number(), number)) == SignalLevel.NONE) return "no signal";
         String author = authorNear(card);
-        return ask(card, number, holder, source, author == null ? "?" : author, false);
+        return ask(card, number, holder, files, author == null ? "?" : author, false);
     }
 
     /**
      * A computer asks to publish an app to the App Store: the nearest player is asked on their phone, and it goes in
      * under their name only if they accept. Null once they're asked, else why not.
      */
-    String publish(BecomCard card, String source) {
-        String why = offerable(source);
+    String publish(BecomCard card, AppPackage files) {
+        String why = offerable(files);
         if (why != null) return why;
         EntityPlayer author = nearestPlayer(card);
         if (author == null) return "nobody near the computer to publish as";
@@ -167,14 +168,16 @@ public final class Offers {
         }
         if (number < 0) return "the player near the computer has no phone on to confirm with";
         if (store.reachNow(card.number(), author.getUniqueID()) == null) return "no App Store mirror in reach";
-        return ask(card, number, holder, source, author.getCommandSenderName(), true);
+        return ask(card, number, holder, files, author.getCommandSenderName(), true);
     }
 
-    private String offerable(String source) {
-        if (!AppLimits.of(t)
-            .fits(source)) return "too big";
-        if (AppManifest.parse(source) == null) return "not an app: it needs a --@name line at the top";
-        return null;
+    private String offerable(AppPackage files) {
+        String why = files.malformed();
+        if (why == null) why = AppLimits.of(t)
+            .misfit(files);
+        if (why == null && AppManifest.parse(files.main()) == null)
+            why = "not an app: its main.lua needs a --@name line at the top";
+        return why;
     }
 
     private boolean mayAsk(int number, EntityPlayerMP holder) {
@@ -183,18 +186,18 @@ public final class Offers {
     }
 
     /** Puts the question on the phone: one at a time, so a computer can't bury the holder in them. */
-    private String ask(BecomCard card, int number, EntityPlayerMP holder, String source, String author,
+    private String ask(BecomCard card, int number, EntityPlayerMP holder, AppPackage files, String author,
         boolean publish) {
         Offer pending = offer(number);
         if (pending != null) return "the phone is already deciding on an app";
-        AppManifest manifest = AppManifest.parse(source);
+        AppManifest manifest = AppManifest.parse(files.main());
         String where = BlockPos.toString(card.pos());
         offers.put(
             number,
             new Offer(
                 ++offerIds,
                 card.number(),
-                source,
+                files,
                 manifest,
                 author,
                 where,

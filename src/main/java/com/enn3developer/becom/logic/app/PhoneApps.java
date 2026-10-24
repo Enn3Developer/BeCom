@@ -20,8 +20,8 @@ public final class PhoneApps {
      * One installed app. {@code denied} holds the bits of the {@link AppManifest.Use}s its holder switched off in its
      * settings: it says it uses them, but may not.
      */
-    public record App(AppManifest manifest, String source, String author, Origin origin, boolean background, long day,
-        int woke, long euToday, int denied) {
+    public record App(AppManifest manifest, AppPackage files, String author, Origin origin, boolean background,
+        long day, int woke, long euToday, int denied) {
 
         /** Whether it may use {@code use}: it says so, and its holder didn't switch it off. */
         public boolean allows(AppManifest.Use use) {
@@ -30,7 +30,7 @@ public final class PhoneApps {
 
         public App withAllowed(AppManifest.Use use, boolean on) {
             int bits = on ? denied & ~use.bit() : denied | use.bit();
-            return new App(manifest, source, author, origin, background, day, woke, euToday, bits);
+            return new App(manifest, files, author, origin, background, day, woke, euToday, bits);
         }
 
         public String id() {
@@ -38,22 +38,22 @@ public final class PhoneApps {
         }
 
         public int size() {
-            return source.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            return files.size();
         }
 
         public App withBackground(boolean on) {
-            return new App(manifest, source, author, origin, on, day, woke, euToday, denied);
+            return new App(manifest, files, author, origin, on, day, woke, euToday, denied);
         }
 
         /** Counts a wake on {@code today}, starting over on a new day. */
         public App woke(long today) {
-            return today == day ? new App(manifest, source, author, origin, background, day, woke + 1, euToday, denied)
-                : new App(manifest, source, author, origin, background, today, 1, 0, denied);
+            return today == day ? new App(manifest, files, author, origin, background, day, woke + 1, euToday, denied)
+                : new App(manifest, files, author, origin, background, today, 1, 0, denied);
         }
 
         public App used(long today, long eu) {
-            return today == day ? new App(manifest, source, author, origin, background, day, woke, euToday + eu, denied)
-                : new App(manifest, source, author, origin, background, today, 0, eu, denied);
+            return today == day ? new App(manifest, files, author, origin, background, day, woke, euToday + eu, denied)
+                : new App(manifest, files, author, origin, background, today, 0, eu, denied);
         }
     }
 
@@ -75,19 +75,19 @@ public final class PhoneApps {
         this.limits = limits;
     }
 
-    public static App app(String source, String author, Origin origin) {
-        AppManifest manifest = AppManifest.parse(source);
-        return manifest == null ? null : new App(manifest, source, author, origin, false, 0, 0, 0, 0);
+    public static App app(AppPackage files, String author, Origin origin) {
+        AppManifest manifest = AppManifest.parse(files.main());
+        return manifest == null ? null : new App(manifest, files, author, origin, false, 0, 0, 0, 0);
     }
 
     /**
      * Installs {@code app}, replacing one of its id by the same author and keeping that one's settings and place. One
-     * by
-     * someone else stays: an app named like another must not take its place, nor its background permission.
+     * by someone else stays: an app named like another must not take its place, nor its background permission.
      */
-    public Installed install(String source, String author, Origin origin) {
-        if (!limits.fits(source)) return Installed.TOO_BIG;
-        App app = app(source, author, origin);
+    public Installed install(AppPackage files, String author, Origin origin) {
+        if (files.malformed() != null) return Installed.NOT_AN_APP;
+        if (limits.misfit(files) != null) return Installed.TOO_BIG;
+        App app = app(files, author, origin);
         if (app == null) return Installed.NOT_AN_APP;
         for (int i = 0; i < apps.size(); i++) {
             App old = apps.get(i);
@@ -99,7 +99,7 @@ public final class PhoneApps {
                     i,
                     new App(
                         app.manifest(),
-                        source,
+                        files,
                         author,
                         origin,
                         old.background(),

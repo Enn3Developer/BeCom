@@ -159,7 +159,7 @@ public final class CommandBeCom extends CommandBase {
             new ChatComponentTranslation(done ? "becom.command.store." + args[1] : "becom.command.store.unknown", id));
     }
 
-    /** Writes an app's source to a file in the world's folder, for an operator to read before deciding on it. */
+    /** Writes an app's files to a folder in the world's folder, for an operator to read before deciding on it. */
     private static void source(ICommandSender sender, com.enn3developer.becom.logic.app.AppStore.Entry entry,
         String id) {
         if (entry == null || !id.matches("[a-z0-9_]+")) {
@@ -167,16 +167,22 @@ public final class CommandBeCom extends CommandBase {
             return;
         }
         java.io.File dir = new java.io.File(
-            net.minecraftforge.common.DimensionManager.getCurrentSaveRootDirectory(),
-            "becom-store");
-        java.io.File file = new java.io.File(dir, id + ".lua");
+            new java.io.File(net.minecraftforge.common.DimensionManager.getCurrentSaveRootDirectory(), "becom-store"),
+            id);
         try {
-            java.nio.file.Files.createDirectories(dir.toPath());
-            java.nio.file.Files.write(
-                file.toPath(),
-                entry.source()
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            sender.addChatMessage(new ChatComponentTranslation("becom.command.store.source", id, file.getPath()));
+            // Its paths were checked when it was published: plain names, nothing that climbs out of the folder.
+            for (Map.Entry<String, String> file : entry.files()
+                .files()
+                .entrySet()) {
+                java.nio.file.Path path = dir.toPath()
+                    .resolve(file.getKey());
+                java.nio.file.Files.createDirectories(path.getParent());
+                java.nio.file.Files.write(
+                    path,
+                    file.getValue()
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            sender.addChatMessage(new ChatComponentTranslation("becom.command.store.source", id, dir.getPath()));
         } catch (java.io.IOException e) {
             sender
                 .addChatMessage(new ChatComponentTranslation("becom.command.store.source_failed", id, e.getMessage()));
