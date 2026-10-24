@@ -1,7 +1,6 @@
 package com.enn3developer.becom.apps;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -72,7 +71,7 @@ public final class AppHost {
     private final Map<Integer, Deque<Object[]>> waiting = new HashMap<>();
     private final Map<Integer, Notice> notices = new HashMap<>();
     private final Map<Integer, Long> lastChat = new HashMap<>();
-    // The apps loaded on each running machine, which share what it draws from the battery.
+    // The apps each running machine is awake for, which share what it draws from the battery.
     private final Map<Integer, Set<String>> awake = new HashMap<>();
     // When each phone's app last got data, in the world's total time, which clients have too: keyed number:id.
     private final Map<String, Long> lastData = new HashMap<>();
@@ -205,7 +204,7 @@ public final class AppHost {
             .appsIfAny(number);
         if (apps == null || !apps.uninstall(id)) return;
         if (id.equals(foreground.get(number))) close(number);
-        lua.push(number, "becom_unload", id);
+        lua.unload(number, id);
         Set<String> loaded = awake.get(number);
         if (loaded != null) loaded.remove(id);
         PhoneMachine.forgetFiles(number, id);
@@ -227,7 +226,7 @@ public final class AppHost {
 
     /** Tells the phone's OS to drop an app it may have loaded: it was installed again or updated. */
     void unload(int number, String id) {
-        lua.push(number, "becom_unload", id);
+        lua.unload(number, id);
     }
 
     // endregion
@@ -378,13 +377,24 @@ public final class AppHost {
 
     private PhoneMachine start(int number, EntityPlayerMP holder) {
         if (!mayRun(number, holder)) return null;
-        return lua.start(number, holder);
+        PhoneMachine machine = lua.start(number, holder);
+        // A machine woken from its sleep remembers what was on screen then; the host says what is now.
+        if (machine != null && machine.resumed() && !foreground.containsKey(number)) lua.push(number, "becom_close");
+        return machine;
     }
 
+    /** Stops a phone's machine for good: it crashed, never booted, or has no apps left. */
     private void stop(int number) {
         activeUntil.remove(number);
         awake.remove(number);
         lua.stop(number);
+    }
+
+    /** Puts a phone's machine to sleep, keeping its apps' Lua; it tries again next second while that can't be done. */
+    private void sleep(int number) {
+        if (!lua.suspend(number)) return;
+        activeUntil.remove(number);
+        awake.remove(number);
     }
 
     /** Whether a phone's apps may run: carried by someone online, switched on and charged, with apps on it. */
@@ -425,7 +435,11 @@ public final class AppHost {
             EntityPlayerMP holder = holderOf(number);
             PhoneMachine machine = lua.machine(number);
             if (!mayRun(number, holder)) {
-                if (machine != null) stop(number);
+                // Put away, switched off or flat, it sleeps; with no apps left there's nothing to keep.
+                if (machine != null) {
+                    if (installed(number).isEmpty()) stop(number);
+                    else sleep(number);
+                }
                 if (foreground.containsKey(number)) {
                     String id = foreground.get(number);
                     screens.put(number, new Screen(id, State.UNREACHABLE, List.of(), ""));
@@ -484,7 +498,7 @@ public final class AppHost {
                 }
             }
             boolean busy = foreground.containsKey(number) || activeUntil.getOrDefault(number, 0L) > ticks && !saving;
-            if (machine != null && !busy) stop(number);
+            if (machine != null && !busy) sleep(number);
         }
     }
 
@@ -498,8 +512,11 @@ public final class AppHost {
         }
     }
 
+    /** The server stops: every phone's machine sleeps, to wake as it was when the server starts again. */
     void stopAll() {
-        for (int number : new ArrayList<>(lua.numbers())) stop(number);
+        lua.suspendAll();
+        activeUntil.clear();
+        awake.clear();
         foreground.clear();
         screens.clear();
         waiting.clear();

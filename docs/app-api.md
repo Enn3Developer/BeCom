@@ -1,6 +1,6 @@
 # BeCom app API — draft 8
 
-Status: **draft for teardown**. Nothing here is implemented. This is **the only spec** for:
+Status: **being implemented**, in the order of §14.2. This is **the only spec** for:
 
 - phone apps written in **Lua** (players, computers);
 - phone apps written in **Java** (other mods);
@@ -19,7 +19,7 @@ Facts about the platform this design is built around, not preferences:
 
 1. **OC can persist a running machine.** `Machine.save`/`load` serializes the kernel coroutine and everything it
    holds through Eris (`NativeLuaArchitecture.save`). That is how OC computers survive chunk unloads.
-   `PhoneMachine` never uses it: it `stop()`s, which is why app state dies today.
+   `PhoneMachine` didn't use it: it `stop()`ped, which is why app state died.
 2. **OC signals carry only flat values.** `Machine.convertArg` drops anything nested, and the queue is capped.
    Callback return values do carry nested tables. So signals are doorbells, and data is pulled through a callback.
 3. **Every `becom` callback costs a server tick.** `PhoneComponent`'s callbacks aren't direct, so each call yields
@@ -96,26 +96,41 @@ Facts about the platform this design is built around, not preferences:
 
 ### 1.2 Lua: sleep, not death
 
-The phone's OC machine is **suspended** when nothing needs it: `machine.save` into the phone's NBT, then free it. It
-is **resumed** with `machine.load` when a Lua app is needed again. Lua state survives: every loaded app's locals,
-upvalues and half-built tables. From an app's point of view the phone just paused and time jumped.
+The phone's OC machine is **suspended** when nothing needs it: `machine.save` into a state file of the phone's own,
+then free it. It is **resumed** with `machine.load` when a Lua app is needed again. Lua state survives: every loaded
+app's locals, upvalues and half-built tables. From an app's point of view the phone just paused and time jumped.
 
 Mechanics:
 
-- Suspend saves the machine **and** its environments: the filesystems, `becom` and the power node. Restored Lua
-  holds component addresses, so the nodes must come back with the same ones. OC's Tablet is the model to follow
-  here (not yet checked line by line).
-- The suspend happens on the server thread between machine ticks. `Machine.save` skips while `isExecuting`, so a
-  skipped save retries next tick and is never followed by freeing the machine.
-- The kernel image goes through OC's `SaveHandler`: written asynchronously, keyed by machine address. The phone's NBT
-  (dimension, chunk, state) lives in BeCom's saved data.
+- Suspend saves the machine only. Its environments are built fresh at every start and need nothing saved:
+    - every node gets the **same address every time**, worked out from the phone's number and the node's role
+      (`machine`, `os`, `storage`, `becom` …), so restored Lua finds its components where it left them;
+    - the storage keeps its files on disk, the system disk is read-only, and `becom` and the power node hold no
+      state.
+
+  OC's Tablet is not the model: it never persists a running machine (it saves with `clearState`). OC's computer
+  cases are, in one thing: the state loads before the machine's node joins its network.
+- The suspend happens on the server thread between machine ticks. `Machine.save` saves nothing while
+  `isExecuting`; that save is retried the next second, and is never followed by freeing the machine. As the server
+  stops, each machine gets a second to stop executing, and one that doesn't boots afresh next time.
+- The kernel image goes through OC's `SaveHandler`: written asynchronously, filed by the host's chunk and the
+  machine's address. While it saves, a phone's machine says it stands at a fixed **anchor** far out in the
+  overworld, where no computer stands, so every phone's image lives in one folder and each sleep writes over the
+  last.
+- The rest (OC's machine NBT, the OS's version, whether the OS was up) goes in `<world>/becom-phones/<number>.dat`,
+  written the moment the machine sleeps, so it never lags the image. It's deleted at **every** start, woken or not:
+  a machine that crashes, or a server that dies, boots afresh rather than waking from the same sleep twice.
+- Apps installed again, updated or uninstalled while the phone sleeps are listed in that file, and the OS drops
+  them as it wakes. A woken machine is told what's on screen now, not what was when it slept.
 - Cost: one image write per sleep, not per message.
 - The OS reboots instead of resuming when:
     - the CPU runs LuaJ, whose `load` reboots;
     - OC's `debug.disablePersistence` is set;
-    - the saved state fails to restore;
-    - BeCom OS itself changed (a mod update). An old kernel is never resumed against new code.
+    - the saved state fails to restore, or there is none;
+    - BeCom OS itself changed (a mod update): its version is a hash of the EEPROM's code and the system disk. An old
+      kernel is never resumed against new code.
 - The CPU is pinned to the Lua 5.3 architecture (state tracking needs it, §4.1).
+- A phone whose number is gone loses its state file and its images with its storage.
 
 ### 1.3 Awake, asleep, billed
 
@@ -1713,12 +1728,12 @@ The rows in the chat list are display-only `ui.text`, so they need no `key`. An 
 ### 14.1 What changes where
 
 - `PhoneMachine`:
-    - suspend and resume (`save`/`load` of the machine and its environments, with the same addresses);
+    - suspend and resume (`save`/`load` of the machine; its environments rebuilt with the same addresses);
     - a cold-boot fallback;
     - the CPU pinned to Lua 5.3;
     - the disk's capacity: `phoneStorageKB` less the installed apps' sizes (§3.5). OC fixes a disk's capacity when
-      it's built (`FileSystem.fromSaveDirectory`), so the disk is rebuilt, same address, on install and uninstall.
-      That has to be checked against suspend and resume.
+      it's built (`FileSystem.fromSaveDirectory`), so the disk is rebuilt on install and uninstall. Its address is
+      fixed by its role (§1.2), so the rebuilt disk keeps it.
 
   This is the riskiest piece.
 - **`AppHost`** (the shared core) + **`LuaRuntime`** + **`JavaRuntime`**:
@@ -1791,7 +1806,7 @@ Each step leaves the game working.
 
 1. **Cut `AppService` into `AppHost` + `LuaRuntime`** (and `DataNet`, `StoreService`, `Computers`, `Offers`, wired by
    `Apps`), behaviour unchanged. This is the refactor-first step; nothing else is safe until the host exists. *Done.*
-2. **Suspend and resume** for the OC machine, in isolation.
+2. **Suspend and resume** for the OC machine, in isolation. *Done.*
 3. **The new Lua API** on `LuaRuntime`: rounds, state, handlers, widgets, acks.
 4. **`JavaRuntime` and the public API**, with one test app and a **conformance suite**: the same scenario run
    against a Lua app and a Java app must produce identical trees, messages, acks and logs. That suite is what keeps
