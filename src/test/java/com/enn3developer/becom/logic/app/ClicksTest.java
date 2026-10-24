@@ -10,6 +10,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.enn3developer.becom.api.Use;
+
 /**
  * What a click sends (docs/app-api.md §4.3), and which clicks survive a redraw (§10.1): one by key does, one by place
  * on an older view is dropped.
@@ -17,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class ClicksTest {
 
     private static AppTree.Node page(Object... widgets) {
-        return AppTree.page(seq(widgets), "Notes", EnumSet.noneOf(AppManifest.Use.class));
+        return AppTree.page(seq(widgets), "Notes", EnumSet.noneOf(Use.class));
     }
 
     private static Map<Object, Object> msg(Object... pairs) {
@@ -82,7 +84,7 @@ class ClicksTest {
     @Test
     void a_widget_in_the_pages_foot_is_found_by_its_place() {
         Map<Object, Object> table = w("page", "title", "Notes", "foot", seq(w("button", "text", "Rm", "on", "x.rm")));
-        AppTree.Node view = AppTree.page(table, "Notes", EnumSet.noneOf(AppManifest.Use.class));
+        AppTree.Node view = AppTree.page(table, "Notes", EnumSet.noneOf(Use.class));
 
         assertEquals(msg("type", "x.rm"), Clicks.message(view, 3, "3:pfoot.1", ""));
     }

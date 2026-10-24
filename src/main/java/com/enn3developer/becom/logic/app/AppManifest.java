@@ -4,6 +4,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import com.enn3developer.becom.api.Use;
+
 /**
  * What a Lua app says about itself (docs/app-api.md §3.1): the literal table of the {@code becom.app} call that opens
  * its main.lua, read here without running it.
@@ -21,67 +23,13 @@ import java.util.regex.Pattern;
  */
 public record AppManifest(String id, String name, String version, int accent, String icon, String about, int uses) {
 
-    /** What an app may ask for. Ordinals are saved bits and go on the wire, so constants are only ever appended. */
-    public enum Use {
-
-        /** Send data by number, and receive it. */
-        NET,
-        /** Show a notification. */
-        NOTIFY,
-        /** Keep files in its own folder on the phone. */
-        STORAGE,
-        /** Place a call while it's on screen. */
-        CALL,
-        /** See what the holder looks at while it's on screen. */
-        CAMERA,
-        /** Wake the phone for data, timers and watches. */
-        BACKGROUND,
-        /** The AE2 network an ME Phone is linked to. */
-        ME,
-        /** Read the holder's contacts. */
-        CONTACTS,
-        /** Read the call history, and mark missed calls seen. */
-        HISTORY,
-        /** Draw on the holder's HUD. */
-        HUD,
-        /** The call: answer, decline, hang up, add someone, cameras, video. A root use. */
-        CALLS,
-        /** The phone's switches and its blocked list. A root use. */
-        SETTINGS,
-        /** Other apps: list them, switch their uses, uninstall them, read their logs. A root use. */
-        APPS,
-        /** Browse, install from and report to the App Store. A root use. */
-        STORE;
-
-        public static final Use[] VALUES = values();
-
-        public int bit() {
-            return 1 << ordinal();
-        }
-
-        /** Whether only BeCom's own apps have it on an unrooted phone (docs/app-api.md §7). */
-        public boolean root() {
-            return this == CALLS || this == SETTINGS || this == APPS || this == STORE;
-        }
-
-        /** The word for it in a manifest's {@code uses}. */
-        public String word() {
-            return name().toLowerCase(Locale.ROOT);
-        }
-
-        /** The use {@code word} names, or null for none. */
-        public static Use of(String word) {
-            for (Use use : VALUES) if (use.word()
-                .equals(word)) return use;
-            return null;
-        }
-    }
-
     public static final int MAX_SOURCE = 64 * 1024;
     public static final int ICON_CELLS = 64;
     /** The API version a Lua app is written for. */
     public static final int API = 1;
-    private static final int DEFAULT_ACCENT = 0x5a5d62;
+    public static final int DEFAULT_ACCENT = 0x5a5d62;
+    public static final String DEFAULT_VERSION = "1.0";
+    private static final String ACCENT = "accent is a colour, 0x000000 to 0xffffff";
     private static final Pattern ID = Pattern.compile("[a-z0-9_]{1,32}");
     private static final Pattern ICON_ROW = Pattern.compile("[0-9a-fA-F.]{8}");
     /** Ids no Lua app may take: BeCom's own apps' (docs/app-api.md §3.3). */
@@ -122,27 +70,24 @@ public record AppManifest(String id, String name, String version, int accent, St
             .equals(api))
             throw refused(literal, "api", "api " + api + " isn't one this server knows: use api = " + API);
         String id = text(literal, "id", true);
-        if (!ID.matcher(id)
-            .matches()) throw refused(literal, "id", "id '" + id + "' is 1 to 32 of a-z, 0-9 and _");
+        String why = badId(id);
+        if (why != null) throw refused(literal, "id", why);
         if (id.startsWith(RESERVED_PREFIX))
             throw refused(literal, "id", "ids starting " + RESERVED_PREFIX + " are BeCom's own apps'");
-        // An app's own messages are named after it: one named like a system namespace couldn't have any.
-        if (AppTree.RESERVED.contains(id))
-            throw refused(literal, "id", "id '" + id + "' is the system's " + id + " namespace");
         String name = text(literal, "name", true);
-        if (name.isBlank() || name.length() > MAX_NAME)
-            throw refused(literal, "name", "name is 1 to " + MAX_NAME + " characters");
-        String version = t.containsKey("version") ? text(literal, "version", false) : "1.0";
-        if (version.length() > MAX_VERSION)
-            throw refused(literal, "version", "version is up to " + MAX_VERSION + " characters");
+        why = badName(name);
+        if (why != null) throw refused(literal, "name", why);
+        String version = t.containsKey("version") ? text(literal, "version", false) : DEFAULT_VERSION;
+        why = badVersion(version);
+        if (why != null) throw refused(literal, "version", why);
         String about = t.containsKey("about") ? text(literal, "about", false) : "";
-        if (about.length() > AppTree.MAX_TEXT)
-            throw refused(literal, "about", "about is up to " + AppTree.MAX_TEXT + " characters");
+        why = badAbout(about);
+        if (why != null) throw refused(literal, "about", why);
         int accent = DEFAULT_ACCENT;
         if (t.containsKey("accent")) {
-            if (!(t.get("accent") instanceof Long l) || l < 0 || l > 0xffffff)
-                throw refused(literal, "accent", "accent is a colour, 0x000000 to 0xffffff");
-            accent = (int) (long) l;
+            why = t.get("accent") instanceof Long l ? badAccent(l) : ACCENT;
+            if (why != null) throw refused(literal, "accent", why);
+            accent = (int) (long) (Long) t.get("accent");
         }
         int uses = 0;
         if (t.containsKey("uses")) {
@@ -158,16 +103,58 @@ public record AppManifest(String id, String name, String version, int accent, St
                 literal,
                 "icon",
                 "icon is 8 rows of 8: a palette digit a pixel, . for none");
-            if (rows.size() != 8) throw refused(literal, "icon", "icon is 8 rows of 8, not " + rows.size() + " rows");
-            for (Object row : rows) {
-                if (!(row instanceof String r) || !ICON_ROW.matcher(r)
-                    .matches())
-                    throw refused(literal, "icon", "each icon row is 8 of 0-9, a-f and ., not " + quote(row));
-                icon.append(r.toLowerCase(Locale.ROOT));
-            }
+            why = badIcon(rows);
+            if (why != null) throw refused(literal, "icon", why);
+            icon.append(icon(rows));
         }
         return new AppManifest(id, name, version, accent, icon.toString(), about, uses);
     }
+
+    // region The rules every manifest follows, read from a Lua literal or built in Java
+
+    /** Why {@code id} can't be an app's, or null: 1 to 32 of a-z, 0-9 and _, and not a system namespace. */
+    public static String badId(String id) {
+        if (!ID.matcher(id)
+            .matches()) return "id '" + id + "' is 1 to 32 of a-z, 0-9 and _";
+        // An app's own messages are named after it: one named like a system namespace couldn't have any.
+        if (AppTree.RESERVED.contains(id)) return "id '" + id + "' is the system's " + id + " namespace";
+        return null;
+    }
+
+    public static String badName(String name) {
+        return name.isBlank() || name.length() > MAX_NAME ? "name is 1 to " + MAX_NAME + " characters" : null;
+    }
+
+    public static String badVersion(String version) {
+        return version.length() > MAX_VERSION ? "version is up to " + MAX_VERSION + " characters" : null;
+    }
+
+    public static String badAbout(String about) {
+        return about.length() > AppTree.MAX_TEXT ? "about is up to " + AppTree.MAX_TEXT + " characters" : null;
+    }
+
+    public static String badAccent(long accent) {
+        return accent < 0 || accent > 0xffffff ? ACCENT : null;
+    }
+
+    /** Why {@code rows} aren't an icon, or null: 8 rows of 8, a palette digit a pixel, . for none. */
+    public static String badIcon(java.util.List<?> rows) {
+        if (rows.size() != 8) return "icon is 8 rows of 8, not " + rows.size() + " rows";
+        for (Object row : rows) {
+            if (!(row instanceof String r) || !ICON_ROW.matcher(r)
+                .matches()) return "each icon row is 8 of 0-9, a-f and ., not " + quote(row);
+        }
+        return null;
+    }
+
+    /** The icon {@code rows} make, as a manifest keeps it: the rows run together, in lower case. */
+    public static String icon(java.util.List<?> rows) {
+        StringBuilder icon = new StringBuilder();
+        for (Object row : rows) icon.append(((String) row).toLowerCase(Locale.ROOT));
+        return icon.toString();
+    }
+
+    // endregion
 
     /** The manifest at the top of {@code main}, or null when it has none, or a broken one. */
     public static AppManifest parse(String main) {

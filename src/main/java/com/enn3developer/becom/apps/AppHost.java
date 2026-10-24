@@ -14,6 +14,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentText;
 
 import com.enn3developer.becom.BeCom;
+import com.enn3developer.becom.api.Use;
 import com.enn3developer.becom.data.AppsSavedData;
 import com.enn3developer.becom.item.ItemCarriedPhone;
 import com.enn3developer.becom.logic.SignalLevel;
@@ -273,7 +274,7 @@ public final class AppHost {
     }
 
     /** Switches what an installed app may use on or off, from its settings page; it hears of it next round. */
-    public void setAllowed(int number, String id, AppManifest.Use use, boolean on) {
+    public void setAllowed(int number, String id, Use use, boolean on) {
         PhoneAppData phone = data.get()
             .phoneIfAny(number);
         PhoneApps.App app = phone == null ? null
@@ -282,7 +283,7 @@ public final class AppHost {
         if (app == null || use == null) return;
         phone.apps()
             .replace(app.withAllowed(use, on));
-        if (use == AppManifest.Use.NOTIFY && !on) phone.notices()
+        if (use == Use.NOTIFY && !on) phone.notices()
             .clearAll(id);
         Map<Object, Object> allowed = message("app.allowed");
         allowed.put("use", use.word());
@@ -294,7 +295,7 @@ public final class AppHost {
     }
 
     public void setBackground(int number, String id, boolean on) {
-        setAllowed(number, id, AppManifest.Use.BACKGROUND, on);
+        setAllowed(number, id, Use.BACKGROUND, on);
     }
 
     /** Uninstalls an app, and everything kept of it: its files, notifications, log, timers and waiting messages. */
@@ -472,7 +473,7 @@ public final class AppHost {
     /** An app's HUD panels, checked, kept for the phone's holder (docs/app-api.md §8.6). */
     private void hud(int number, LivePhone phone, String id, Object panels) {
         PhoneApps.App app = app(number, id);
-        if (app == null || !app.allows(AppManifest.Use.HUD)) return;
+        if (app == null || !app.allows(Use.HUD)) return;
         try {
             List<AppTree.Node> checked = AppTree.hud(panels instanceof Map<?, ?> ? panels : null, allowed(app));
             if (checked.isEmpty()) phone.huds.remove(id);
@@ -566,7 +567,7 @@ public final class AppHost {
             a.put("seq", app.seq());
             if (app.start() != null) a.put("start", app.start());
             Map<Object, Object> uses = new LinkedHashMap<>();
-            for (AppManifest.Use use : allowed(app)) uses.put(use.word(), true);
+            for (Use use : allowed(app)) uses.put(use.word(), true);
             a.put("uses", uses);
             List<Notices.Notice> notices = new ArrayList<>();
             if (opened.contains(app.id())) {
@@ -710,7 +711,7 @@ public final class AppHost {
             net.verdict(to, from, m.ack(), "no_such_app");
             return;
         }
-        if (!allowed(app).contains(AppManifest.Use.NET)) {
+        if (!allowed(app).contains(Use.NET)) {
             net.verdict(to, from, m.ack(), "refused");
             return;
         }
@@ -753,13 +754,13 @@ public final class AppHost {
      * What an app may use now: what it says it uses, less what its holder switched off. Root uses are BeCom's own
      * apps', which run on the Java runtime, and a rooted phone's (docs/app-api.md §7).
      */
-    Set<AppManifest.Use> allowed(PhoneApps.App app) {
-        Set<AppManifest.Use> uses = new HashSet<>();
-        for (AppManifest.Use use : AppManifest.Use.VALUES) if (app.allows(use) && !use.root()) uses.add(use);
+    Set<Use> allowed(PhoneApps.App app) {
+        Set<Use> uses = new HashSet<>();
+        for (Use use : Use.VALUES) if (app.allows(use) && !use.root()) uses.add(use);
         return uses;
     }
 
-    boolean allows(int number, String id, AppManifest.Use use) {
+    boolean allows(int number, String id, Use use) {
         PhoneApps.App app = app(number, id);
         return app != null && allowed(app).contains(use);
     }

@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import com.enn3developer.becom.api.Use;
+
 /**
  * Installs on one phone: docs/app-api.md §1.4 (an install or update is a cold start, with its reason), §3.4 (declared
  * uses are on by default, the holder switches them off) and §1.2 (a woken OS drops an app installed again since).
@@ -107,13 +109,13 @@ class PhoneAppsTest {
         apps.install(app("notes", "\"net\""), "Alex", HERE, 0);
         apps.replace(
             apps.get("notes")
-                .withAllowed(AppManifest.Use.NET, false));
+                .withAllowed(Use.NET, false));
 
         apps.install(app("notes", "\"net\""), "Alex", HERE, 0);
 
         assertFalse(
             apps.get("notes")
-                .allows(AppManifest.Use.NET));
+                .allows(Use.NET));
     }
 
     @Test
@@ -132,7 +134,7 @@ class PhoneAppsTest {
 
         assertTrue(chat.background());
         assertFalse(
-            chat.withAllowed(AppManifest.Use.BACKGROUND, false)
+            chat.withAllowed(Use.BACKGROUND, false)
                 .background());
     }
 
@@ -143,7 +145,7 @@ class PhoneAppsTest {
 
         assertFalse(
             apps.get("notes")
-                .withAllowed(AppManifest.Use.BACKGROUND, true)
+                .withAllowed(Use.BACKGROUND, true)
                 .background());
     }
 

@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
+import com.enn3developer.becom.api.Use;
+
 /** The literal manifest of docs/app-api.md §3.1, and the reserved ids of §3.3. */
 class AppManifestTest {
 
@@ -47,7 +49,7 @@ class AppManifestTest {
                 0x2a6aaa,
                 "..........aaaa...a....a..a.ff.a..a....a..a.ff.a...aaaa..........",
                 "A note kept on the phone, and a counter.",
-                AppManifest.Use.STORAGE.bit() | AppManifest.Use.NOTIFY.bit() | AppManifest.Use.NET.bit()),
+                Use.STORAGE.bit() | Use.NOTIFY.bit() | Use.NET.bit()),
             manifest);
     }
 

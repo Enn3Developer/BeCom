@@ -61,7 +61,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
     }
 
     /**
-     * An installed app and its settings: its icon (64 hex digits or empty) and what it uses (AppManifest.Use bits),
+     * An installed app and its settings: its icon (64 hex digits or empty) and what it uses (Use bits),
      * where it came from, background, its wakes and battery today, and its storage against what it may keep: its own
      * and what's left on the phone.
      */

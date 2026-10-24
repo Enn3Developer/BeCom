@@ -10,6 +10,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 
+import com.enn3developer.becom.api.Use;
 import com.enn3developer.becom.apps.AppHost;
 import com.enn3developer.becom.apps.Offers;
 import com.enn3developer.becom.apps.StoreService;
@@ -611,8 +612,8 @@ public final class PhoneScreenActions {
 
     public static void appAllowed(EntityPlayer player, PhoneHandle handle, String id, int use, boolean on) {
         int number = appPhone(player, handle);
-        if (number < 0 || !mayChange(player) || use < 0 || use >= AppManifest.Use.VALUES.length) return;
-        BeComServer.get().apps.host.setAllowed(number, id, AppManifest.Use.VALUES[use], on);
+        if (number < 0 || !mayChange(player) || use < 0 || use >= Use.VALUES.length) return;
+        BeComServer.get().apps.host.setAllowed(number, id, Use.VALUES[use], on);
     }
 
     public static void appUninstall(EntityPlayer player, PhoneHandle handle, String id) {

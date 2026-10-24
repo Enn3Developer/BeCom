@@ -16,12 +16,12 @@ import net.minecraft.network.PacketBuffer;
 
 import org.lwjgl.input.Keyboard;
 
+import com.enn3developer.becom.api.Use;
 import com.enn3developer.becom.gui.AppsView;
 import com.enn3developer.becom.gui.PhoneView;
 import com.enn3developer.becom.gui.paint.Canvas;
 import com.enn3developer.becom.gui.paint.Glyphs;
 import com.enn3developer.becom.gui.paint.Paint;
-import com.enn3developer.becom.logic.app.AppManifest;
 import com.enn3developer.becom.logic.app.FlatTree;
 
 /**
@@ -523,7 +523,7 @@ final class PhoneAppPages {
         boolean manage = v.mayManage();
         float next;
         // Only an app that says it uses background may wake the phone, and only then is there a switch for it.
-        if ((app.uses() & AppManifest.Use.BACKGROUND.bit()) != 0) {
+        if ((app.uses() & Use.BACKGROUND.bit()) != 0) {
             y = ui.section(c, y, t("becom.ui.app_settings.background"));
             next = ui.paddedRow(
                 c,
@@ -549,9 +549,8 @@ final class PhoneAppPages {
         y = value(c, y, t("becom.ui.app_settings.battery"), battery);
         y = ui.section(c, y, t("becom.ui.app_settings.it_can"));
         boolean any = false;
-        for (AppManifest.Use use : AppManifest.Use.VALUES) {
-            if ((app.uses() & use.bit()) == 0 || use == AppManifest.Use.STORAGE || use == AppManifest.Use.BACKGROUND)
-                continue;
+        for (Use use : Use.VALUES) {
+            if ((app.uses() & use.bit()) == 0 || use == Use.STORAGE || use == Use.BACKGROUND) continue;
             any = true;
             next = ui.paddedRow(c, y, t("becom.ui.use." + use.word()), null);
             boolean on = (app.denied() & use.bit()) == 0;
@@ -823,12 +822,12 @@ final class PhoneAppPages {
             y += 17;
         }
         y = heading(c, x, y, t("becom.ui.app_settings.it_can"));
-        for (AppManifest.Use use : AppManifest.Use.VALUES) {
+        for (Use use : Use.VALUES) {
             if ((app.uses() & use.bit()) != 0) y = useRow(c, x, y, w, use, t("becom.ui.use.long." + use.word()), true);
         }
         // What it can't, in the board's order.
         List<String> cannot = new ArrayList<>();
-        for (AppManifest.Use use : List.of(AppManifest.Use.CAMERA, AppManifest.Use.CALL)) {
+        for (Use use : List.of(Use.CAMERA, Use.CALL)) {
             if ((app.uses() & use.bit()) == 0) cannot.add(t("becom.ui.use.no." + use.word()));
         }
         if (!cannot.isEmpty()) {
@@ -870,7 +869,7 @@ final class PhoneAppPages {
      * A line of what an app can do, as the store page board's: its mark on a dark square, or none, beside the words'
      * 16-pixel lines, 3 above and under and grey for what it can't.
      */
-    private static float useRow(Canvas c, float x, float y, float w, AppManifest.Use use, String text, boolean can) {
+    private static float useRow(Canvas c, float x, float y, float w, Use use, String text, boolean can) {
         List<String> lines = Paint.wrap(c, text, 13, w - 24);
         float content = Math.max(16, lines.size() * lineOf(13));
         float iy = y + 3 + (content - 16) / 2;
@@ -1007,11 +1006,10 @@ final class PhoneAppPages {
         return foot + 1;
     }
 
-    /** "network, notifications", or "nothing", for an app's AppManifest.Use bits. */
+    /** "network, notifications", or "nothing", for an app's Use bits. */
     static String usesWords(int bits) {
         List<String> words = new ArrayList<>();
-        for (AppManifest.Use use : AppManifest.Use.VALUES)
-            if ((bits & use.bit()) != 0) words.add(t("becom.ui.use.word." + use.word()));
+        for (Use use : Use.VALUES) if ((bits & use.bit()) != 0) words.add(t("becom.ui.use.word." + use.word()));
         return words.isEmpty() ? t("becom.ui.use.word.nothing") : String.join(", ", words);
     }
 

@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.enn3developer.becom.api.Use;
+
 /**
  * The Lua apps installed on one phone, in install order, and each one's settings: what its holder switched off, and
  * how often it woke today and what it cost. Pure, so the rules are tested without a world.
@@ -24,7 +26,7 @@ public final class PhoneApps {
     public static final String UPDATE = "update";
 
     /**
-     * One installed app. {@code denied} holds the bits of the {@link AppManifest.Use}s its holder switched off in its
+     * One installed app. {@code denied} holds the bits of the {@link Use}s its holder switched off in its
      * settings: it says it uses them, but may not. {@code start} is why its next cold start happens, "install" or
      * "update", until it has started; null after.
      */
@@ -32,16 +34,16 @@ public final class PhoneApps {
         long day, int woke, long euToday, int denied) {
 
         /** Whether it may use {@code use}: it says so, and its holder didn't switch it off. */
-        public boolean allows(AppManifest.Use use) {
+        public boolean allows(Use use) {
             return manifest.uses(use) && (denied & use.bit()) == 0;
         }
 
         /** Whether it may wake a sleeping phone: it says it uses {@code background}, and its holder left that on. */
         public boolean background() {
-            return allows(AppManifest.Use.BACKGROUND);
+            return allows(Use.BACKGROUND);
         }
 
-        public App withAllowed(AppManifest.Use use, boolean on) {
+        public App withAllowed(Use use, boolean on) {
             int bits = on ? denied & ~use.bit() : denied | use.bit();
             return new App(manifest, files, author, origin, seq, start, day, woke, euToday, bits);
         }

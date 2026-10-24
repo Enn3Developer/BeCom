@@ -5,9 +5,9 @@ import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 
+import com.enn3developer.becom.api.Use;
 import com.enn3developer.becom.logic.Tunables;
 import com.enn3developer.becom.logic.app.AppLogs;
-import com.enn3developer.becom.logic.app.AppManifest;
 import com.enn3developer.becom.logic.app.AppTree;
 import com.enn3developer.becom.logic.app.Inbox;
 import com.enn3developer.becom.logic.app.Values;
@@ -102,7 +102,7 @@ final class AppEffects {
             this.result = result;
         }
 
-        boolean allowed(AppManifest.Use use) {
+        boolean allowed(Use use) {
             if (host.allows(number, app, use)) return true;
             fail("denied");
             return false;
@@ -132,7 +132,7 @@ final class AppEffects {
     // region net
 
     private void netSend(Effect e) {
-        if (!e.allowed(AppManifest.Use.NET)) return;
+        if (!e.allowed(Use.NET)) return;
         int to = number(e.args.get("to"));
         String name = message(e.args.get("name"));
         byte[] data = encoded(e.args.get("data"));
@@ -148,7 +148,7 @@ final class AppEffects {
     }
 
     private void netSpeed(Effect e) {
-        if (!e.allowed(AppManifest.Use.NET)) return;
+        if (!e.allowed(Use.NET)) return;
         int to = number(e.args.get("to"));
         if (to < 0) {
             e.invalid("needs a number or an address");
@@ -166,7 +166,7 @@ final class AppEffects {
     }
 
     private void storeSpeed(Effect e) {
-        if (!e.allowed(AppManifest.Use.NET)) return;
+        if (!e.allowed(Use.NET)) return;
         StoreService.Reach reach = store == null ? null : store.reach(e.number);
         if (reach == null) {
             e.fail("no_mirror");
@@ -188,7 +188,7 @@ final class AppEffects {
     // region phone
 
     private void notify(Effect e) {
-        if (!e.allowed(AppManifest.Use.NOTIFY)) return;
+        if (!e.allowed(Use.NOTIFY)) return;
         String key = text(e.args.get("key"), MAX_KEY);
         String title = text(e.args.get("title"), Integer.MAX_VALUE);
         String text = e.args.get("text") == null ? "" : text(e.args.get("text"), Integer.MAX_VALUE);
@@ -230,7 +230,7 @@ final class AppEffects {
      * in a call, where a dial would add someone to it unheard.
      */
     private void call(Effect e) {
-        if (!e.allowed(AppManifest.Use.CALL) || !e.onScreen()) return;
+        if (!e.allowed(Use.CALL) || !e.onScreen()) return;
         int to = number(e.args.get("number"));
         if (to < 0) {
             e.invalid("needs a number");
@@ -253,7 +253,7 @@ final class AppEffects {
 
     /** What the app on screen sees through the phone's camera: the block or the creature the holder looks at. */
     private void look(Effect e) {
-        if (!e.allowed(AppManifest.Use.CAMERA) || !e.onScreen()) return;
+        if (!e.allowed(Use.CAMERA) || !e.onScreen()) return;
         EntityPlayerMP holder = host.holderOf(e.number);
         Map<String, Object> seen = holder == null ? null : PhoneCamera.look(holder);
         if (seen == null) e.fail("nothing");

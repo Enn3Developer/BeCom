@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import com.enn3developer.becom.api.Use;
+
 /**
  * What an app shows (how phone apps work): a tree of BeCom's widgets, never pixels. Both runtimes build it as plain
  * data, one table per widget with its {@code type}, its fields, and its children in order, and this is the one place
@@ -457,7 +459,7 @@ public final class AppTree {
      * @param uses what the app may use: {@code video} needs {@code calls}
      * @throws Invalid naming the first widget that's wrong, and why
      */
-    public static Node page(Object view, String appName, Set<AppManifest.Use> uses) {
+    public static Node page(Object view, String appName, Set<Use> uses) {
         if (!(view instanceof Map<?, ?>table)) throw new Invalid("view returned " + kindOf(view) + ", not a page");
         Checker checker = new Checker(false, uses);
         Object type = table.get("type");
@@ -479,7 +481,7 @@ public final class AppTree {
      *
      * @throws Invalid naming the first widget that's wrong, and why
      */
-    public static List<Node> hud(Object panels, Set<AppManifest.Use> uses) {
+    public static List<Node> hud(Object panels, Set<Use> uses) {
         if (panels == null) return List.of();
         if (!(panels instanceof Map<?, ?>table)) throw new Invalid("hud returned " + kindOf(panels) + ", not panels");
         Checker checker = new Checker(true, uses);
@@ -496,11 +498,11 @@ public final class AppTree {
     private static final class Checker {
 
         final boolean hud;
-        final Set<AppManifest.Use> uses;
+        final Set<Use> uses;
         final Set<String> keys = new HashSet<>();
         int count;
 
-        Checker(boolean hud, Set<AppManifest.Use> uses) {
+        Checker(boolean hud, Set<Use> uses) {
             this.hud = hud;
             this.uses = uses;
         }
@@ -521,7 +523,7 @@ public final class AppTree {
                 throw new Invalid(where + (hud ? ": it can't be on the HUD" : ": it goes only on the HUD"));
             if (("page".equals(type) || "hud".equals(type)) && !top)
                 throw new Invalid(where + ": it can't be inside another widget");
-            if ("video".equals(type) && !uses.contains(AppManifest.Use.CALLS))
+            if ("video".equals(type) && !uses.contains(Use.CALLS))
                 throw new Invalid(where + ": it needs the calls use");
             boolean layout = Set.of("row", "column", "grid", "section")
                 .contains(type);

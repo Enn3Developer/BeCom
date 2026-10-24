@@ -13,10 +13,12 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.enn3developer.becom.api.Use;
+
 /** The widget rules of docs/app-api.md §8, and the message rules of §4, as AppTree checks a view. */
 class AppTreeTest {
 
-    private static final Set<AppManifest.Use> NO_USES = EnumSet.noneOf(AppManifest.Use.class);
+    private static final Set<Use> NO_USES = EnumSet.noneOf(Use.class);
 
     private static AppTree.Node page(Object view) {
         return AppTree.page(view, "Notes", NO_USES);
@@ -212,7 +214,7 @@ class AppTreeTest {
 
     @Test
     void video_shows_with_the_calls_use() {
-        AppTree.Node page = AppTree.page(seq(w("video")), "Phone", EnumSet.of(AppManifest.Use.CALLS));
+        AppTree.Node page = AppTree.page(seq(w("video")), "Phone", EnumSet.of(Use.CALLS));
 
         assertEquals(
             "video",
