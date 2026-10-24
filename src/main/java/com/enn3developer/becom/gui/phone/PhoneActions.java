@@ -27,6 +27,9 @@ public final class PhoneActions {
     public static final String APP_OPEN = "app_open";
     public static final String APP_CLOSE = "app_close";
     public static final String APP_EVENT = "app_event";
+    public static final String APP_BACK = "app_back";
+    public static final String APP_KEY = "app_key";
+    public static final String APP_ANSWER = "app_answer";
     public static final String APP_BACKGROUND = "app_background";
     public static final String APP_ALLOWED = "app_allowed";
     public static final String APP_UNINSTALL = "app_uninstall";

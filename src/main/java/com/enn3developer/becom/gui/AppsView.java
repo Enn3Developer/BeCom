@@ -62,7 +62,8 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
 
     /**
      * An installed app and its settings: its icon (64 hex digits or empty) and what it uses (AppManifest.Use bits),
-     * where it came from, background, its wakes and battery today, and its storage against what it may keep.
+     * where it came from, background, its wakes and battery today, and its storage against what it may keep: its own
+     * and what's left on the phone.
      */
     public record App(String id, String name, String version, String author, String about, int accent, String icon,
         int uses, boolean store, String where, boolean background, int woke, long euToday, int size, long stored,
@@ -85,12 +86,23 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
     }
 
     /**
-     * The open app: its state, why it crashed, its widgets, and when it last got data, in the world's total time (0 for
-     * never).
+     * The open app: its state, why it crashed, its widgets, when it last got data, in the world's total time (0 for
+     * never), and a yes or no it asks its holder.
      */
-    public record Screen(String id, State state, String error, List<FlatTree.Widget> widgets, long data) {
+    public record Screen(String id, State state, String error, List<FlatTree.Widget> widgets, long data,
+        Question question) {
 
-        public static final Screen NONE = new Screen("", State.NONE, "", List.of(), 0);
+        public static final Screen NONE = new Screen("", State.NONE, "", List.of(), 0, Question.NONE);
+    }
+
+    /** A {@code phone.confirm} over the app: {@code id} ties the holder's answer to it. */
+    public record Question(long id, String title, String text) {
+
+        public static final Question NONE = new Question(0, "", "");
+
+        public boolean any() {
+            return id != 0;
+        }
     }
 
     /** An app a computer offers this phone, to install or to publish as its holder, for them to accept or decline. */
@@ -163,6 +175,17 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
             str(buf, w.extra());
         }
         buf.writeLong(screen.data());
+        buf.writeLong(
+            screen.question()
+                .id());
+        str(
+            buf,
+            screen.question()
+                .title());
+        str(
+            buf,
+            screen.question()
+                .text());
         buf.writeLong(offer.id());
         buf.writeBoolean(offer.publish());
         str(buf, offer.name());
@@ -245,6 +268,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
                     str(buf)));
         }
         long data = buf.readLong();
+        Question question = new Question(buf.readLong(), str(buf), str(buf));
         Offer offer = new Offer(
             buf.readLong(),
             buf.readBoolean(),
@@ -280,7 +304,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
         String query = str(buf);
         return new AppsView(
             installed,
-            new Screen(id, state, error, widgets, data),
+            new Screen(id, state, error, widgets, data, question),
             offer,
             notice,
             store,

@@ -200,10 +200,19 @@ final class PhoneMachine implements MachineHost {
 
     /** The bytes phone {@code number}'s app {@code id} keeps in its own folder. */
     static long filesSize(int number, String id) {
-        if (!id.matches("[a-z0-9_]+")) return 0;
+        return id.matches("[a-z0-9_]+") ? sizeOf(storageName(number) + "/data/" + id) : 0;
+    }
+
+    /** The bytes all of phone {@code number}'s apps keep in their folders. */
+    static long storageSize(int number) {
+        return sizeOf(storageName(number) + "/data");
+    }
+
+    /** The bytes in a folder of OpenComputers' part of the world's save; 0 for none. */
+    private static long sizeOf(String path) {
         java.io.File root = DimensionManager.getCurrentSaveRootDirectory();
         if (root == null) return 0;
-        java.io.File dir = new java.io.File(root, "opencomputers/" + storageName(number) + "/data/" + id);
+        java.io.File dir = new java.io.File(root, "opencomputers/" + path);
         try {
             return dir.isDirectory() ? org.apache.commons.io.FileUtils.sizeOfDirectory(dir) : 0;
         } catch (IllegalArgumentException e) {

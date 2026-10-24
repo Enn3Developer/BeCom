@@ -199,14 +199,6 @@ public final class BeComConfig {
         integer(config, v, APPS, "appsPerPhone", 1, 64, "Most apps one phone holds.");
         integer(config, v, APPS, "appSourceKB", 1, 64, "KB a Lua app's files may take together.");
         integer(config, v, APPS, "appFiles", 1, 128, "Most files one Lua app may have.");
-        integer(
-            config,
-            v,
-            APPS,
-            "appStorageKB",
-            1,
-            16384,
-            "KB of the phone's storage each app may fill with its files.");
         integer(config, v, APPS, "appMessageKB", 1, 64, "KB one message between apps and computers may take.");
         integer(config, v, APPS, "appWakeSeconds", 10, 3600, "Seconds at least between a phone's background wakes.");
         integer(
@@ -233,6 +225,17 @@ public final class BeComConfig {
             2,
             64,
             "Blocks from a computer within which a player is asked to publish its app.");
+        integer(config, v, APPS, "appLogLines", 10, 1000, "Lines of each app's log a phone keeps.");
+        integer(
+            config,
+            v,
+            APPS,
+            "appAckSeconds",
+            1,
+            120,
+            "Seconds a sender waits for the receiving app's verdict before it hears timeout.");
+        integer(config, v, APPS, "appNotices", 1, 100, "Unread notifications a phone keeps of each app.");
+        integer(config, v, APPS, "homeNotices", 0, 8, "Notifications the home screen shows as cards.");
         integer(config, v, APPS, "storeApps", 1, 8192, "Most apps the App Store holds.");
         integer(config, v, APPS, "storeAppsPerAuthor", 1, 1024, "Most apps one player may have in the App Store.");
         integer(config, v, APPS, "mirrorPower", "EU/t an App Store Mirror draws.");

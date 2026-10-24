@@ -39,6 +39,7 @@ public final class Apps {
         this.host = new AppHost(t, phones, carried, calls, net, computers, clock, () -> data);
         this.store = new StoreService(t, phones, calls, net, mirrors, clock, () -> data);
         store.setHost(host);
+        host.setStore(store);
         this.offers = new Offers(t, phones, carried, calls, computers, store, host, clock, () -> data);
     }
 

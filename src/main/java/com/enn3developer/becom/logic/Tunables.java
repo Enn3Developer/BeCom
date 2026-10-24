@@ -37,9 +37,9 @@ public record Tunables(
     int phoneScreenDrain, int phoneSaverPercent, int phoneAppDrain, int phoneStorageKB, double weatherRainLoss,
     double weatherStormLoss,
     // Apps
-    int appsPerPhone, int appSourceKB, int appFiles, int appStorageKB, int appMessageKB, int appWakeSeconds,
-    int appAwakeSeconds, int appOfferSeconds, int appAuthorReach, int storeApps, int storeAppsPerAuthor,
-    int computerForgetDays, int mirrorPower,
+    int appsPerPhone, int appSourceKB, int appFiles, int appMessageKB, int appWakeSeconds, int appAwakeSeconds,
+    int appOfferSeconds, int appAuthorReach, int appLogLines, int appAckSeconds, int appNotices, int homeNotices,
+    int storeApps, int storeAppsPerAuthor, int computerForgetDays, int mirrorPower,
     // Video
     int videoPoseRate, int videoHeightMedium, int videoHeightHigh, int videoHeightMax, int videoFpsMedium,
     int videoFpsHigh, int videoFpsMax, int rearWidthHigh, int rearHeightHigh, int rearFpsHigh, int rearWidthMax,
@@ -180,12 +180,15 @@ public record Tunables(
         d.put("appsPerPhone", 16);
         d.put("appSourceKB", 64);
         d.put("appFiles", 32);
-        d.put("appStorageKB", 64);
         d.put("appMessageKB", 8);
         d.put("appWakeSeconds", 60);
         d.put("appAwakeSeconds", 10);
         d.put("appOfferSeconds", 60);
         d.put("appAuthorReach", 16);
+        d.put("appLogLines", 100);
+        d.put("appAckSeconds", 10);
+        d.put("appNotices", 20);
+        d.put("homeNotices", 2);
         d.put("storeApps", 1024);
         d.put("storeAppsPerAuthor", 32);
         d.put("mirrorPower", 64);
@@ -371,13 +374,16 @@ public record Tunables(
         if (appsPerPhone < 1 || appsPerPhone > 64) throw invalid("appsPerPhone", appsPerPhone, "1 to 64");
         if (appSourceKB < 1 || appSourceKB > 64) throw invalid("appSourceKB", appSourceKB, "1 to 64");
         if (appFiles < 1 || appFiles > 128) throw invalid("appFiles", appFiles, "1 to 128");
-        if (appStorageKB < 1 || appStorageKB > 16384) throw invalid("appStorageKB", appStorageKB, "1 to 16384");
         if (appMessageKB < 1 || appMessageKB > 64) throw invalid("appMessageKB", appMessageKB, "1 to 64");
         if (appWakeSeconds < 10 || appWakeSeconds > 3600) throw invalid("appWakeSeconds", appWakeSeconds, "10 to 3600");
         if (appAwakeSeconds < 2 || appAwakeSeconds > 120) throw invalid("appAwakeSeconds", appAwakeSeconds, "2 to 120");
         if (appOfferSeconds < 10 || appOfferSeconds > 600)
             throw invalid("appOfferSeconds", appOfferSeconds, "10 to 600");
         if (appAuthorReach < 2 || appAuthorReach > 64) throw invalid("appAuthorReach", appAuthorReach, "2 to 64");
+        if (appLogLines < 10 || appLogLines > 1000) throw invalid("appLogLines", appLogLines, "10 to 1000");
+        if (appAckSeconds < 1 || appAckSeconds > 120) throw invalid("appAckSeconds", appAckSeconds, "1 to 120");
+        if (appNotices < 1 || appNotices > 100) throw invalid("appNotices", appNotices, "1 to 100");
+        if (homeNotices < 0 || homeNotices > 8) throw invalid("homeNotices", homeNotices, "0 to 8");
         if (storeApps < 1 || storeApps > 8192) throw invalid("storeApps", storeApps, "1 to 8192");
         if (mirrorPower < 0) throw invalid("mirrorPower", mirrorPower, "0 or more");
         if (storeAppsPerAuthor < 1 || storeAppsPerAuthor > 1024)

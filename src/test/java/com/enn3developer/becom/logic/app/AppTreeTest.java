@@ -1,5 +1,7 @@
 package com.enn3developer.becom.logic.app;
 
+import static com.enn3developer.becom.logic.app.Trees.seq;
+import static com.enn3developer.becom.logic.app.Trees.w;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -15,30 +17,6 @@ import org.junit.jupiter.api.Test;
 class AppTreeTest {
 
     private static final Set<AppManifest.Use> NO_USES = EnumSet.noneOf(AppManifest.Use.class);
-
-    /** A widget as Lua hands it over: its type, its fields, then its children 1, 2, 3... */
-    private static Map<Object, Object> w(String type, Object... fieldsThenChildren) {
-        Map<Object, Object> t = new LinkedHashMap<>();
-        t.put("type", type);
-        int i = 0;
-        long child = 0;
-        while (i < fieldsThenChildren.length) {
-            if (fieldsThenChildren[i] instanceof String name && i + 1 < fieldsThenChildren.length) {
-                t.put(name, fieldsThenChildren[i + 1]);
-                i += 2;
-            } else {
-                t.put(++child, fieldsThenChildren[i++]);
-            }
-        }
-        return t;
-    }
-
-    /** A sequence, as Lua sends one: keyed 1, 2, 3... */
-    private static Map<Object, Object> seq(Object... items) {
-        Map<Object, Object> t = new LinkedHashMap<>();
-        for (int i = 0; i < items.length; i++) t.put((long) i + 1, items[i]);
-        return t;
-    }
 
     private static AppTree.Node page(Object view) {
         return AppTree.page(view, "Notes", NO_USES);
@@ -323,6 +301,22 @@ class AppTreeTest {
     }
 
     @Test
+    void the_system_schema_lists_a_namespaces_messages_in_order() {
+        assertEquals(
+            seq("start", "open", "close", "back", "key", "failed", "allowed"),
+            AppTree.system()
+                .get("app"));
+    }
+
+    @Test
+    void mod_is_a_system_namespace_with_no_messages() {
+        assertEquals(
+            seq(),
+            AppTree.system()
+                .get("mod"));
+    }
+
+    @Test
     void flattened_widgets_that_take_clicks_are_named_by_view_and_address() {
         AppTree.Node page = page(
             seq(w("row", w("button", "text", "A", "on", "x.a"), w("button", "text", "B", "on", "x.b", "key", "b"))));
@@ -330,7 +324,7 @@ class AppTreeTest {
         List<FlatTree.Widget> flat = FlatTree.flatten(page, 7);
 
         assertEquals(
-            List.of("", "7:1.1", "7:b"),
+            List.of("", "7:p1.1", "7:kb"),
             flat.stream()
                 .map(FlatTree.Widget::id)
                 .toList());

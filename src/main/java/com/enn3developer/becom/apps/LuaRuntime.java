@@ -1,8 +1,6 @@
 package com.enn3developer.becom.apps;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -17,15 +15,15 @@ import com.enn3developer.becom.BeCom;
 import com.enn3developer.becom.logic.Tunables;
 
 /**
- * The runtime for Lua apps (how phone apps work): each phone's OpenComputers machine, which runs all its Lua apps under
- * BeCom OS. It runs when the app host says, and sleeps instead of stopping: a sleeping machine keeps its Lua, and the
- * phone's next machine wakes from it. It hands the OS the host's signals, holding them until the OS is up.
+ * The runtime for Lua apps (docs/app-api.md §1.2): each phone's OpenComputers machine, which runs all its Lua apps
+ * under BeCom OS, a round at a time through {@code becom.round}. It runs when the app host says, and sleeps instead of
+ * stopping: a sleeping machine keeps its Lua, and the phone's next machine wakes from it. The host's one signal is
+ * {@code becom_wake}: a round waits.
  */
 final class LuaRuntime {
 
     // A machine that hasn't booted after this long gives up: the phone shows it crashed.
     private static final long BOOT_TICKS = 15 * AppClock.TICKS_PER_SECOND;
-    private static final int MAX_QUEUED = 32;
     // How long the server waits for a machine running Lua to stop running it, so it can sleep as the server stops.
     private static final long SLEEP_WAIT_NANOS = TimeUnit.MILLISECONDS.toNanos(25);
     private static final int SLEEP_TRIES = 40;
@@ -36,7 +34,6 @@ final class LuaRuntime {
 
     private final Map<Integer, PhoneMachine> machines = new HashMap<>();
     private final Map<Integer, Long> started = new HashMap<>();
-    private final Map<Integer, Deque<Object[]>> queued = new HashMap<>();
 
     LuaRuntime(Tunables t, AppClock clock, AppHost host) {
         this.t = t;
@@ -64,7 +61,9 @@ final class LuaRuntime {
             NBTTagCompound saved = MachineStates.load(number);
             // Woken or not, the sleep is used up: a machine that fails or crashes starts afresh, not from it.
             MachineStates.discard(number);
-            PhoneMachine machine = new PhoneMachine(number, holder, host, (long) t.phoneStorageKB() * 1024, saved);
+            // Twice the phone's share: BeCom OS keeps apps' files within the share itself, counting their bytes as the
+            // host does, and OC's own count, which also charges every file and folder, is only the backstop.
+            PhoneMachine machine = new PhoneMachine(number, holder, host, 2L * t.phoneStorageKB() * 1024, saved);
             if (!machine.start()) {
                 BeCom.LOG.warn(
                     "Phone {}'s OpenComputers machine didn't start: {} (parts {})",
@@ -76,7 +75,6 @@ final class LuaRuntime {
             }
             machines.put(number, machine);
             started.put(number, clock.ticks());
-            if (machine.resumed()) for (String id : MachineStates.unloads(saved)) push(number, "becom_unload", id);
             return machine;
         } catch (RuntimeException | LinkageError e) {
             BeCom.LOG.error("Phone {}'s OpenComputers machine didn't start", number, e);
@@ -102,7 +100,6 @@ final class LuaRuntime {
     void stop(int number) {
         PhoneMachine machine = machines.remove(number);
         started.remove(number);
-        queued.remove(number);
         if (machine == null) return;
         try {
             machine.stop();
@@ -148,37 +145,14 @@ final class LuaRuntime {
         }
     }
 
-    /** BeCom OS is up: it takes the signals that waited for it. */
+    /** BeCom OS is up: it takes rounds. */
     void ready(PhoneMachine machine) {
         machine.setReady();
-        Deque<Object[]> signals = queued.remove(machine.number);
-        if (signals != null) for (Object[] signal : signals) send(machine, signal);
     }
 
-    /**
-     * Tells phone {@code number}'s OS to drop an app it may have loaded: it was installed again, updated or
-     * uninstalled. A sleeping machine drops it as it wakes.
-     */
-    void unload(int number, String id) {
-        if (machines.containsKey(number)) push(number, "becom_unload", id);
-        else MachineStates.unloadOnWake(number, id);
-    }
-
-    /** Hands the phone's OS a signal now, or once it's up. */
-    void push(int number, Object... signal) {
+    /** Tells phone {@code number}'s OS a round waits; false while it has no machine up to hear it. */
+    boolean wake(int number) {
         PhoneMachine machine = machines.get(number);
-        if (machine != null && machine.ready()) {
-            send(machine, signal);
-            return;
-        }
-        if (machine == null) return;
-        Deque<Object[]> q = queued.computeIfAbsent(number, n -> new ArrayDeque<>());
-        if (q.size() < MAX_QUEUED) q.add(signal);
-    }
-
-    private static void send(PhoneMachine machine, Object[] signal) {
-        Object[] args = new Object[signal.length - 1];
-        System.arraycopy(signal, 1, args, 0, args.length);
-        machine.signal((String) signal[0], args);
+        return machine != null && machine.ready() && machine.signal("becom_wake");
     }
 }

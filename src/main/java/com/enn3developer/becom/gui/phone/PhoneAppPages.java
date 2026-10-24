@@ -53,6 +53,8 @@ final class PhoneAppPages {
     private final StringBuilder input = new StringBuilder();
     // The open app's first widget on screen, as the wheel scrolls it.
     private int first;
+    // The server has shown the app opened last: once it shows it no more, the server closed it, and the page goes.
+    private boolean shown;
     private String query = "";
     private int tab;
     private int page;
@@ -75,6 +77,7 @@ final class PhoneAppPages {
     void openApp(String id) {
         ui.app = id;
         first = 0;
+        shown = false;
         unfocus();
         ui.sender.send(PhoneActions.APP_OPEN, buf -> write(buf, id));
         ui.open(PhoneUi.Page.APP);
@@ -109,7 +112,7 @@ final class PhoneAppPages {
     }
 
     boolean key(char typed, int code) {
-        if (focus == null) return false;
+        if (focus == null) return appKey(typed, code);
         if (code == Keyboard.KEY_ESCAPE) {
             unfocus();
             return true;
@@ -132,6 +135,19 @@ final class PhoneAppPages {
             return true;
         }
         return false;
+    }
+
+    /** A key with no text box taking it goes to the app on screen, which may want it, as the dialer takes digits. */
+    private boolean appKey(char typed, int code) {
+        if (ui.page != PhoneUi.Page.APP || code == Keyboard.KEY_ESCAPE) return false;
+        String text = typed >= ' ' && typed != 127 ? String.valueOf(typed) : "";
+        boolean shift = Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT);
+        ui.sender.send(PhoneActions.APP_KEY, buf -> {
+            write(buf, text);
+            buf.writeInt(code);
+            buf.writeBoolean(shift);
+        });
+        return true;
     }
 
     private void search() {
@@ -185,8 +201,17 @@ final class PhoneAppPages {
         float footY = SY + SH;
         AppsView.Screen screen = v.apps()
             .screen();
-        AppsView.State state = screen.id()
-            .equals(ui.app) ? screen.state() : AppsView.State.LOADING;
+        boolean ours = screen.id()
+            .equals(ui.app);
+        if (ours) shown = true;
+        else if (shown) {
+            // The server closed it: its app let Back close it, or it was closed from elsewhere.
+            shown = false;
+            unfocus();
+            ui.pop();
+            return;
+        }
+        AppsView.State state = ours ? screen.state() : AppsView.State.LOADING;
         switch (state) {
             case RUNNING -> paintWidgets(c, screen.widgets(), y, footY);
             case UNREACHABLE -> paintFailed(
@@ -200,6 +225,48 @@ final class PhoneAppPages {
             case CRASHED -> paintFailed(c, y, footY, t("becom.ui.app_state.crashed"), Paint.RED, screen.error(), false);
             default -> paintLoading(c, y, footY);
         }
+        if (ours && screen.question()
+            .any()) paintQuestion(c, screen.question(), y, footY);
+    }
+
+    /**
+     * A {@code phone.confirm} over the app: the board's dialog, a box on a dimmed screen with the title, the text and
+     * No and Yes; nothing under it takes clicks while it's up.
+     */
+    private void paintQuestion(Canvas c, AppsView.Question q, float top, float bottom) {
+        // Over the app's widgets, it takes their clicks; its buttons, painted after, take theirs.
+        ui.hit(SX, top, SW, bottom - top, () -> {});
+        c.rect(SX, top, SW, bottom - top, 0xc0000000);
+        float w = SW - 40;
+        float x = SX + 20;
+        List<String> lines = q.text()
+            .isEmpty() ? List.of() : Paint.wrap(c, q.text(), 12, w - 20);
+        float h = 10 + lineOf(14) + (lines.isEmpty() ? 0 : 6 + lines.size() * lineOf(12)) + 12 + 26 + 10;
+        float y = (top + bottom - h) / 2;
+        c.rect(x, y, w, h, EDGE);
+        c.rect(x + 1, y + 1, w - 2, h - 2, FIELD);
+        float ty = y + 10;
+        c.text(Paint.fit(c, q.title(), 14, w - 20), x + 10, capitals(ty, lineOf(14), 14), 14, Paint.TEXT);
+        ty += lineOf(14);
+        if (!lines.isEmpty()) ty += 6;
+        for (String line : lines) {
+            c.text(line, x + 10, capitals(ty, lineOf(12), 12), 12, Paint.GREY);
+            ty += lineOf(12);
+        }
+        float by = y + h - 10 - 26;
+        float bw = (w - 20 - 8) / 2;
+        long id = q.id();
+        button(c, x + 10, by, bw, 26, Paint.Style.PLAIN, t("becom.ui.app_question.no"), 13);
+        ui.hit(x + 10, by, bw, 26, () -> answer(id, false));
+        button(c, x + 10 + bw + 8, by, bw, 26, Paint.Style.GO, t("becom.ui.app_question.yes"), 13);
+        ui.hit(x + 10 + bw + 8, by, bw, 26, () -> answer(id, true));
+    }
+
+    private void answer(long id, boolean yes) {
+        ui.sender.send(PhoneActions.APP_ANSWER, buf -> {
+            buf.writeLong(id);
+            buf.writeBoolean(yes);
+        });
     }
 
     /** Loading, as the kit board draws it: three dots, the lit one going round, over a grey word, 6 apart. */
@@ -454,22 +521,26 @@ final class PhoneAppPages {
         c.text(Paint.fit(c, from, 11, SW - 66), x + 46, capitals(ty + lineOf(16), 14, 11), 11, Paint.GREY);
         y += 36 + 10;
         boolean manage = v.mayManage();
-        y = ui.section(c, y, t("becom.ui.app_settings.background"));
-        float next = ui.paddedRow(
-            c,
-            y,
-            t("becom.ui.app_settings.run_in_background"),
-            t("becom.ui.app_settings.run_in_background.sub"));
-        pill(c, y, next, app.background());
-        if (manage) {
-            boolean on = app.background();
-            String id = app.id();
-            ui.hit(SX, y, SW, next - y, () -> ui.sender.send(PhoneActions.APP_BACKGROUND, buf -> {
-                write(buf, id);
-                buf.writeBoolean(!on);
-            }));
+        float next;
+        // Only an app that says it uses background may wake the phone, and only then is there a switch for it.
+        if ((app.uses() & AppManifest.Use.BACKGROUND.bit()) != 0) {
+            y = ui.section(c, y, t("becom.ui.app_settings.background"));
+            next = ui.paddedRow(
+                c,
+                y,
+                t("becom.ui.app_settings.run_in_background"),
+                t("becom.ui.app_settings.run_in_background.sub"));
+            pill(c, y, next, app.background());
+            if (manage) {
+                boolean on = app.background();
+                String id = app.id();
+                ui.hit(SX, y, SW, next - y, () -> ui.sender.send(PhoneActions.APP_BACKGROUND, buf -> {
+                    write(buf, id);
+                    buf.writeBoolean(!on);
+                }));
+            }
+            y = next;
         }
-        y = next;
         y = value(c, y, t("becom.ui.app_settings.woke"), t("becom.ui.app_settings.times", app.woke()));
         long max = v.battery()
             .max();
@@ -479,7 +550,8 @@ final class PhoneAppPages {
         y = ui.section(c, y, t("becom.ui.app_settings.it_can"));
         boolean any = false;
         for (AppManifest.Use use : AppManifest.Use.VALUES) {
-            if ((app.uses() & use.bit()) == 0 || use == AppManifest.Use.STORAGE) continue;
+            if ((app.uses() & use.bit()) == 0 || use == AppManifest.Use.STORAGE || use == AppManifest.Use.BACKGROUND)
+                continue;
             any = true;
             next = ui.paddedRow(c, y, t("becom.ui.use." + use.word()), null);
             boolean on = (app.denied() & use.bit()) == 0;

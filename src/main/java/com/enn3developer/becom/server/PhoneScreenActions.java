@@ -278,10 +278,11 @@ public final class PhoneScreenActions {
                     app.euToday(),
                     app.size(),
                     apps.storageUsed(number, m.id()),
-                    apps.storageLimit(),
+                    apps.storageUsed(number, m.id()) + apps.storageFree(number),
                     app.denied()));
         }
         AppHost.Screen screen = apps.screen(number);
+        AppHost.Question question = apps.question(number);
         AppsView.Screen shown = screen == null ? AppsView.Screen.NONE
             : new AppsView.Screen(
                 screen.id(),
@@ -290,7 +291,9 @@ public final class PhoneScreenActions {
                         .name()),
                 screen.error(),
                 screen.widgets(),
-                apps.lastData(number, screen.id()));
+                apps.lastData(number, screen.id()),
+                question == null ? AppsView.Question.NONE
+                    : new AppsView.Question(question.id(), question.title(), question.text()));
         Offers.Offer offer = becom.apps.offers.offer(number);
         AppsView.Offer offered = offer == null ? AppsView.Offer.NONE
             : new AppsView.Offer(
@@ -310,7 +313,8 @@ public final class PhoneScreenActions {
                     .accent(),
                 offer.manifest()
                     .icon());
-        AppHost.Notice notice = apps.notice(number);
+        com.enn3developer.becom.logic.app.Notices.Notice notice = apps.notice(number);
+        PhoneApps.App noticeApp = notice == null ? null : apps.app(number, notice.app());
         StoreService.StoreQuery query = shop.query(number);
         List<AppStore.Entry> found;
         if (query.tab() == StoreService.StoreTab.INSTALLED) {
@@ -357,7 +361,12 @@ public final class PhoneScreenActions {
             installed,
             shown,
             offered,
-            notice == null ? AppsView.Notice.NONE : new AppsView.Notice(notice.app(), notice.title(), notice.text()),
+            notice == null || noticeApp == null ? AppsView.Notice.NONE
+                : new AppsView.Notice(
+                    noticeApp.manifest()
+                        .name(),
+                    notice.title(),
+                    notice.text()),
             store,
             query.text(),
             query.tab()
@@ -578,6 +587,21 @@ public final class PhoneScreenActions {
     public static void appEvent(EntityPlayer player, PhoneHandle handle, String id, String widget, String value) {
         int number = appPhone(player, handle);
         if (number >= 0) BeComServer.get().apps.host.event(number, id, widget, value);
+    }
+
+    public static void appBack(EntityPlayer player, PhoneHandle handle) {
+        int number = appPhone(player, handle);
+        if (number >= 0) BeComServer.get().apps.host.back(number);
+    }
+
+    public static void appKey(EntityPlayer player, PhoneHandle handle, String typed, int code, boolean shift) {
+        int number = appPhone(player, handle);
+        if (number >= 0) BeComServer.get().apps.host.key(number, typed, code, shift);
+    }
+
+    public static void appAnswer(EntityPlayer player, PhoneHandle handle, long id, boolean yes) {
+        int number = appPhone(player, handle);
+        if (number >= 0) BeComServer.get().apps.host.answer(number, id, yes);
     }
 
     public static void appBackground(EntityPlayer player, PhoneHandle handle, String id, boolean on) {

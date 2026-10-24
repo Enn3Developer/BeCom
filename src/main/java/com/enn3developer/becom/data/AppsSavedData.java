@@ -2,6 +2,8 @@ package com.enn3developer.becom.data;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -12,22 +14,31 @@ import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
 import net.minecraftforge.common.util.Constants;
 
+import com.enn3developer.becom.logic.app.Acks;
 import com.enn3developer.becom.logic.app.AppLimits;
+import com.enn3developer.becom.logic.app.AppLogs;
 import com.enn3developer.becom.logic.app.AppManifest;
 import com.enn3developer.becom.logic.app.AppPackage;
 import com.enn3developer.becom.logic.app.AppStore;
+import com.enn3developer.becom.logic.app.AppTimers;
+import com.enn3developer.becom.logic.app.Inbox;
+import com.enn3developer.becom.logic.app.Notices;
+import com.enn3developer.becom.logic.app.PhoneAppData;
 import com.enn3developer.becom.logic.app.PhoneApps;
+import com.enn3developer.becom.logic.app.Values;
 
 /**
- * Phone apps, kept with the Overworld: every phone's installed Lua apps and their settings, and the server-wide App
- * Store. An app's files are kept here, not on the phone's own storage, so a phone's OpenComputers machine can stop
- * whenever it's put away and lose nothing.
+ * Phone apps, kept with the Overworld: everything the app host keeps of every phone's apps (installed apps and their
+ * settings, notifications, logs, timers, the messages waiting for them), the sends waiting for verdicts, and the
+ * server-wide App Store. An app's files are kept here, not on the phone's own storage, so a phone's OpenComputers
+ * machine can stop whenever it's put away and lose nothing. What's plain data is kept in its own encoding (Values).
  */
 public final class AppsSavedData extends WorldSavedData {
 
     public static final String NAME = "becom_apps";
 
-    private final Map<Integer, PhoneApps> phones = new HashMap<>();
+    private final Map<Integer, PhoneAppData> phones = new HashMap<>();
+    private final Acks acks = new Acks();
     private final AppStore store = new AppStore();
     // The day, of the world's total time, each BeCom Card computer last ran: one gone long enough loses its number.
     private final Map<Integer, Long> seen = new HashMap<>();
@@ -52,21 +63,33 @@ public final class AppsSavedData extends WorldSavedData {
     public void setLimits(AppLimits limits) {
         this.limits = limits;
         store.setLimits(limits);
-        for (PhoneApps apps : phones.values()) apps.setLimits(limits);
+        for (PhoneAppData phone : phones.values()) phone.apps()
+            .setLimits(limits);
     }
 
-    /** The apps on {@code number}, made on first use. */
-    public PhoneApps apps(int number) {
+    /** What's kept of the apps on {@code number}, made on first use. */
+    public PhoneAppData phone(int number) {
         return phones.computeIfAbsent(number, n -> {
-            PhoneApps apps = new PhoneApps();
-            apps.setLimits(limits);
-            return apps;
+            PhoneAppData phone = new PhoneAppData();
+            phone.apps()
+                .setLimits(limits);
+            return phone;
         });
     }
 
-    /** The apps on {@code number}, or null when it has none. */
-    public PhoneApps appsIfAny(int number) {
+    /** What's kept of the apps on {@code number}, or null when nothing is. */
+    public PhoneAppData phoneIfAny(int number) {
         return phones.get(number);
+    }
+
+    /** The apps installed on {@code number}, made on first use. */
+    public PhoneApps apps(int number) {
+        return phone(number).apps();
+    }
+
+    /** The sends of every phone's apps and every computer waiting for their verdicts. */
+    public Acks acks() {
+        return acks;
     }
 
     public AppStore store() {
@@ -78,7 +101,7 @@ public final class AppsSavedData extends WorldSavedData {
         if (phones.remove(number) != null | seen.remove(number) != null) markDirty();
     }
 
-    /** The numbers that have apps. */
+    /** The numbers that have anything of apps kept. */
     public java.util.Set<Integer> numbers() {
         return java.util.Collections.unmodifiableSet(phones.keySet());
     }
@@ -109,7 +132,9 @@ public final class AppsSavedData extends WorldSavedData {
         NBTTagList list = nbt.getTagList("phones", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound phone = list.getCompoundTagAt(i);
-            PhoneApps apps = apps(phone.getInteger("number"));
+            PhoneAppData kept = phone(phone.getInteger("number"));
+            PhoneApps apps = kept.apps();
+            apps.restoreSeq(phone.getLong("seq"));
             NBTTagList installed = phone.getTagList("apps", Constants.NBT.TAG_COMPOUND);
             for (int j = 0; j < installed.tagCount(); j++) {
                 NBTTagCompound tag = installed.getCompoundTagAt(j);
@@ -122,13 +147,31 @@ public final class AppsSavedData extends WorldSavedData {
                         files,
                         tag.getString("author"),
                         new PhoneApps.Origin(tag.getBoolean("store"), tag.getString("where")),
-                        tag.getBoolean("background"),
+                        tag.getLong("seq"),
+                        tag.getString("start")
+                            .isEmpty() ? null : tag.getString("start"),
                         tag.getLong("day"),
                         tag.getInteger("woke"),
                         tag.getLong("eu"),
                         tag.getInteger("denied")));
             }
+            restoreKept(kept, phone);
         }
+        for (Object o : Values.list(decoded(nbt, "acks"))) {
+            if (!(o instanceof Map<?, ?>p) || !(p.get("id") instanceof Long id)
+                || !(p.get("number") instanceof Long number)
+                || !(p.get("effect") instanceof String effect)
+                || !(p.get("deadline") instanceof Long deadline)) continue;
+            acks.restore(
+                new Acks.Pending(
+                    id,
+                    (int) (long) number,
+                    p.get("app") instanceof String app ? app : null,
+                    table(p.get("result")),
+                    effect,
+                    deadline));
+        }
+        acks.restoreLast(nbt.getLong("ackLast"));
         NBTTagList entries = nbt.getTagList("store", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < entries.tagCount(); i++) {
             NBTTagCompound tag = entries.getCompoundTagAt(i);
@@ -168,13 +211,17 @@ public final class AppsSavedData extends WorldSavedData {
     @Override
     public void writeToNBT(NBTTagCompound nbt) {
         NBTTagList list = new NBTTagList();
-        for (Map.Entry<Integer, PhoneApps> entry : phones.entrySet()) {
-            if (entry.getValue()
-                .isEmpty()) continue;
+        for (Map.Entry<Integer, PhoneAppData> entry : phones.entrySet()) {
+            PhoneAppData kept = entry.getValue();
+            if (kept.isEmpty()) continue;
             NBTTagCompound phone = new NBTTagCompound();
             phone.setInteger("number", entry.getKey());
+            phone.setLong(
+                "seq",
+                kept.apps()
+                    .seq());
             NBTTagList installed = new NBTTagList();
-            for (PhoneApps.App app : entry.getValue()
+            for (PhoneApps.App app : kept.apps()
                 .all()) {
                 NBTTagCompound tag = new NBTTagCompound();
                 files(tag, app.files());
@@ -187,7 +234,8 @@ public final class AppsSavedData extends WorldSavedData {
                     "where",
                     app.origin()
                         .where());
-                tag.setBoolean("background", app.background());
+                tag.setLong("seq", app.seq());
+                if (app.start() != null) tag.setString("start", app.start());
                 tag.setLong("day", app.day());
                 tag.setInteger("woke", app.woke());
                 tag.setLong("eu", app.euToday());
@@ -195,9 +243,23 @@ public final class AppsSavedData extends WorldSavedData {
                 installed.appendTag(tag);
             }
             phone.setTag("apps", installed);
+            saveKept(kept, phone);
             list.appendTag(phone);
         }
         nbt.setTag("phones", list);
+        Map<Object, Object> pending = new LinkedHashMap<>();
+        for (Acks.Pending p : acks.all()) {
+            Map<Object, Object> tag = new LinkedHashMap<>();
+            tag.put("id", p.id());
+            tag.put("number", (long) p.number());
+            if (p.app() != null) tag.put("app", p.app());
+            if (p.result() != null) tag.put("result", p.result());
+            tag.put("effect", p.effect());
+            tag.put("deadline", p.deadline());
+            pending.put((long) pending.size() + 1, tag);
+        }
+        nbt.setByteArray("acks", Values.encode(pending));
+        nbt.setLong("ackLast", acks.last());
         NBTTagList entries = new NBTTagList();
         for (AppStore.Entry e : store.all()) {
             NBTTagCompound tag = new NBTTagCompound();
@@ -261,9 +323,6 @@ public final class AppsSavedData extends WorldSavedData {
     }
 
     private static AppPackage files(NBTTagCompound tag) {
-        // Saved before apps were packages: one source, which is its main.lua.
-        if (!tag.hasKey("files"))
-            return AppPackage.single(new String(tag.getByteArray("source"), StandardCharsets.UTF_8));
         Map<String, String> files = new HashMap<>();
         NBTTagList list = tag.getTagList("files", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < list.tagCount(); i++) {
@@ -272,4 +331,129 @@ public final class AppsSavedData extends WorldSavedData {
         }
         return new AppPackage(files);
     }
+
+    // region What's plain data
+
+    /** A phone's notifications, logs, timers and waiting messages, each in its own encoding. */
+    private static void saveKept(PhoneAppData kept, NBTTagCompound phone) {
+        Map<Object, Object> notices = new LinkedHashMap<>();
+        for (Notices.Notice n : kept.notices()
+            .all()) {
+            Map<Object, Object> tag = new LinkedHashMap<>();
+            tag.put("app", n.app());
+            tag.put("key", n.key());
+            tag.put("title", n.title());
+            tag.put("text", n.text());
+            tag.put("time", n.time());
+            notices.put((long) notices.size() + 1, tag);
+        }
+        phone.setByteArray("notices", Values.encode(notices));
+        Map<Object, Object> logs = new LinkedHashMap<>();
+        for (Map.Entry<String, List<AppLogs.Line>> log : kept.logs()
+            .all()
+            .entrySet()) {
+            Map<Object, Object> lines = new LinkedHashMap<>();
+            for (AppLogs.Line line : log.getValue()) {
+                Map<Object, Object> tag = new LinkedHashMap<>();
+                tag.put("time", line.time());
+                tag.put(
+                    "level",
+                    line.level()
+                        .word());
+                tag.put("text", line.text());
+                lines.put((long) lines.size() + 1, tag);
+            }
+            logs.put(log.getKey(), lines);
+        }
+        phone.setByteArray("logs", Values.encode(logs));
+        Map<Object, Object> timers = new LinkedHashMap<>();
+        for (AppTimers.Timer timer : kept.timers()
+            .all()) {
+            Map<Object, Object> tag = new LinkedHashMap<>();
+            tag.put("app", timer.app());
+            tag.put("key", timer.key());
+            tag.put("due", timer.due());
+            tag.put("msg", timer.message());
+            timers.put((long) timers.size() + 1, tag);
+        }
+        phone.setByteArray("timers", Values.encode(timers));
+        Map<Object, Object> inbox = new LinkedHashMap<>();
+        for (Inbox.Entry entry : kept.inbox()
+            .all()) {
+            Map<Object, Object> tag = new LinkedHashMap<>();
+            tag.put("app", entry.app());
+            tag.put("tree", entry.tree());
+            tag.put("msg", entry.message());
+            tag.put("ack", entry.ack());
+            tag.put("wakes", entry.wakes());
+            if (entry.effect() != null) tag.put("effect", entry.effect());
+            inbox.put((long) inbox.size() + 1, tag);
+        }
+        phone.setByteArray("inbox", Values.encode(inbox));
+    }
+
+    /** What {@link #saveKept} kept; anything that doesn't read is left out. */
+    private static void restoreKept(PhoneAppData kept, NBTTagCompound phone) {
+        for (Object o : Values.list(decoded(phone, "notices"))) {
+            if (o instanceof Map<?, ?>n && n.get("app") instanceof String app
+                && n.get("key") instanceof String key
+                && n.get("title") instanceof String title
+                && n.get("text") instanceof String text
+                && n.get("time") instanceof Long time)
+                kept.notices()
+                    .restore(new Notices.Notice(app, key, title, text, time));
+        }
+        if (decoded(phone, "logs") instanceof Map<?, ?>logs) {
+            for (Map.Entry<?, ?> log : logs.entrySet()) {
+                if (!(log.getKey() instanceof String app)) continue;
+                for (Object o : Values.list(log.getValue())) {
+                    if (o instanceof Map<?, ?>l && l.get("time") instanceof Long time
+                        && l.get("text") instanceof String text)
+                        kept.logs()
+                            .restore(
+                                app,
+                                new AppLogs.Line(time, AppLogs.Level.of(String.valueOf(l.get("level"))), text));
+                }
+            }
+        }
+        for (Object o : Values.list(decoded(phone, "timers"))) {
+            if (o instanceof Map<?, ?>tm && tm.get("app") instanceof String app
+                && tm.get("key") instanceof String key
+                && tm.get("due") instanceof Long due
+                && table(tm.get("msg")) != null)
+                kept.timers()
+                    .restore(new AppTimers.Timer(app, key, due, table(tm.get("msg"))));
+        }
+        for (Object o : Values.list(decoded(phone, "inbox"))) {
+            if (o instanceof Map<?, ?>e && e.get("app") instanceof String app
+                && e.get("tree") instanceof String tree
+                && table(e.get("msg")) != null
+                && e.get("ack") instanceof Long ack)
+                kept.inbox()
+                    .add(
+                        new Inbox.Entry(
+                            app,
+                            tree,
+                            table(e.get("msg")),
+                            ack,
+                            Boolean.TRUE.equals(e.get("wakes")),
+                            e.get("effect") instanceof String effect ? effect : null));
+        }
+    }
+
+    private static Object decoded(NBTTagCompound tag, String key) {
+        if (!tag.hasKey(key)) return null;
+        try {
+            return Values.decode(tag.getByteArray(key));
+        } catch (Values.Malformed e) {
+            return null;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<Object, Object> table(Object o) {
+        return o instanceof Map<?, ?>m ? (Map<Object, Object>) m : null;
+    }
+
+    // endregion
 }

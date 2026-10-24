@@ -15,6 +15,6 @@ while true do
   chunks[#chunks + 1] = data
 end
 component.invoke(disk, "close", handle)
-local boot, reason = load(table.concat(chunks), "=becom_os", "t", _G)
+local boot, reason = load(table.concat(chunks), "=BeComOS/becom_os.lua", "t", _G)
 if not boot then error(reason, 0) end
 boot(disk)

@@ -52,10 +52,10 @@ public final class StoreService {
     }
 
     /**
-     * The best way from a phone or computer to the App Store: the mirror and the route to it, and the KB/s that route
-     * has free.
+     * The best way from a phone or computer to the App Store: the mirror and the route to it, the KB/s that route has
+     * free, and its level.
      */
-    public record Reach(int mirror, int rate, CallGraph.DataRoute route) {}
+    public record Reach(int mirror, int rate, SignalLevel level, CallGraph.DataRoute route) {}
 
     /** A store app on its way to a phone: from {@code mirror}, started at {@code from}, done at {@code until}. */
     private record Download(String id, int mirror, long from, long until, DataNet.Stream stream) {
@@ -197,7 +197,6 @@ public final class StoreService {
             t.appsPerPhone());
         // Only a first install counts for the store's ranking, not installing the same app again.
         if (result == PhoneApps.Installed.NEW) store().installed(id);
-        if (result == PhoneApps.Installed.NEW || result == PhoneApps.Installed.UPDATED) host.unload(number, id);
         data.get()
             .markDirty();
         clock.changed();
@@ -266,7 +265,7 @@ public final class StoreService {
             if (level == SignalLevel.NONE) continue;
             int rate = Math
                 .min(Math.min(DataLink.rate(net.rateOf(number), net.rateOf(at)), t.radioRate(level)), path.free());
-            if (rate > 0 && (best == null || rate > best.rate())) best = new Reach(at, rate, path);
+            if (rate > 0 && (best == null || rate > best.rate())) best = new Reach(at, rate, level, path);
         }
         return best;
     }

@@ -281,6 +281,24 @@ public final class Values {
         }
     }
 
+    /**
+     * A table's values at 1, 2, 3... up to the first missing one, as Lua's {@code ipairs} reads them; empty for
+     * anything but a table.
+     */
+    public static List<Object> list(Object table) {
+        if (!(table instanceof Map<?, ?>t)) return List.of();
+        List<Object> out = new ArrayList<>();
+        for (long i = 1; t.containsKey(i); i++) out.add(t.get(i));
+        return out;
+    }
+
+    /** {@code items} as a Lua sequence: a table keyed 1, 2, 3... */
+    public static Map<Object, Object> sequence(List<?> items) {
+        Map<Object, Object> t = new LinkedHashMap<>();
+        for (Object item : items) t.put((long) t.size() + 1, item);
+        return t;
+    }
+
     /** A Lua string as Java has it: a {@code String} when it's UTF-8, else its bytes. */
     public static Object text(byte[] bytes) {
         try {

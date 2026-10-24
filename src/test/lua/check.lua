@@ -47,12 +47,12 @@ function check.raises(message, fn, ...)
   return text
 end
 
---- One of BeCom OS's files, loaded as the OS loads it, with env as its globals.
+--- One of BeCom OS's files, loaded as the OS loads it (its chunk named "BeComOS/<path>"), with env as its globals.
 function check.load(path, env, ...)
   local file = assert(io.open(check.os .. path, "rb"))
   local source = file:read("a")
   file:close()
-  local chunk = assert(load(source, "=" .. path, "t", env or _ENV))
+  local chunk = assert(load(source, "=BeComOS/" .. path, "t", env or _ENV))
   return chunk(...)
 end
 

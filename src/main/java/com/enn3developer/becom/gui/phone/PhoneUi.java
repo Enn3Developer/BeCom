@@ -130,11 +130,20 @@ public final class PhoneUi extends CanvasScreen {
     }
 
     void goBack() {
-        if (page == Page.APP) sender.send(PhoneActions.APP_CLOSE, buf -> {});
+        // An app hears of Back and says whether it stays; when it doesn't, the server closes it and the page goes.
+        if (page == Page.APP) {
+            sender.send(PhoneActions.APP_BACK, buf -> {});
+            return;
+        }
         if (lists.menuOpen()) {
             lists.closeMenu();
             return;
         }
+        pop();
+    }
+
+    /** The page before this one comes back. */
+    void pop() {
         page = back.isEmpty() ? Page.HOME : back.pop();
         if (page == Page.CONTACTS && adding && !inCall()) adding = false;
         lists.reset();

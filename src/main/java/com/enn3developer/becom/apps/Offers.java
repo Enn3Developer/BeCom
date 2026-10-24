@@ -29,18 +29,28 @@ import com.enn3developer.becom.server.PhoneHandle;
 import com.enn3developer.becom.server.PhoneService;
 
 /**
- * What computers ask of phones' holders (joining a computer to BeCom): to install an app, or to publish one to the
- * App Store under the holder's own name. One question at a time per phone, so a computer can't bury its holder in
- * them, and each runs out after a while.
+ * What computers ask of phones' holders (docs/app-api.md §11): to install an app, or to publish one to the App Store
+ * under the holder's own name. One question at a time per phone, so a computer can't bury its holder in them, and each
+ * runs out after a while. The computer hears how it ended by the request's id: {@code accepted}, {@code declined},
+ * {@code timeout}, {@code denied}, {@code invalid} or {@code full}, with what's wrong when there's more to say.
  */
 public final class Offers {
 
     /**
      * An app a computer offers a phone, waiting for its holder: to install, or, with {@code publish}, to put in the App
-     * Store under the holder's own name. {@code id} ties the holder's answer to this offer and no later one.
+     * Store under the holder's own name. {@code id} ties the holder's answer to this offer and no later one, and is the
+     * request id the computer's answer names.
      */
     public record Offer(long id, int computer, AppPackage files, AppManifest manifest, String author, String where,
         long until, boolean publish) {}
+
+    /** What a computer's ask got: the request's id once the holder is asked, or the reason code it wasn't, and why. */
+    record Asked(long id, String reason, String detail) {
+
+        static Asked no(String reason) {
+            return new Asked(0, reason, null);
+        }
+    }
 
     private final Tunables t;
     private final LevelScale levels;
@@ -82,10 +92,12 @@ public final class Offers {
         if (offer == null || offer.id() != id) return;
         offers.remove(number);
         clock.changed();
-        BecomCard computer = computers.card(offer.computer());
-        String signal = offer.publish() ? "becom_publish" : "becom_install";
-        if (!accept || offer.until() < clock.ticks()) {
-            if (computer != null) computer.signal(signal, number, "declined");
+        if (offer.until() < clock.ticks()) {
+            tell(offer, number, "timeout", null);
+            return;
+        }
+        if (!accept) {
+            tell(offer, number, "declined", null);
             return;
         }
         if (offer.publish()) {
@@ -105,21 +117,17 @@ public final class Offers {
                     .toLowerCase(Locale.ROOT),
                 offer.manifest()
                     .name());
-            if (computer != null) computer.signal(
-                signal,
-                number,
-                published.name()
-                    .toLowerCase(Locale.ROOT));
+            switch (published) {
+                case NEW, UPDATED -> tell(offer, number, "accepted", null);
+                case FULL -> tell(offer, number, "full", "the App Store, or its author's share of it, is full");
+                case NOT_YOURS -> tell(offer, number, "denied", "an app with this id by someone else is in the store");
+                case REMOVED -> tell(offer, number, "denied", "an operator took this id out of the store");
+                case NOT_AN_APP, TOO_BIG -> tell(offer, number, "invalid", offerable(offer.files()));
+            }
             return;
         }
         PhoneApps.Installed result = host
             .install(number, offer.files(), offer.author(), new PhoneApps.Origin(false, offer.where()));
-        data.get()
-            .markDirty();
-        host.unload(
-            number,
-            offer.manifest()
-                .id());
         Chat.tell(
             player,
             "becom.apps.installed." + result.name()
@@ -127,37 +135,47 @@ public final class Offers {
             offer.manifest()
                 .name(),
             t.appsPerPhone());
-        if (computer != null) computer.signal(
-            "becom_install",
-            number,
-            result.name()
-                .toLowerCase(Locale.ROOT));
+        switch (result) {
+            case NEW, UPDATED -> tell(offer, number, "accepted", null);
+            case FULL -> tell(offer, number, "full", "the phone has no room for it");
+            case OTHER_AUTHOR -> tell(offer, number, "denied", "an app with this id by someone else is installed");
+            case NOT_AN_APP, TOO_BIG -> tell(offer, number, "invalid", offerable(offer.files()));
+        }
     }
 
-    /** A computer offers an app to a phone; null once its holder is asked, else why not. */
-    String offer(BecomCard card, int number, AppPackage files) {
+    /** Tells the computer that made an offer how it ended, by its request id. */
+    private void tell(Offer offer, int number, String result, String detail) {
+        BecomCard computer = computers.card(offer.computer());
+        if (computer == null) return;
+        if (offer.publish()) computer.signal("becom_publish", offer.id(), result, detail);
+        else computer.signal("becom_install", offer.id(), number, result, detail);
+    }
+
+    /** A computer offers an app to a phone: the request's id once its holder is asked, else why not. */
+    Asked offer(BecomCard card, int number, AppPackage files) {
         String why = offerable(files);
-        if (why != null) return why;
+        if (why != null) return new Asked(0, "invalid", why);
         PhoneRecord record = phones.record(number);
-        if (record == null || !record.kind()
-            .carried()) return "not a carried phone";
-        if (record.doNotDisturb()) return "do not disturb";
+        if (record == null) return Asked.no("no_such_number");
+        if (!record.kind()
+            .carried()) return Asked.no("unreachable");
+        if (record.doNotDisturb()) return Asked.no("denied");
         EntityPlayerMP holder = host.holderOf(number);
-        if (holder == null) return "nobody carries it";
-        if (levels.levelOf(calls.width(card.number(), number)) == SignalLevel.NONE) return "no signal";
+        if (holder == null) return Asked.no("no_holder");
+        if (levels.levelOf(calls.width(card.number(), number)) == SignalLevel.NONE) return Asked.no("no_signal");
         String author = authorNear(card);
         return ask(card, number, holder, files, author == null ? "?" : author, false);
     }
 
     /**
      * A computer asks to publish an app to the App Store: the nearest player is asked on their phone, and it goes in
-     * under their name only if they accept. Null once they're asked, else why not.
+     * under their name only if they accept. The request's id once they're asked, else why not.
      */
-    String publish(BecomCard card, AppPackage files) {
+    Asked publish(BecomCard card, AppPackage files) {
         String why = offerable(files);
-        if (why != null) return why;
+        if (why != null) return new Asked(0, "invalid", why);
         EntityPlayer author = nearestPlayer(card);
-        if (author == null) return "nobody near the computer to publish as";
+        if (author == null) return new Asked(0, "no_holder", "nobody near the computer to publish as");
         EntityPlayerMP holder = author instanceof EntityPlayerMP mp ? mp : null;
         int number = -1;
         for (int n : carried.carriedBy(author.getUniqueID())) {
@@ -166,17 +184,18 @@ public final class Offers {
                 break;
             }
         }
-        if (number < 0) return "the player near the computer has no phone on to confirm with";
-        if (store.reachNow(card.number(), author.getUniqueID()) == null) return "no App Store mirror in reach";
+        if (number < 0)
+            return new Asked(0, "no_holder", "the player near the computer has no phone on to confirm with");
+        if (store.reachNow(card.number(), author.getUniqueID()) == null) return Asked.no("no_mirror");
         return ask(card, number, holder, files, author.getCommandSenderName(), true);
     }
 
+    /** Null when a package may be offered, else what's wrong with it. */
     private String offerable(AppPackage files) {
         String why = files.malformed();
         if (why == null) why = AppLimits.of(t)
             .misfit(files);
-        if (why == null && AppManifest.parse(files.main()) == null)
-            why = "not an app: its main.lua needs a --@name line at the top";
+        if (why == null) why = AppManifest.problem(files.main());
         return why;
     }
 
@@ -186,23 +205,22 @@ public final class Offers {
     }
 
     /** Puts the question on the phone: one at a time, so a computer can't bury the holder in them. */
-    private String ask(BecomCard card, int number, EntityPlayerMP holder, AppPackage files, String author,
+    private Asked ask(BecomCard card, int number, EntityPlayerMP holder, AppPackage files, String author,
         boolean publish) {
         Offer pending = offer(number);
-        if (pending != null) return "the phone is already deciding on an app";
+        if (pending != null) return new Asked(0, "busy", "the phone is already deciding on an app");
         AppManifest manifest = AppManifest.parse(files.main());
         String where = BlockPos.toString(card.pos());
-        offers.put(
-            number,
-            new Offer(
-                ++offerIds,
-                card.number(),
-                files,
-                manifest,
-                author,
-                where,
-                clock.ticks() + t.appOfferSeconds() * AppClock.TICKS_PER_SECOND,
-                publish));
+        Offer offer = new Offer(
+            ++offerIds,
+            card.number(),
+            files,
+            manifest,
+            author,
+            where,
+            clock.ticks() + t.appOfferSeconds() * AppClock.TICKS_PER_SECOND,
+            publish);
+        offers.put(number, offer);
         clock.changed();
         holder.addChatComponentMessage(
             new ChatComponentTranslation(
@@ -210,7 +228,7 @@ public final class Offers {
                 manifest.name(),
                 manifest.version(),
                 where));
-        return null;
+        return new Asked(offer.id(), null, null);
     }
 
     private String authorNear(BecomCard card) {
@@ -234,11 +252,18 @@ public final class Offers {
         return best;
     }
 
-    /** Forgets the questions nobody answered in time. */
+    /** Forgets the questions nobody answered in time; their computers hear so. */
     void expire() {
         long ticks = clock.ticks();
-        if (offers.values()
-            .removeIf(offer -> offer.until() < ticks)) clock.changed();
+        for (var it = offers.entrySet()
+            .iterator(); it.hasNext();) {
+            Map.Entry<Integer, Offer> entry = it.next();
+            if (entry.getValue()
+                .until() >= ticks) continue;
+            it.remove();
+            tell(entry.getValue(), entry.getKey(), "timeout", null);
+            clock.changed();
+        }
     }
 
     void clear() {

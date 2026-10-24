@@ -5,10 +5,7 @@ import java.io.IOException;
 
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
-import net.minecraft.nbt.NBTTagString;
 import net.minecraftforge.common.DimensionManager;
-import net.minecraftforge.common.util.Constants;
 
 import com.enn3developer.becom.BeCom;
 
@@ -25,8 +22,6 @@ final class MachineStates {
     // here while it saves, where no computer stands: one folder for every phone, which never moves.
     static final int ANCHOR = -30_000_000;
     private static final String[] IMAGES = { "_kernel", "_stack", "_tmp" };
-    // The apps a sleeping machine is to drop when it wakes: they were installed again, updated or uninstalled.
-    private static final String UNLOAD = "unload";
 
     private MachineStates() {}
 
@@ -60,26 +55,6 @@ final class MachineStates {
         File file = file(number);
         if (file != null && file.isFile() && !file.delete())
             BeCom.LOG.warn("Couldn't delete phone {}'s sleeping machine", number);
-    }
-
-    /** A sleeping machine is to drop app {@code id} when it wakes; nothing to do when there's no sleeping machine. */
-    static void unloadOnWake(int number, String id) {
-        NBTTagCompound state = load(number);
-        if (state == null) return;
-        NBTTagList ids = state.getTagList(UNLOAD, Constants.NBT.TAG_STRING);
-        for (int i = 0; i < ids.tagCount(); i++) if (ids.getStringTagAt(i)
-            .equals(id)) return;
-        ids.appendTag(new NBTTagString(id));
-        state.setTag(UNLOAD, ids);
-        save(number, state);
-    }
-
-    /** The apps a sleeping machine is to drop when it wakes. */
-    static String[] unloads(NBTTagCompound state) {
-        NBTTagList ids = state.getTagList(UNLOAD, Constants.NBT.TAG_STRING);
-        String[] out = new String[ids.tagCount()];
-        for (int i = 0; i < out.length; i++) out[i] = ids.getStringTagAt(i);
-        return out;
     }
 
     /** Forgets phone {@code number}'s sleeping machine, and the kernel images OpenComputers wrote for it. */

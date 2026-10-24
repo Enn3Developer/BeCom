@@ -33,9 +33,33 @@ public final class AppTree {
     // Messages: dotted names of [a-z0-9_] segments, at least two of them, the first naming whose they are.
     private static final Pattern MESSAGE = Pattern.compile("[a-z0-9_]+(\\.[a-z0-9_]+)+");
     private static final int MAX_MESSAGE = 64;
+    /**
+     * The system's messages by namespace (docs/app-api.md §4.2): what an app may handle in a namespace of the
+     * system's. {@code mod} has none of its own; a service's answer comes as the app's own result message.
+     */
+    public static final Map<String, List<String>> SYSTEM = Map.of(
+        "app",
+        List.of("start", "open", "close", "back", "key", "failed", "allowed"),
+        "phone",
+        List.of("signal"),
+        "me",
+        List.of("connected", "disconnected", "job"),
+        "mod",
+        List.of(),
+        "calls",
+        List.of("incoming", "changed", "key"),
+        "contacts",
+        List.of("changed"),
+        "history",
+        List.of("changed"),
+        "settings",
+        List.of("changed"),
+        "apps",
+        List.of("changed"),
+        "store",
+        List.of("changed"));
     /** The namespaces of system messages, which no app sends to: an app's own messages go elsewhere. */
-    public static final Set<String> RESERVED = Set
-        .of("app", "phone", "me", "mod", "calls", "contacts", "history", "settings", "apps", "store");
+    public static final Set<String> RESERVED = SYSTEM.keySet();
     private static final Pattern ITEM = Pattern.compile("[^:\\s]+:[^:\\s]+(:\\d+)?");
     private static final Pattern PLAYER = Pattern.compile("[A-Za-z0-9_]{1,16}");
     private static final Pattern APP = Pattern.compile("[a-z0-9_]{1,32}");
@@ -832,6 +856,17 @@ public final class AppTree {
     // endregion
 
     // region The schema BeCom OS checks against
+
+    /** The system's messages as plain data, for BeCom OS's handler checks: {@code {[namespace] = {names...}}}. */
+    public static Map<Object, Object> system() {
+        Map<Object, Object> out = new LinkedHashMap<>();
+        for (Map.Entry<String, List<String>> namespace : SYSTEM.entrySet()) {
+            Map<Object, Object> names = new LinkedHashMap<>();
+            for (String name : namespace.getValue()) names.put((long) names.size() + 1, name);
+            out.put(namespace.getKey(), names);
+        }
+        return out;
+    }
 
     /**
      * Every widget's rules as plain data, for BeCom OS's {@code ui} constructors to check an app's widgets as it makes

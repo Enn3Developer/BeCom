@@ -5,8 +5,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The Lua apps installed on one phone, in install order, and each one's settings: whether it runs in the background,
- * and how often it woke today and what it cost. Pure, so the rules are tested without a world.
+ * The Lua apps installed on one phone, in install order, and each one's settings: what its holder switched off, and
+ * how often it woke today and what it cost. Pure, so the rules are tested without a world.
+ * <p>
+ * Every install and update gets the next number of the phone's own count, its {@code seq}: a phone's OS that finds an
+ * app it has loaded under another number drops it, as it was installed again, updated or uninstalled since.
  */
 public final class PhoneApps {
 
@@ -16,11 +19,16 @@ public final class PhoneApps {
         public static final Origin STORE = new Origin(true, "");
     }
 
+    /** Why an app's next cold start happens, when the phone's OS can't know it by itself. */
+    public static final String INSTALL = "install";
+    public static final String UPDATE = "update";
+
     /**
      * One installed app. {@code denied} holds the bits of the {@link AppManifest.Use}s its holder switched off in its
-     * settings: it says it uses them, but may not.
+     * settings: it says it uses them, but may not. {@code start} is why its next cold start happens, "install" or
+     * "update", until it has started; null after.
      */
-    public record App(AppManifest manifest, AppPackage files, String author, Origin origin, boolean background,
+    public record App(AppManifest manifest, AppPackage files, String author, Origin origin, long seq, String start,
         long day, int woke, long euToday, int denied) {
 
         /** Whether it may use {@code use}: it says so, and its holder didn't switch it off. */
@@ -28,9 +36,14 @@ public final class PhoneApps {
             return manifest.uses(use) && (denied & use.bit()) == 0;
         }
 
+        /** Whether it may wake a sleeping phone: it says it uses {@code background}, and its holder left that on. */
+        public boolean background() {
+            return allows(AppManifest.Use.BACKGROUND);
+        }
+
         public App withAllowed(AppManifest.Use use, boolean on) {
             int bits = on ? denied & ~use.bit() : denied | use.bit();
-            return new App(manifest, files, author, origin, background, day, woke, euToday, bits);
+            return new App(manifest, files, author, origin, seq, start, day, woke, euToday, bits);
         }
 
         public String id() {
@@ -41,25 +54,28 @@ public final class PhoneApps {
             return files.size();
         }
 
-        public App withBackground(boolean on) {
-            return new App(manifest, files, author, origin, on, day, woke, euToday, denied);
+        /** It has started since it was installed or updated. */
+        public App started() {
+            return start == null ? this
+                : new App(manifest, files, author, origin, seq, null, day, woke, euToday, denied);
         }
 
         /** Counts a wake on {@code today}, starting over on a new day. */
         public App woke(long today) {
-            return today == day ? new App(manifest, files, author, origin, background, day, woke + 1, euToday, denied)
-                : new App(manifest, files, author, origin, background, today, 1, 0, denied);
+            return today == day ? new App(manifest, files, author, origin, seq, start, day, woke + 1, euToday, denied)
+                : new App(manifest, files, author, origin, seq, start, today, 1, 0, denied);
         }
 
         public App used(long today, long eu) {
-            return today == day ? new App(manifest, files, author, origin, background, day, woke, euToday + eu, denied)
-                : new App(manifest, files, author, origin, background, today, 0, eu, denied);
+            return today == day ? new App(manifest, files, author, origin, seq, start, day, woke, euToday + eu, denied)
+                : new App(manifest, files, author, origin, seq, start, today, 0, eu, denied);
         }
     }
 
     public enum Installed {
         NEW,
         UPDATED,
+        /** The phone holds as many apps as it may, or its disk has no room for this one. */
         FULL,
         NOT_AN_APP,
         TOO_BIG,
@@ -69,54 +85,69 @@ public final class PhoneApps {
 
     private final List<App> apps = new ArrayList<>();
     private AppLimits limits = AppLimits.DEFAULTS;
+    // The phone's count of installs and updates, which numbers each one.
+    private long seq;
 
     /** The server's limits, for installs from now on. */
     public void setLimits(AppLimits limits) {
         this.limits = limits;
     }
 
-    public static App app(AppPackage files, String author, Origin origin) {
-        AppManifest manifest = AppManifest.parse(files.main());
-        return manifest == null ? null : new App(manifest, files, author, origin, false, 0, 0, 0, 0);
-    }
-
     /**
      * Installs {@code app}, replacing one of its id by the same author and keeping that one's settings and place. One
-     * by someone else stays: an app named like another must not take its place, nor its background permission.
+     * by someone else stays: an app named like another must not take its place, nor what its holder allowed it. It
+     * must fit the phone's disk with the other apps and {@code stored}, the bytes all apps' files take
+     * (docs/app-api.md §3.5).
      */
-    public Installed install(AppPackage files, String author, Origin origin) {
+    public Installed install(AppPackage files, String author, Origin origin, long stored) {
         if (files.malformed() != null) return Installed.NOT_AN_APP;
         if (limits.misfit(files) != null) return Installed.TOO_BIG;
-        App app = app(files, author, origin);
-        if (app == null) return Installed.NOT_AN_APP;
+        AppManifest manifest = AppManifest.parse(files.main());
+        if (manifest == null) return Installed.NOT_AN_APP;
+        long others = stored;
+        for (App app : apps) if (!app.id()
+            .equals(manifest.id())) others += app.size();
+        if (others + files.size() > limits.storageBytes()) return Installed.FULL;
         for (int i = 0; i < apps.size(); i++) {
             App old = apps.get(i);
-            if (old.id()
-                .equals(app.id())) {
-                if (!old.author()
-                    .equals(author)) return Installed.OTHER_AUTHOR;
-                apps.set(
-                    i,
-                    new App(
-                        app.manifest(),
-                        files,
-                        author,
-                        origin,
-                        old.background(),
-                        old.day(),
-                        old.woke(),
-                        old.euToday(),
-                        old.denied()));
-                return Installed.UPDATED;
-            }
+            if (!old.id()
+                .equals(manifest.id())) continue;
+            if (!old.author()
+                .equals(author)) return Installed.OTHER_AUTHOR;
+            apps.set(
+                i,
+                new App(
+                    manifest,
+                    files,
+                    author,
+                    origin,
+                    ++seq,
+                    UPDATE,
+                    old.day(),
+                    old.woke(),
+                    old.euToday(),
+                    old.denied()));
+            return Installed.UPDATED;
         }
         if (apps.size() >= limits.appsPerPhone()) return Installed.FULL;
-        apps.add(app);
+        apps.add(new App(manifest, files, author, origin, ++seq, INSTALL, 0, 0, 0, 0));
         return Installed.NEW;
     }
 
+    /** An app as it was saved. */
     public void restore(App app) {
+        seq = Math.max(seq, app.seq());
         if (apps.size() < AppLimits.MAX_APPS_PER_PHONE && get(app.id()) == null) apps.add(app);
+    }
+
+    /** The phone's count of installs and updates so far. */
+    public long seq() {
+        return seq;
+    }
+
+    /** The count as it was saved, which may be past every app still installed. */
+    public void restoreSeq(long seq) {
+        this.seq = Math.max(this.seq, seq);
     }
 
     public App get(String id) {
@@ -139,6 +170,13 @@ public final class PhoneApps {
 
     public List<App> all() {
         return Collections.unmodifiableList(apps);
+    }
+
+    /** The bytes the installed apps take of the phone's disk. */
+    public long size() {
+        long bytes = 0;
+        for (App app : apps) bytes += app.size();
+        return bytes;
     }
 
     public boolean isEmpty() {

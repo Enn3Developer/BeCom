@@ -1,0 +1,314 @@
+-- What an app calls (docs/app-api.md §6): effects, which queue and return at once, their results coming back as
+-- messages; queries, answered from the round's snapshot; the log; and OS-run timers. Misuse throws at the app's line.
+-- An effect's data is encoded as it's called, so what's sent is what the app passed, whatever it changes later.
+local blame, serial, handlers = ...
+local api = {}
+
+local type, select, tostring, ipairs, concat, pack, tointeger, max = type, select, tostring, ipairs, table.concat,
+  table.pack, math.tointeger, math.max
+
+local MAX_KEY = 64
+-- A log line the OS sends at most: the host keeps 128 characters of it.
+local MAX_LINE = 512
+-- The soonest timer.every fires again.
+local EVERY_FLOOR = 0.25
+-- The longest timer.after waits: thirty days, as the host keeps it.
+local MAX_AFTER = 30 * 24 * 3600
+
+local function kind_of(v)
+  if v == nil then return "nil" end
+  if type(v) == "string" then return "text" end
+  return "a " .. type(v)
+end
+
+local function number(v)
+  if type(v) == "table" then v = v.number end
+  local n = tointeger(v)
+  if n and n >= 0 and n <= 0x7fffffff then return n end
+end
+
+local function text(v)
+  if type(v) == "number" then return tostring(v) end
+  return v
+end
+
+--- App id's globals. k is what the OS tells its API: snapshot(), phase() ("load", "handler", "view", "hud"),
+--- effect(record), log(level, text), handles(name), shown(), backing(), consume(), every(key, seconds, msg),
+--- unevery(key), unwrap and system.
+function api.new(id, k)
+  local unwrap, system = k.unwrap, k.system
+
+  -- Effects run in handlers and while loading; view and hud only draw.
+  local function act(what)
+    local phase = k.phase()
+    if phase == "view" or phase == "hud" then
+      blame(what .. " can't run in " .. phase .. ": it draws state, nothing else")
+    end
+  end
+
+  local function encode(v, what)
+    local ok, bytes = pcall(serial.encode, v, unwrap)
+    if not ok then blame(what .. ": " .. bytes) end
+    return bytes
+  end
+
+  local function data(v, what)
+    local bytes = encode(v, what)
+    local limit = k.snapshot().limits.message
+    if #bytes > limit then blame(what .. ": its data is " .. #bytes .. " bytes; the most is " .. limit) end
+    return serial.raw(bytes)
+  end
+
+  -- A message the app sends itself, a name or a table with a type, as plain data: it must have a handler.
+  local function own(v, what)
+    local name = type(v) == "table" and v.type or v
+    local why = handlers.bad(name, system)
+    if why then blame(what .. ": " .. why) end
+    if not k.handles(name) then blame(what .. ": there's no handler on." .. name) end
+    local msg = type(v) == "table" and serial.decode(encode(v, what)) or {}
+    msg.type = name
+    return msg
+  end
+
+  local function result(v, what, required)
+    if v == nil then
+      if required then blame(what .. " needs a result message") end
+      return nil
+    end
+    return serial.raw(serial.encode(own(v, what)))
+  end
+
+  -- Another app's message: its id first, then the path in its inbox.
+  local function target(v, what)
+    local why = handlers.bad(v, system)
+    if why then blame(what .. ": " .. why) end
+    return v
+  end
+
+  local function key(v, what, optional)
+    if v == nil and optional then return nil end
+    if type(v) ~= "string" or #v == 0 or #v > MAX_KEY then
+      blame(what .. ": a key is text of 1 to " .. MAX_KEY .. " characters, not " .. kind_of(v))
+    end
+    return v
+  end
+
+  local function effect(record)
+    record.app = id
+    k.effect(record)
+  end
+
+  -- region net
+
+  local net = {}
+
+  function net.send(to, name, value, result_)
+    act("net.send")
+    local n = number(to)
+    if not n then blame("net.send: to is a number or an address, not " .. kind_of(to)) end
+    effect({ effect = "net.send", to = n, name = target(name, "net.send"), data = data(value, "net.send"),
+      result = result(result_, "net.send") })
+  end
+
+  function net.speed(to, result_)
+    act("net.speed")
+    local n = number(to)
+    if not n then blame("net.speed: to is a number or an address, not " .. kind_of(to)) end
+    effect({ effect = "net.speed", to = n, result = result(result_, "net.speed", true) })
+  end
+
+  function net.storeSpeed(result_)
+    act("net.storeSpeed")
+    effect({ effect = "net.storeSpeed", result = result(result_, "net.storeSpeed", true) })
+  end
+
+  -- endregion
+
+  -- region phone
+
+  local phone = {}
+
+  function phone.notify(key_, title, body, result_)
+    act("phone.notify")
+    key(key_, "phone.notify")
+    title, body = text(title), text(body)
+    if type(title) ~= "string" then blame("phone.notify: the title is text, not " .. kind_of(title)) end
+    if body ~= nil and type(body) ~= "string" then blame("phone.notify: the text is text, not " .. kind_of(body)) end
+    effect({ effect = "phone.notify", key = key_, title = title, text = body or "",
+      result = result(result_, "phone.notify") })
+  end
+
+  function phone.clear(key_)
+    act("phone.clear")
+    effect({ effect = "phone.clear", key = key(key_, "phone.clear", true) })
+  end
+
+  function phone.send(name, value, result_)
+    act("phone.send")
+    effect({ effect = "phone.send", name = target(name, "phone.send"), data = data(value, "phone.send"),
+      result = result(result_, "phone.send") })
+  end
+
+  function phone.call(to, result_)
+    act("phone.call")
+    local n = number(to)
+    if not n then blame("phone.call: the number is a number, not " .. kind_of(to)) end
+    effect({ effect = "phone.call", number = n, result = result(result_, "phone.call") })
+  end
+
+  function phone.look(result_)
+    act("phone.look")
+    effect({ effect = "phone.look", result = result(result_, "phone.look", true) })
+  end
+
+  function phone.confirm(title, body, result_)
+    act("phone.confirm")
+    title, body = text(title), text(body)
+    if type(title) ~= "string" then blame("phone.confirm: the title is text, not " .. kind_of(title)) end
+    if body ~= nil and type(body) ~= "string" then blame("phone.confirm: the text is text, not " .. kind_of(body)) end
+    effect({ effect = "phone.confirm", title = title, text = body or "",
+      result = result(result_, "phone.confirm", true) })
+  end
+
+  function phone.consume()
+    if not k.backing() then blame("phone.consume() works only in an app.back handler") end
+    k.consume()
+  end
+
+  function phone.number() return k.snapshot().number end
+
+  function phone.signal()
+    local signal = k.snapshot().signal
+    return signal.level, signal.name
+  end
+
+  function phone.time() return k.snapshot().time end
+
+  function phone.foreground() return k.shown() end
+
+  function phone.rooted() return k.snapshot().rooted == true end
+
+  function phone.limits()
+    local limits = k.snapshot().limits
+    return { message = limits.message, text = limits.text }
+  end
+
+  function phone.notices()
+    local out = {}
+    for i, n in ipairs(k.snapshot().apps[id].notices) do
+      out[i] = { key = n.key, title = n.title, text = n.text, time = n.time }
+    end
+    return out
+  end
+
+  -- endregion
+
+  -- region timer
+
+  local timer = {}
+
+  local function seconds(v, what)
+    if type(v) ~= "number" or v ~= v or v <= 0 or v == math.huge then
+      blame(what .. ": seconds is a number above 0, not " .. (type(v) == "number" and tostring(v) or kind_of(v)))
+    end
+    return v
+  end
+
+  function timer.after(s, msg, key_)
+    act("timer.after")
+    s = seconds(s, "timer.after")
+    if s > MAX_AFTER then blame("timer.after: at most 30 days, not " .. s .. " seconds") end
+    key_ = key(key_, "timer.after", true)
+    msg = own(msg, "timer.after")
+    if key_ then k.unevery(key_) end
+    effect({ effect = "timer.after", seconds = s, msg = serial.raw(serial.encode(msg)), key = key_ })
+  end
+
+  function timer.every(s, msg, key_)
+    act("timer.every")
+    s = max(EVERY_FLOOR, seconds(s, "timer.every"))
+    key_ = key(key_, "timer.every", true)
+    msg = own(msg, "timer.every")
+    -- One key names one timer, whichever kind: an after with this key goes.
+    if key_ then effect({ effect = "timer.cancel", key = key_ }) end
+    k.every(key_, s, msg)
+  end
+
+  function timer.cancel(key_)
+    act("timer.cancel")
+    key(key_, "timer.cancel")
+    k.unevery(key_)
+    effect({ effect = "timer.cancel", key = key_ })
+  end
+
+  -- endregion
+
+  -- region log
+
+  local log = {}
+  local function logger(level)
+    return function(...)
+      local n = select("#", ...)
+      local parts = {}
+      for i = 1, n do parts[i] = tostring((select(i, ...))) end
+      local line = concat(parts, " ")
+      if #line > MAX_LINE then line = line:sub(1, MAX_LINE) end
+      k.log(level, line)
+    end
+  end
+  log.debug, log.info, log.warn, log.error = logger("debug"), logger("info"), logger("warn"), logger("error")
+
+  -- endregion
+
+  -- region me and mod: no phone is a linked ME Phone yet, so me is never online, and its effects fail with no_me.
+
+  local me = {}
+
+  function me.online() return false, "no_me" end
+
+  -- An me effect: its arguments by name, then its result message, or the message it fires for a watch.
+  local function me_effect(name, fields, last, required)
+    return function(...)
+      local what = "me." .. name
+      act(what)
+      local args = pack(...)
+      local record = { effect = what }
+      for i, field in ipairs(fields) do
+        if args[i] ~= nil then record[field] = serial.raw(encode(args[i], what)) end
+      end
+      local final = args[#fields + 1]
+      if last == "msg" then
+        record.msg = serial.raw(serial.encode(own(final, what)))
+        record.key = key(args[#fields + 2], what, true)
+      elseif last == "result" then
+        record.result = result(final, what, required)
+      end
+      effect(record)
+    end
+  end
+  me.items = me_effect("items", { "query" }, "result", true)
+  me.find = me_effect("find", { "what" }, "result", true)
+  me.status = me_effect("status", {}, "result", true)
+  me.plan = me_effect("plan", { "what", "amount" }, "result", true)
+  me.craft = me_effect("craft", { "plan" }, "result", true)
+  me.jobs = me_effect("jobs", {}, "result", true)
+  me.cancel = me_effect("cancel", { "job" }, "result", false)
+  me.watch = me_effect("watch", { "what", "limit" }, "msg")
+  me.unwatch = me_effect("unwatch", { "key" })
+
+  local mod = {}
+
+  function mod.call(name, value, result_)
+    act("mod.call")
+    if type(name) ~= "string" or not name:find("^[%w_]+%.[%w_.]+$") then
+      blame("mod.call: '" .. tostring(name) .. "' isn't a service name, like examplemod.reactor")
+    end
+    effect({ effect = "mod.call", name = name, data = data(value, "mod.call"), result = result(result_, "mod.call") })
+  end
+
+  -- endregion
+
+  return { net = net, phone = phone, timer = timer, log = log, print = log.info, me = me, mod = mod }
+end
+
+return api

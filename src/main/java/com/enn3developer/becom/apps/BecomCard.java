@@ -1,6 +1,8 @@
 package com.enn3developer.becom.apps;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -9,7 +11,10 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.enn3developer.becom.item.ItemBecomCard;
+import com.enn3developer.becom.logic.SignalLevel;
 import com.enn3developer.becom.logic.app.AppPackage;
+import com.enn3developer.becom.logic.app.AppTree;
+import com.enn3developer.becom.logic.app.Values;
 import com.enn3developer.becom.logic.net.BlockPos;
 import com.enn3developer.becom.server.BeComServer;
 
@@ -23,14 +28,21 @@ import li.cil.oc.api.network.Visibility;
 import li.cil.oc.api.prefab.ManagedEnvironment;
 
 /**
- * A BeCom Card in a computer: its number, kept on the card, and the {@code becom} component. Data for it arrives as a
- * {@code becom_message} signal (from, app, data); an install it asked for ends with {@code becom_install} (number,
- * result).
+ * A BeCom Card in a computer (docs/app-api.md §11): its number, kept on the card, and the {@code becom} component. A
+ * message for it rings {@code becom_message} (from_number, from_app, type), and waits for {@code receive()}, which is
+ * its sender's ok; a send's verdict comes as {@code becom_sent} (request, ok, reason), and an install or publish it
+ * asked for ends with {@code becom_install} (request, number, result, detail) or {@code becom_publish} (request,
+ * result, detail).
  */
 public final class BecomCard extends ManagedEnvironment {
 
     public static final String NUMBER = "becomNumber";
     private static final int TICKS_PER_SECOND = 20;
+    // Messages a computer holds until its program takes them; one past it is dropped, and its sender times out.
+    private static final int MAX_WAITING = 64;
+
+    /** A message waiting for {@code receive()}: from {@code from}, a phone or a computer. */
+    private record Received(int from, String kind, DataNet.Message message) {}
 
     private final EnvironmentHost host;
     // Which card it is, ItemBecomCard's RADIO, WIRED or ME, and the ME card's link to its ME network.
@@ -38,6 +50,7 @@ public final class BecomCard extends ManagedEnvironment {
     private final String meKey;
     private int number = -1;
     private int ticks;
+    private final Deque<Received> inbox = new ArrayDeque<>();
 
     BecomCard(EnvironmentHost host, int kind, String meKey) {
         this.host = host;
@@ -95,6 +108,13 @@ public final class BecomCard extends ManagedEnvironment {
         return host.zPosition();
     }
 
+    /** A message arrived: it waits for the program, which hears of it. */
+    void received(int from, String kind, DataNet.Message message) {
+        if (inbox.size() >= MAX_WAITING) return;
+        inbox.addLast(new Received(from, kind, message));
+        signal("becom_message", from, message.app(), message.name());
+    }
+
     /** Hands the computer a signal. */
     void signal(String name, Object... args) {
         Node node = node();
@@ -145,55 +165,129 @@ public final class BecomCard extends ManagedEnvironment {
 
     // region Callbacks
 
-    @Callback(doc = "function():number -- This computer's number, or -1 until BeCom gives it one.")
+    @Callback(
+        doc = "function():number|nil, string -- This computer's number, or nil, \"no_number\" until BeCom gives it one.")
     public Object[] number(Context context, Arguments args) {
-        return new Object[] { number };
+        return number < 0 ? new Object[] { null, "no_number" } : new Object[] { number };
     }
 
-    @Callback(doc = "function():string -- The signal: none, low, medium, high or max.")
+    @Callback(doc = "function():number, string -- The signal: its level, 0 to 4, and its name, none to max.")
     public Object[] signal(Context context, Arguments args) {
         Apps apps = apps();
-        return new Object[] { apps == null || number < 0 ? "none" : apps.net.signal(number) };
+        SignalLevel level = apps == null || number < 0 ? SignalLevel.NONE : apps.net.levelOf(number);
+        return new Object[] { level.ordinal(), apps == null ? "none" : apps.net.signal(number) };
     }
 
     @Callback(doc = "function():boolean -- Whether this is the wired card.")
-    public Object[] isWired(Context context, Arguments args) {
+    public Object[] wired(Context context, Arguments args) {
         return new Object[] { wired() };
     }
 
     @Callback(
-        doc = "function(number:number, app:string, data:string):boolean[, string] -- Sends data to an app on "
-            + "a phone, or to a computer, by number.")
+        doc = "function(to:number, name:string[, data:any]):number|nil, string -- Sends a message to an app, named "
+            + "\"<app id>.<path>\", or to a computer. Returns the request id its becom_sent verdict names, or nil and "
+            + "why not.")
     public Object[] send(Context context, Arguments args) {
         Apps apps = apps();
-        if (apps == null || number < 0) return new Object[] { null, "no number yet" };
-        String reason = apps.net.send(number, args.checkString(1), args.checkInteger(0), args.checkByteArray(2));
-        return reason == null ? new Object[] { true } : new Object[] { null, reason };
+        if (apps == null || number < 0) return new Object[] { null, "no_number" };
+        String name = args.checkString(1);
+        if (AppTree.badMessage(name) != null) return new Object[] { null, "invalid", AppTree.badMessage(name) };
+        byte[] data;
+        try {
+            data = Values.encode(OcValues.from(args.count() > 2 ? args.checkAny(2) : null));
+        } catch (Values.Malformed e) {
+            return new Object[] { null, "invalid", e.getMessage() };
+        }
+        Object sent = apps.host.sendFrom(number, args.checkInteger(0), name, data);
+        return sent instanceof Long id ? new Object[] { id } : new Object[] { null, sent };
     }
 
     @Callback(
-        doc = "function(number:number, app:table|string):boolean[, string] -- Offers an app to a phone: its files "
-            + "by path, or one source for a one-file app. Its holder accepts or declines, and the answer comes as "
-            + "becom_install.")
+        doc = "function():table|nil -- The next message, {type, from = {number, kind, app}, data}; taking it is "
+            + "its sender's ok.")
+    public Object[] receive(Context context, Arguments args) {
+        Apps apps = apps();
+        Received next = inbox.pollFirst();
+        if (next == null || apps == null) return new Object[] { null };
+        apps.host.taken(
+            number,
+            next.from(),
+            next.message()
+                .ack());
+        Map<Object, Object> from = new HashMap<>();
+        from.put("number", next.from());
+        from.put("kind", next.kind());
+        if (next.message()
+            .app() != null)
+            from.put(
+                "app",
+                next.message()
+                    .app());
+        Map<Object, Object> message = new HashMap<>();
+        message.put(
+            "type",
+            next.message()
+                .name());
+        message.put("from", from);
+        Object data = OcValues.to(
+            Values.decode(
+                next.message()
+                    .data()));
+        if (data != null) message.put("data", data);
+        return new Object[] { message };
+    }
+
+    @Callback(
+        doc = "function(to:number):number, number|nil, string -- The KB/s and level a send to `to` would get now.")
+    public Object[] speed(Context context, Arguments args) {
+        Apps apps = apps();
+        if (apps == null || number < 0) return new Object[] { null, "no_number" };
+        DataNet.Speed speed = apps.net.speed(number, args.checkInteger(0));
+        return speed.reason() != null ? new Object[] { null, speed.reason() }
+            : new Object[] { speed.kbps(), speed.level()
+                .ordinal() };
+    }
+
+    @Callback(
+        doc = "function():number, number, number|nil, string -- The KB/s and level a download from the App Store "
+            + "would get now, and the mirror it comes from.")
+    public Object[] storeSpeed(Context context, Arguments args) {
+        Apps apps = apps();
+        if (apps == null || number < 0) return new Object[] { null, "no_number" };
+        StoreService.Reach reach = apps.store.reach(number);
+        if (reach == null) return new Object[] { null, "no_mirror" };
+        return new Object[] { reach.rate(), reach.level()
+            .ordinal(), reach.mirror() };
+    }
+
+    @Callback(
+        doc = "function(to:number, app:table|string):number|nil, string[, string] -- Offers a Lua app to a phone: its "
+            + "files by path, or one source for a one-file app. Returns the request id its becom_install answer names, "
+            + "or nil, why not, and for invalid what's wrong.")
     public Object[] install(Context context, Arguments args) {
         Apps apps = apps();
-        if (apps == null || number < 0) return new Object[] { null, "no number yet" };
+        if (apps == null || number < 0) return new Object[] { null, "no_number" };
         Object files = files(args.checkAny(1));
-        if (files instanceof String why) return new Object[] { null, why };
-        String reason = apps.offers.offer(this, args.checkInteger(0), (AppPackage) files);
-        return reason == null ? new Object[] { true } : new Object[] { null, reason };
+        if (files instanceof String why) return new Object[] { null, "invalid", why };
+        return asked(apps.offers.offer(this, args.checkInteger(0), (AppPackage) files));
     }
 
     @Callback(
-        doc = "function(app:table|string):boolean[, string] -- Asks the nearest player, on their phone, to publish an "
-            + "app to the App Store under their name; the answer comes as becom_publish.")
+        doc = "function(app:table|string):number|nil, string[, string] -- Asks the nearest player, on their phone, to "
+            + "publish a Lua app to the App Store under their name. Returns the request id its becom_publish answer "
+            + "names, or nil, why not, and for invalid what's wrong.")
     public Object[] publish(Context context, Arguments args) {
         Apps apps = apps();
-        if (apps == null || number < 0) return new Object[] { null, "no number yet" };
+        if (apps == null || number < 0) return new Object[] { null, "no_number" };
         Object files = files(args.checkAny(0));
-        if (files instanceof String why) return new Object[] { null, why };
-        String reason = apps.offers.publish(this, (AppPackage) files);
-        return reason == null ? new Object[] { true } : new Object[] { null, reason };
+        if (files instanceof String why) return new Object[] { null, "invalid", why };
+        return asked(apps.offers.publish(this, (AppPackage) files));
+    }
+
+    private static Object[] asked(Offers.Asked asked) {
+        if (asked.reason() == null) return new Object[] { asked.id() };
+        return asked.detail() == null ? new Object[] { null, asked.reason() }
+            : new Object[] { null, asked.reason(), asked.detail() };
     }
 
     /**

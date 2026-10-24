@@ -101,7 +101,7 @@ public final class FlatTree {
 
     /**
      * {@code page} as today's painter draws it, top to bottom: layouts give way to their children, and what it can't
-     * draw is left out. A widget that takes clicks is named {@code rev:address}, with {@code |part} for one of its
+     * draw is left out. A widget that takes clicks is named as {@link Clicks#id} says, with a part for one of its
      * parts (a choice's option, a stepper's - and +), so a click says which view it was made on.
      */
     public static List<Widget> flatten(AppTree.Node page, long rev) {
@@ -126,8 +126,7 @@ public final class FlatTree {
     }
 
     private static void flatten(List<Widget> out, AppTree.Node n, String at, long rev) {
-        String key = n.get("key") instanceof String k ? k : at;
-        String id = rev + ":" + key;
+        String id = Clicks.id(rev, n, at, null);
         Level level = level(n.text("tone"));
         switch (n.type()) {
             case "row", "column", "grid", "list" -> flatten(out, n.children(), at, rev);
@@ -180,7 +179,7 @@ public final class FlatTree {
                     Level.PLAIN,
                     style(n.text("style")),
                     ""));
-            case "entry" -> entry(out, n, id);
+            case "entry" -> entry(out, n, rev, at);
             case "toggle" -> out.add(
                 new Widget(
                     Kind.TOGGLE,
@@ -203,8 +202,8 @@ public final class FlatTree {
                         Level.PLAIN,
                         Style.PLAIN,
                         ""));
-                out.add(new Widget(Kind.BUTTON, id + "|-", "-", "", 0, Level.PLAIN, Style.PLAIN, ""));
-                out.add(new Widget(Kind.BUTTON, id + "|+", "+", "", 0, Level.PLAIN, Style.PLAIN, ""));
+                out.add(new Widget(Kind.BUTTON, Clicks.id(rev, n, at, "-"), "-", "", 0, Level.PLAIN, Style.PLAIN, ""));
+                out.add(new Widget(Kind.BUTTON, Clicks.id(rev, n, at, "+"), "+", "", 0, Level.PLAIN, Style.PLAIN, ""));
             }
             case "choice", "tabs" -> {
                 for (Object o : (List<?>) n.get("options")) {
@@ -214,7 +213,7 @@ public final class FlatTree {
                     out.add(
                         new Widget(
                             Kind.BUTTON,
-                            id + "|" + option.get("key"),
+                            Clicks.id(rev, n, at, (String) option.get("key")),
                             (String) option.get("text"),
                             "",
                             0,
@@ -234,20 +233,31 @@ public final class FlatTree {
                         Level.PLAIN,
                         Style.PLAIN,
                         ""));
-                out.add(new Widget(Kind.BUTTON, id + "|prev", "<", "", 0, Level.PLAIN, Style.PLAIN, ""));
-                out.add(new Widget(Kind.BUTTON, id + "|next", ">", "", 0, Level.PLAIN, Style.PLAIN, ""));
+                out.add(
+                    new Widget(Kind.BUTTON, Clicks.id(rev, n, at, "prev"), "<", "", 0, Level.PLAIN, Style.PLAIN, ""));
+                out.add(
+                    new Widget(Kind.BUTTON, Clicks.id(rev, n, at, "next"), ">", "", 0, Level.PLAIN, Style.PLAIN, ""));
             }
             default -> {}
         }
     }
 
-    private static void entry(List<Widget> out, AppTree.Node n, String id) {
+    private static void entry(List<Widget> out, AppTree.Node n, long rev, String at) {
         String label = n.text("inline")
             .isEmpty() ? n.text("text") : n.text("text") + " " + n.text("inline");
-        if (n.get("on") != null) out.add(new Widget(Kind.BUTTON, id, label, "", 0, Level.PLAIN, Style.PLAIN, ""));
+        if (n.get("on") != null)
+            out.add(new Widget(Kind.BUTTON, Clicks.id(rev, n, at, null), label, "", 0, Level.PLAIN, Style.PLAIN, ""));
         else out.add(new Widget(Kind.VALUE, "", label, n.text("sub"), 0, Level.PLAIN, Style.PLAIN, ""));
         if (n.get("action") instanceof Map<?, ?>action) out.add(
-            new Widget(Kind.BUTTON, id + "|action", (String) action.get("glyph"), "", 0, Level.PLAIN, Style.GO, ""));
+            new Widget(
+                Kind.BUTTON,
+                Clicks.id(rev, n, at, "action"),
+                (String) action.get("glyph"),
+                "",
+                0,
+                Level.PLAIN,
+                Style.GO,
+                ""));
         if (n.get("menu") instanceof List<?>menu) {
             int i = 0;
             for (Object o : menu) {
@@ -255,7 +265,7 @@ public final class FlatTree {
                 out.add(
                     new Widget(
                         Kind.BUTTON,
-                        id + "|menu." + ++i,
+                        Clicks.id(rev, n, at, "menu." + ++i),
                         (String) item.get("text"),
                         "",
                         0,

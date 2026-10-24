@@ -120,8 +120,10 @@ Mechanics:
 - The rest (OC's machine NBT, the OS's version, whether the OS was up) goes in `<world>/becom-phones/<number>.dat`,
   written the moment the machine sleeps, so it never lags the image. It's deleted at **every** start, woken or not:
   a machine that crashes, or a server that dies, boots afresh rather than waking from the same sleep twice.
-- Apps installed again, updated or uninstalled while the phone sleeps are listed in that file, and the OS drops
-  them as it wakes. A woken machine is told what's on screen now, not what was when it slept.
+- Every install and update of an app gets the phone's next number, its **seq**, and every round's snapshot carries
+  each app's seq. An app whose seq changed, or that's gone, is dropped by the OS at its next round, however long the
+  phone slept in between; nothing about it is kept in that file. A woken machine is told what's on screen now, not
+  what was when it slept: an app the snapshot no longer shows, and that heard no `app.close`, hears one then.
 - Cost: one image write per sleep, not per message.
 - The OS reboots instead of resuming when:
     - the CPU runs LuaJ, whose `load` reboots;
@@ -164,9 +166,13 @@ The phone's *awake* state belongs to the host, not to the OC machine:
 
 ### 1.5 Lua memory
 
-All loaded Lua apps share one machine's RAM. After each round the OS checks `computer.freeMemory()`. Below a
-threshold, it **evicts the least-recently-used app** that isn't on screen, and keeps evicting until it's above the
-threshold.
+All loaded Lua apps share one machine's RAM. After each round the OS checks `computer.freeMemory()`. Below an eighth
+of the machine's memory, it **evicts the least-recently-used app** that isn't on screen, and keeps evicting until
+it's above that.
+
+- `freeMemory` counts garbage not yet collected, and OC collects it every ten resumes of the machine. So memory counts
+  as short only once it stays short through ten rounds in a row, and the next app goes ten rounds after the last,
+  once the memory the last one held has been collected and counted.
 
 - An evicted app's memory is gone. Its storage, timers and log are kept, and its next message loads it with
   `app.start {reason = "evicted"}`.
@@ -287,7 +293,7 @@ end
       checks of §4 (unknown system messages, duplicates) at load, wherever the file is.
     - Defining the same handler in two files is a duplicate and throws, naming both files.
     - A require cycle throws: "require cycle: net → history → net".
-    - A file that is never required is dead weight. The host logs "loaded 3 of 4 files" in the app's log (§6.3).
+    - A file that is never required is dead weight. The OS logs "loaded 3 of 4 files" in the app's log (§6.3).
 - **One app, one environment.** All of an app's files share its globals (`ui`, `net`, `phone` …), and any global one
   file sets is seen by the others. Keep things in locals and module returns.
 - **Only `main.lua` may call `becom.app`.** Elsewhere it throws. The manifest is still a literal at the top of
@@ -394,8 +400,8 @@ What the size is:
 
 ## 4. Messages and handlers
 
-Every message has a dotted name, `type`, like `app.open` or `notes.add`. There are three handler trees, and the
-splits between them are security boundaries:
+Every message has a dotted name, `type`, like `app.open` or `notes.add`: words of `[a-z0-9_]`, at most 64 characters
+in all. There are three handler trees, and the splits between them are security boundaries:
 
 | tree           | gets                      | from                                                          | needs |
 |----------------|---------------------------|---------------------------------------------------------------|-------|
@@ -499,8 +505,8 @@ Rules:
 - **The trap.** If `view` reads something other than its `state` argument that a handler changes, the screen goes
   stale until the next `write()`. Neither runtime can detect that. The rule is short: **`view` reads only its
   `state` argument.**
-- **Plain data only.** State holds nil, booleans, integers, floats, strings and tables of those. Writing a function
-  or a cycle throws. That's why `storage.write("state", state)` works as is: the serializer unwraps the read-only
+- **Plain data only.** State holds nil, booleans, integers, floats, strings and tables of those, with no metatables.
+  Writing a function or a cycle throws. A state view written into state is stored as the table it shows. That's why `storage.write("state", state)` works as is: the serializer unwraps the read-only
   view.
 
 Costs and limits in Lua:
@@ -792,6 +798,9 @@ phone.limits()     -- {message = bytes, text = chars}
 phone.notices()    -- this app's unread notifications: {key, title, text, time}…, oldest first
 ```
 
+`phone.radio()` comes with the Signal app's port (§14.2, step 6), which needs the same reading; until then it isn't
+there.
+
 ### 6.3 `log`
 
 ```lua
@@ -818,7 +827,10 @@ timer.every(seconds, msg [, key])  -- repeating, only while the app is on screen
 timer.cancel(key)
 ```
 
-- Setting a key that is already set replaces it.
+- Setting a key that is already set replaces it. One key names one timer, of either kind: an `after` set with an
+  `every`'s key replaces it, and the other way round. A key is 1 to 64 characters.
+- `seconds` is above 0, and `after` waits at most 30 days. An app has at most 64 `after` timers: one past that fails
+  with `busy`.
 - `after` is kept by the host and survives cold starts. If its message has no handler by the time it fires (after
   an app update), it is dropped and reported as `app.failed`.
 - `every` runs inside the runtime: off `pullSignal`'s timeout in Lua, on the worker's schedule in Java. It needs no
@@ -827,8 +839,9 @@ timer.cancel(key)
 ### 6.5 `storage`
 
 The durable part of an app: the only thing besides timers, watches and the log that survives a cold start. It is
-synchronous. In Lua it's the phone's own disk, whose OC calls are direct and cost no tick. In Java it's the same
-directory, through the host.
+synchronous. In Lua it's the phone's own disk: OC's reads and writes are direct and cost no tick, while listing a
+folder, making one and removing a file each cost one. So the OS lists each app's folder once, and keeps its files'
+sizes as it writes; a `remove` is the one call that costs a tick. In Java it's the same directory, through the host.
 
 ```lua
 storage.read(name)          -- value | nil (absent) | nil, "denied"
@@ -843,6 +856,9 @@ storage.used()              -- this app's bytes, the phone's free bytes | nil, "
 - **No per-app quota.** Apps share the phone's disk (`phoneStorageKB`) with each other and with the installed apps
   themselves (§3.5), and `full` means the phone is full. `appStorageKB` goes away.
 - `storage.used()`'s free bytes are what's left after the installed apps' sizes and every app's files.
+- A file weighs its bytes, as the host counts it for the store and Settings. The OS refuses a write that doesn't fit
+  with `full`, before writing anything. OC's own disk is built at twice `phoneStorageKB`: OC charges every file and
+  folder a fixed cost besides its bytes, and the disk is only the backstop, never the rule.
 - **Permissions are live.** A switch reaches the app in its next round, with `app.allowed`.
 
 ### 6.6 `me`
@@ -974,7 +990,8 @@ end
 
 ### 6.8 Services of the system uses
 
-Each needs its use (§7).
+Each needs its use (§7). They come with the built-ins that use them (§14.2, steps 6 and 7); BeCom OS has none of them
+yet.
 
 ```
 contacts.list()                        -- {number, name, kind}…                          query
@@ -1418,8 +1435,10 @@ Rounds:
 
 - **Signal:** `becom_wake`, with no data. It means "call `round`". The OS also runs a round whenever its outbox is
   non-empty.
-- **Other calls:** `becom.ready()` on a cold boot, and `becom.source(id)` when loading an app, which returns the
-  whole package, `{["main.lua"] = ..., ["ui/compose.lua"] = ...}`, in one call. Neither happens per message.
+- **Other calls:** `becom.ready()` on a cold boot, which returns what the OS checks apps by: the widget schema and
+  the system's messages (`AppTree.schema()` and `AppTree.system()`), so both have one owner, on the server; and
+  `becom.source(id)` when loading an app, which returns the whole package, `{["main.lua"] = ...,
+  ["ui/compose.lua"] = ...}`, in one call. Neither happens per message.
 - **Click addressing** (both runtimes): every interactive widget is addressed by its `key` if it has one, otherwise
   by its position path (`"3.2"`), at the view revision it was drawn at.
     - A stale click whose `key` still exists is delivered.
@@ -1464,12 +1483,12 @@ Rounds:
 becom.number()                     -- number | nil, "no_number"
 becom.signal()                     -- level 0–4, name
 becom.wired()                      -- boolean
-becom.send(to, name, data)         -- name: "<app id>.<path in its inbox.remote>". request id | nil, code
+becom.send(to, name, data)         -- name: "<app id>.<path in its inbox.remote>". request id | nil, code[, why]
 becom.speed(to)                    -- kbps, level | nil, code: what a send to `to` would get now (§6.1)
 becom.storeSpeed()                 -- kbps, level, mirror | nil, "no_mirror": the same, to the App Store
 becom.receive()                    -- next message {type, from = address, data} | nil. Taking it is the ack
-becom.install(to, package)         -- a Lua app: {[path] = source}, or one source for a one-file app. request id | nil, code
-becom.publish(package)             -- the same. request id | nil, code
+becom.install(to, package)         -- a Lua app: {[path] = source}, or one source for a one-file app. request id | nil, code[, why]
+becom.publish(package)             -- the same. request id | nil, code[, why]
 becom.root(to)                     -- request id | nil, code ("denied" when allowRoot is off)
 becom.unroot(to)                   -- request id | nil, code
 becom.rootInstall(to, appId)       -- a registered Java app, onto a rooted phone. request id | nil, code
@@ -1505,9 +1524,11 @@ Signals, all flat:
 - `becom_message(from_number, from_app, type)` is a doorbell. Call `receive()` for the data, because it may be
   nested.
 - `becom_sent(request, ok, reason)`: a send's verdict (§5.1).
-- `becom_install(request, number, result)`, `becom_publish(request, result)` and `becom_root(request, number,
-  result)`, where `result` is `accepted`, `declined`, `timeout`, `denied` or `invalid`. `rootInstall` answers as
-  `becom_install`.
+- `becom_install(request, number, result, why)`, `becom_publish(request, result, why)` and `becom_root(request,
+  number, result)`, where `result` is `accepted`, `declined`, `timeout`, `denied`, `full` or `invalid`. `rootInstall`
+  answers as `becom_install`.
+- `why` is a sentence for a person, set with `invalid` (what's wrong with the app), `denied` and `full`; a program
+  branches on `result`, never on it. `nil, "invalid", why` from a call is the same.
 - `becom_me_plan(request, ok, reason)`: a plan is ready; call `mePlanResult(request)` for it.
 - `becom_me_job(job, state)`: a job the card started is `done` or `cancelled`.
 - `becom_me_watch(key, amount)`: a watch crossed its limit.
@@ -1731,9 +1752,9 @@ The rows in the chat list are display-only `ui.text`, so they need no `key`. An 
     - suspend and resume (`save`/`load` of the machine; its environments rebuilt with the same addresses);
     - a cold-boot fallback;
     - the CPU pinned to Lua 5.3;
-    - the disk's capacity: `phoneStorageKB` less the installed apps' sizes (§3.5). OC fixes a disk's capacity when
-      it's built (`FileSystem.fromSaveDirectory`), so the disk is rebuilt on install and uninstall. Its address is
-      fixed by its role (§1.2), so the rebuilt disk keeps it.
+    - the disk's capacity: twice `phoneStorageKB`, a backstop only. The share between apps and their files is the
+      OS's to keep (§6.5), since OC fixes a disk's capacity when it's built (`FileSystem.fromSaveDirectory`), and
+      rebuilding the disk on every install and uninstall would be the only other way.
 
   This is the riskiest piece.
 - **`AppHost`** (the shared core) + **`LuaRuntime`** + **`JavaRuntime`**:
@@ -1807,7 +1828,8 @@ Each step leaves the game working.
 1. **Cut `AppService` into `AppHost` + `LuaRuntime`** (and `DataNet`, `StoreService`, `Computers`, `Offers`, wired by
    `Apps`), behaviour unchanged. This is the refactor-first step; nothing else is safe until the host exists. *Done.*
 2. **Suspend and resume** for the OC machine, in isolation. *Done.*
-3. **The new Lua API** on `LuaRuntime`: rounds, state, handlers, widgets, acks.
+3. **The new Lua API** on `LuaRuntime`: rounds, state, handlers, widgets, acks. *Done*, with the old screen painter
+   fed through an adapter (`FlatTree`) until step 5.
 4. **`JavaRuntime` and the public API**, with one test app and a **conformance suite**: the same scenario run
    against a Lua app and a Java app must produce identical trees, messages, acks and logs. That suite is what keeps
    parity honest.

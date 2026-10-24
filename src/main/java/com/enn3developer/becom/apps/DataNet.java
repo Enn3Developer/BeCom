@@ -12,7 +12,6 @@ import java.util.function.Consumer;
 import com.enn3developer.becom.logic.LevelScale;
 import com.enn3developer.becom.logic.SignalLevel;
 import com.enn3developer.becom.logic.Tunables;
-import com.enn3developer.becom.logic.app.AppTree;
 import com.enn3developer.becom.logic.app.DataLink;
 import com.enn3developer.becom.logic.net.CallGraph;
 import com.enn3developer.becom.logic.phone.PhoneKind;
@@ -24,17 +23,36 @@ import com.enn3developer.becom.server.PhoneService;
 
 /**
  * How apps' data moves (joining a computer to BeCom): what apps and computers send each other by number, each message
- * taking its size at the route's rate, the rate of its slowest part; and how much of each link data takes, sends and
- * downloads alike, so calls and other data see what's left.
+ * taking its size at the route's rate, the rate of its slowest part, and each receiver's verdict on it coming back the
+ * same way (docs/app-api.md §5.1); and how much of each link data takes, sends and downloads alike, so calls and other
+ * data see what's left. What can't go says so with a reason code (§12).
  */
 public final class DataNet {
 
     private static final int MAX_IN_FLIGHT = 4096;
     // How far behind a sender's queue may fall before it's told the network is busy.
     private static final long MAX_BACKLOG_TICKS = 60 * AppClock.TICKS_PER_SECOND;
+    // What a verdict weighs on its way back: its id and its word.
+    private static final int VERDICT_BYTES = 16;
 
-    /** Data on its way to an app or a computer, due at {@code due}. */
-    record Delivery(long due, long order, int to, String app, int from, byte[] data) {}
+    /** What travels: a message for an app or a computer, or a receiver's verdict on one. */
+    sealed interface Packet permits Message,Verdict {
+    }
+
+    /**
+     * A message named {@code name}, {@code "<app id>.<path>"}, from {@code app} ({@code null} for a computer), its data
+     * encoded; {@code ack} is the send its sender waits on.
+     */
+    record Message(String app, String name, byte[] data, long ack) implements Packet {}
+
+    /** The receiver's verdict on send {@code ack}: {@code ok} or a reason code. */
+    record Verdict(long ack, String verdict) implements Packet {}
+
+    /** A packet on its way from {@code from} to {@code to}, due at {@code due}. */
+    record Delivery(long due, long order, int to, int from, Packet packet) {}
+
+    /** How fast data would go from one end to another now: KB/s and the route's level, or why it can't. */
+    record Speed(int kbps, SignalLevel level, String reason) {}
 
     /** A stream of data taking {@code rate} KB/s of each link of {@code route}: a download, for as long as it lasts. */
     record Stream(int rate, CallGraph.DataRoute route) {
@@ -86,35 +104,74 @@ public final class DataNet {
     }
 
     /**
-     * Sends {@code data} from {@code from}'s app {@code app} to {@code to}: null once it's on its way, else why not.
-     * It takes its size at the route's rate, the rate of its slowest part.
+     * Sends message {@code name} with its encoded {@code data} from {@code from}'s app {@code app} ({@code null} for a
+     * computer) to {@code to}, the send its sender waits on being {@code ack}: null once it's on its way, else the
+     * reason code it can't go. It takes its size at the route's rate.
      */
-    public String send(int from, String app, int to, byte[] data) {
+    public String send(int from, String app, int to, String name, byte[] data, long ack) {
+        if (data.length > t.appMessageKB() * 1024) return "invalid";
+        return travel(from, to, data.length, new Message(app, name, data, ack));
+    }
+
+    /**
+     * Sends a receiver's verdict back to whoever sent {@code ack}, at the return route's rate. One that can't go is
+     * lost, and its sender times out.
+     */
+    void verdict(int from, int to, long ack, String verdict) {
+        travel(from, to, VERDICT_BYTES, new Verdict(ack, verdict));
+    }
+
+    private String travel(int from, int to, int bytes, Packet packet) {
         long ticks = clock.ticks();
-        int bytes = data.length;
-        if (bytes > t.appMessageKB() * 1024) return "too big";
+        if (deliveries.size() >= MAX_IN_FLIGHT) return "busy";
+        Route route = route(from, to);
+        if (route.reason() != null) return route.reason();
+        int ticksTaken = DataLink.ticks(bytes, route.rate());
+        if (ticksTaken < 0) return "no_signal";
+        // A sender's messages queue behind each other, so the rate holds however fast it sends.
+        long due = Math.max(
+            route.own() == null ? ticks
+                : route.own()
+                    .until(),
+            ticks) + ticksTaken;
+        if (due - ticks > MAX_BACKLOG_TICKS) return "busy";
+        sending.put(from, new Sending(due, route.rate(), route.path()));
+        deliveries.add(new Delivery(due, order++, to, from, packet));
+        return null;
+    }
+
+    /** How fast a send from {@code from} to {@code to} started now would go (docs/app-api.md §6.1). */
+    Speed speed(int from, int to) {
+        Route route = route(from, to);
+        return new Speed(route.rate(), route.level(), route.reason());
+    }
+
+    /** The way from one end to another now: its rate, its level, the sender's own stream, or why there's none. */
+    private record Route(int rate, SignalLevel level, CallGraph.DataRoute path, Sending own, String reason) {
+
+        static Route none(String reason) {
+            return new Route(0, SignalLevel.NONE, CallGraph.DataRoute.NONE, null, reason);
+        }
+    }
+
+    private Route route(int from, int to) {
+        long ticks = clock.ticks();
         PhoneRecord target = to < 0 ? null : phones.record(to);
-        if (target == null) return "no such number";
+        if (target == null) return Route.none("no_such_number");
+        // Only phones and computers take data.
         if (!target.kind()
-            .carried() && target.kind() != PhoneKind.COMPUTER)
-            return "it can't take data: only phones and computers do";
-        if (deliveries.size() >= MAX_IN_FLIGHT) return "network busy";
+            .carried() && target.kind() != PhoneKind.COMPUTER) return Route.none("unreachable");
         // Data takes what calls leave, less what other senders take; this sender's own stream gives way to its new one.
         Sending last = sending.get(from);
         Sending own = last != null && last.until() > ticks ? last : null;
         CallGraph.DataRoute path = calls.dataRoute(from, to, link -> dataOn(link) - (own == null ? 0 : own.on(link)));
-        SignalLevel route = levels.levelOf(path.width());
-        if (route == SignalLevel.NONE) return "no signal";
-        if (path.free() <= 0) return "network busy";
-        int rate = Math.min(Math.min(DataLink.rate(rateOf(from), rateOf(to)), t.radioRate(route)), path.free());
-        int ticksTaken = DataLink.ticks(bytes, rate);
-        if (ticksTaken < 0) return "no signal";
-        // A sender's messages queue behind each other, so the rate holds however fast it sends.
-        long due = Math.max(own == null ? ticks : own.until(), ticks) + ticksTaken;
-        if (due - ticks > MAX_BACKLOG_TICKS) return "network busy";
-        sending.put(from, new Sending(due, rate, path));
-        deliveries.add(new Delivery(due, order++, to, AppTree.cap(app, AppTree.MAX_ID), from, data));
-        return null;
+        SignalLevel level = levels.levelOf(path.width());
+        if (level == SignalLevel.NONE) return Route.none("no_signal");
+        if (path.free() <= 0) return new Route(0, level, path, own, "busy");
+        int rate = Math.min(Math.min(DataLink.rate(rateOf(from), rateOf(to)), t.radioRate(level)), path.free());
+        // An end that carries nothing: a computer whose card has no cable, say.
+        if (rate <= 0) return new Route(0, level, path, own, "no_signal");
+        return new Route(rate, level, path, own, null);
     }
 
     /** Hands over every delivery that's due by now, in order. */
@@ -186,7 +243,8 @@ public final class DataNet {
         return network.cableRate(number);
     }
 
-    private SignalLevel levelOf(int number) {
+    /** A phone's or a computer's own signal level. */
+    SignalLevel levelOf(int number) {
         PhoneRecord record = phones.record(number);
         if (record == null) return SignalLevel.NONE;
         if (record.kind()
