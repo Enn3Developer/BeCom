@@ -8,11 +8,13 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
  * Plain data, as apps keep and send it (how phone apps work): nil, booleans, integers, floats, strings and tables of
@@ -185,6 +187,72 @@ public final class Values {
 
     private static byte[] utf8(Object key) {
         return key instanceof Bytes b ? b.bytes() : ((String) key).getBytes(StandardCharsets.UTF_8);
+    }
+
+    // endregion
+
+    // region Copying
+
+    /**
+     * {@code data} as plain data, copied and unmodifiable: an {@code Integer} or a {@code Float} becomes a {@code Long}
+     * or a {@code Double}, a {@code byte[]} a string, a {@code List} a sequence, and a table's keys what Lua makes
+     * them; nil values in a table are left out, as Lua drops them. {@code adapt} first turns what isn't Java's plain
+     * data into it, as an API's own value type does; it returns anything else as it is.
+     *
+     * @throws Malformed for anything {@link #encode} refuses, and for nil in a list, which would end a Lua sequence
+     */
+    public static Object copy(Object data, UnaryOperator<Object> adapt) {
+        return copy(data, adapt, new IdentityHashMap<>(), 0);
+    }
+
+    private static Object copy(Object data, UnaryOperator<Object> adapt, IdentityHashMap<Object, Boolean> path,
+        int depth) {
+        Object value = adapt.apply(data);
+        return switch (value) {
+            case null -> null;
+            case Boolean b -> b;
+            case Long l -> l;
+            case Integer i -> (long) i;
+            case Short h -> (long) h;
+            case Byte b -> (long) b;
+            case Double d -> d;
+            case Float f -> (double) f;
+            case String s -> s;
+            case Bytes b -> b;
+            case byte[] bytes -> text(bytes.clone());
+            case Map<?, ?> table -> {
+                enter(table, path, depth);
+                Map<Object, Object> out = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> e : table.entrySet()) {
+                    Object v = copy(e.getValue(), adapt, path, depth + 1);
+                    if (v == null) continue;
+                    Object k = copy(e.getKey(), adapt, path, depth + 1);
+                    if (k instanceof Map<?, ?>) throw new Malformed("a table as a key");
+                    out.put(key(k), v);
+                }
+                path.remove(table);
+                yield Collections.unmodifiableMap(out);
+            }
+            case List<?> list -> {
+                enter(list, path, depth);
+                Map<Object, Object> out = new LinkedHashMap<>();
+                for (Object item : list) {
+                    Object v = copy(item, adapt, path, depth + 1);
+                    if (v == null) throw new Malformed("nil in a list: it would end the sequence");
+                    out.put((long) out.size() + 1, v);
+                }
+                path.remove(list);
+                yield Collections.unmodifiableMap(out);
+            }
+            default -> throw new Malformed(
+                "not plain data: " + value.getClass()
+                    .getSimpleName());
+        };
+    }
+
+    private static void enter(Object table, IdentityHashMap<Object, Boolean> path, int depth) {
+        if (depth >= MAX_DEPTH) throw new Malformed("tables nested more than " + MAX_DEPTH + " deep");
+        if (path.put(table, Boolean.TRUE) != null) throw new Malformed("a table that holds itself");
     }
 
     // endregion

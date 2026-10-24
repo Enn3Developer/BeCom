@@ -2,6 +2,7 @@ package com.enn3developer.becom.logic.app;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -493,6 +494,23 @@ public final class AppTree {
             out.add(node);
         }
         return out;
+    }
+
+    /**
+     * Checks one field of a widget of kind {@code kind} as the tree's check does, for a builder that refuses a bad
+     * value where it's set, at the app's own line. Text past the limit isn't a mistake: the tree's check cuts it.
+     *
+     * @throws Invalid for a kind or a field that doesn't exist, or a value the field doesn't take
+     */
+    public static void field(String kind, String field, Object value) {
+        Kind k = KINDS.get(kind);
+        if (k == null) throw new Invalid("there's no widget ui." + kind);
+        Field f = k.fields()
+            .get(field);
+        if (f == null) throw new Invalid("ui." + kind + " has no field '" + field + "'");
+        if (f.type() == Type.WIDGETS)
+            throw new Invalid("ui." + kind + "." + field + " holds widgets, checked with them");
+        new Checker(false, EnumSet.allOf(Use.class)).value(f, value, "ui." + kind + "." + field, 0, false);
     }
 
     private static final class Checker {
