@@ -200,7 +200,7 @@ public abstract class ItemCarriedPhone extends Item implements IBaubleExpanded, 
             sync.addCloseListener(p -> {
                 becom.carried.screenOpen(number, false);
                 // Its app leaves the screen too: the machine stops unless something runs in the background.
-                becom.apps.close(number);
+                becom.apps.host.close(number);
             });
         } else number = stack == null || !is(stack) ? -1 : number(stack);
         return PhoneScreen.build(new PhoneHandle.CarriedPhone(number), player, sync);

@@ -330,7 +330,7 @@ public class MTEMeMirror extends MTEEnhancedMultiBlockBase<MTEMeMirror>
                 becom.meGrids.idOf(
                     getProxy().getNode()
                         .getGrid()));
-            becom.apps.mirrorHeard(number, tile.getOwnerUuid(), locked, rate());
+            becom.apps.store.mirrorHeard(number, tile.getOwnerUuid(), locked, rate());
         } else if (number >= 0) becom.calls.meEndGone(number);
     }
 
@@ -369,7 +369,7 @@ public class MTEMeMirror extends MTEEnhancedMultiBlockBase<MTEMeMirror>
             && number >= 0
             && becom.phones.isHome(number, PhoneKind.MIRROR, tile.getWorld().provider.dimensionId, pos())) {
             becom.calls.meEndGone(number);
-            becom.apps.mirrorGone(number);
+            becom.apps.store.mirrorGone(number);
             becom.phones.unregister(number);
         }
         super.onBlockDestroyed();
@@ -521,7 +521,7 @@ public class MTEMeMirror extends MTEEnhancedMultiBlockBase<MTEMeMirror>
         InfoLines.overclock(info, fit, 2, "becom.info.overclocked_rate");
         BeComServer becom = BeComServer.get();
         if (becom == null || tile == null) return info;
-        int[] load = becom.apps.mirrorLoad(number);
+        int[] load = becom.apps.store.mirrorLoad(number);
         info.add("becom.mirror.downloads", load[0], load[1])
             .row("becom.info.row.downloads")
             .brief();

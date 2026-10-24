@@ -100,7 +100,7 @@ public final class BecomCard extends ManagedEnvironment {
         node.sendToReachable("computer.signal", all);
     }
 
-    private static AppService apps() {
+    private static Apps apps() {
         BeComServer becom = BeComServer.get();
         return becom == null ? null : becom.apps;
     }
@@ -113,16 +113,16 @@ public final class BecomCard extends ManagedEnvironment {
     @Override
     public void update() {
         if (ticks++ % TICKS_PER_SECOND != 0) return;
-        AppService apps = apps();
-        if (apps != null) apps.computerHere(this);
+        Apps apps = apps();
+        if (apps != null) apps.computers.here(this);
     }
 
     @Override
     public void onDisconnect(Node node) {
         super.onDisconnect(node);
         if (node == node()) {
-            AppService apps = apps();
-            if (apps != null) apps.computerGone(this);
+            Apps apps = apps();
+            if (apps != null) apps.computers.gone(this);
         }
     }
 
@@ -147,8 +147,8 @@ public final class BecomCard extends ManagedEnvironment {
 
     @Callback(doc = "function():string -- The signal: none, low, medium, high or max.")
     public Object[] signal(Context context, Arguments args) {
-        AppService apps = apps();
-        return new Object[] { apps == null || number < 0 ? "none" : apps.signal(number) };
+        Apps apps = apps();
+        return new Object[] { apps == null || number < 0 ? "none" : apps.net.signal(number) };
     }
 
     @Callback(doc = "function():boolean -- Whether this is the wired card.")
@@ -160,9 +160,9 @@ public final class BecomCard extends ManagedEnvironment {
         doc = "function(number:number, app:string, data:string):boolean[, string] -- Sends data to an app on "
             + "a phone, or to a computer, by number.")
     public Object[] send(Context context, Arguments args) {
-        AppService apps = apps();
+        Apps apps = apps();
         if (apps == null || number < 0) return new Object[] { null, "no number yet" };
-        String reason = apps.send(number, args.checkString(1), args.checkInteger(0), args.checkByteArray(2));
+        String reason = apps.net.send(number, args.checkString(1), args.checkInteger(0), args.checkByteArray(2));
         return reason == null ? new Object[] { true } : new Object[] { null, reason };
     }
 
@@ -170,9 +170,9 @@ public final class BecomCard extends ManagedEnvironment {
         doc = "function(number:number, source:string):boolean[, string] -- Offers an app to a phone; its "
             + "holder accepts or declines, and the answer comes as becom_install.")
     public Object[] install(Context context, Arguments args) {
-        AppService apps = apps();
+        Apps apps = apps();
         if (apps == null || number < 0) return new Object[] { null, "no number yet" };
-        String reason = apps.offer(this, args.checkInteger(0), args.checkString(1));
+        String reason = apps.offers.offer(this, args.checkInteger(0), args.checkString(1));
         return reason == null ? new Object[] { true } : new Object[] { null, reason };
     }
 
@@ -180,9 +180,9 @@ public final class BecomCard extends ManagedEnvironment {
         doc = "function(source:string):boolean[, string] -- Asks the nearest player, on their phone, to publish an "
             + "app to the App Store under their name; the answer comes as becom_publish.")
     public Object[] publish(Context context, Arguments args) {
-        AppService apps = apps();
+        Apps apps = apps();
         if (apps == null || number < 0) return new Object[] { null, "no number yet" };
-        String reason = apps.publish(this, args.checkString(0));
+        String reason = apps.offers.publish(this, args.checkString(0));
         return reason == null ? new Object[] { true } : new Object[] { null, reason };
     }
 

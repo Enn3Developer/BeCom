@@ -100,7 +100,7 @@ public class MTEAppMirror extends MTETieredMachineBlock implements CableEnd {
         working = tile.isAllowedToWork() && tile.getStoredEU() >= power && tile.decreaseStoredEnergyUnits(power, false);
         tile.setActive(working);
         if (working && becom.phones.isHome(number, PhoneKind.MIRROR, dimension, here))
-            becom.apps.mirrorHeard(number, tile.getOwnerUuid(), locked);
+            becom.apps.store.mirrorHeard(number, tile.getOwnerUuid(), locked);
     }
 
     /**
@@ -153,7 +153,7 @@ public class MTEAppMirror extends MTETieredMachineBlock implements CableEnd {
                 PhoneKind.MIRROR,
                 tile.getWorld().provider.dimensionId,
                 BlockPos.pack(tile.getXCoord(), tile.getYCoord(), tile.getZCoord()))) {
-            becom.apps.mirrorGone(number);
+            becom.apps.store.mirrorGone(number);
             becom.phones.unregister(number);
         }
         super.onBlockDestroyed();
@@ -313,7 +313,7 @@ public class MTEAppMirror extends MTETieredMachineBlock implements CableEnd {
         InfoLines.state(info, true, tile != null && tile.isAllowedToWork(), working);
         BeComServer becom = BeComServer.get();
         if (becom == null || tile == null) return info;
-        int[] load = becom.apps.mirrorLoad(number);
+        int[] load = becom.apps.store.mirrorLoad(number);
         info.add("becom.mirror.downloads", load[0], load[1])
             .row("becom.info.row.downloads")
             .brief();

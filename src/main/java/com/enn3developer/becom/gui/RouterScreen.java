@@ -80,7 +80,7 @@ public final class RouterScreen {
                     t.cableReach(bus.tier()),
                     becom.network.carries(self.dimension(), bus) ? t.cableRate(bus.tier()) : 0,
                     becom.calls.usedOn(link),
-                    becom.apps.dataOn(link),
+                    becom.apps.net.dataOn(link),
                     phones,
                     routers,
                     gateways));

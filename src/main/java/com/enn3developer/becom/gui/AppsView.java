@@ -13,7 +13,7 @@ import com.enn3developer.becom.logic.app.AppTree;
  * an install a computer offers, the last notification, and one page of the App Store. Built on the server, drawn on
  * the client, which decides nothing from it.
  *
- * @param tab         the store tab, an AppService.StoreTab ordinal
+ * @param tab         the store tab, a StoreService.StoreTab ordinal
  * @param page        which page of {@code total} results {@code store} is
  * @param mirror      the KB/s to the App Store mirror the phone reaches best; 0 when none is in reach, and the store
  *                    is empty

@@ -40,7 +40,7 @@ final class PhoneMachine implements MachineHost {
     private final PowerSource power;
     private boolean ready;
 
-    PhoneMachine(int number, EntityPlayerMP holder, AppService apps, long storageBytes) {
+    PhoneMachine(int number, EntityPlayerMP holder, AppHost apps, long storageBytes) {
         this.number = number;
         this.holder = holder;
         for (String name : new String[] { "cpu1", "ram2" }) {

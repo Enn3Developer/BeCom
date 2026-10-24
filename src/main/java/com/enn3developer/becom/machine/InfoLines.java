@@ -482,7 +482,7 @@ public final class InfoLines {
         info.add(
             "becom.info.backhaul_value",
             name,
-            becom.calls.usedOn(link) + becom.apps.dataOn(link),
+            becom.calls.usedOn(link) + becom.apps.net.dataOn(link),
             t.cableRate(bus.tier()))
             .row(label);
     }
@@ -519,7 +519,7 @@ public final class InfoLines {
                 cableName(bus.tier()),
                 bus.cables(),
                 limit,
-                becom.calls.usedOn(link) + becom.apps.dataOn(link),
+                becom.calls.usedOn(link) + becom.apps.net.dataOn(link),
                 t.cableRate(bus.tier()))
                 .row("becom.info.row.bus");
         }

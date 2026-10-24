@@ -48,7 +48,7 @@ public final class BeComServer {
     public final NetworkService network;
     public final PhoneService phones;
     public final CallService calls;
-    public final com.enn3developer.becom.apps.AppService apps;
+    public final com.enn3developer.becom.apps.Apps apps;
     public final VideoService video;
     public final RadioService radio;
     public final CarriedPhones carried;
@@ -109,14 +109,7 @@ public final class BeComServer {
         });
         this.calls = new CallService(server, network, phones, carried, callGroup, tunables);
         this.video = new VideoService(calls, tunables);
-        this.apps = new com.enn3developer.becom.apps.AppService(
-            server,
-            tunables,
-            phones,
-            carried,
-            calls,
-            network,
-            meGrids);
+        this.apps = new com.enn3developer.becom.apps.Apps(server, tunables, phones, carried, calls, network, meGrids);
         carried.setWatching(
             id -> video.plan()
                 .sees(id));

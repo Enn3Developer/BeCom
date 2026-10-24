@@ -10,7 +10,9 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 
-import com.enn3developer.becom.apps.AppService;
+import com.enn3developer.becom.apps.AppHost;
+import com.enn3developer.becom.apps.Offers;
+import com.enn3developer.becom.apps.StoreService;
 import com.enn3developer.becom.gui.AppsView;
 import com.enn3developer.becom.gui.PhoneView;
 import com.enn3developer.becom.item.ItemCarriedPhone;
@@ -239,8 +241,8 @@ public final class PhoneScreenActions {
         }
         // Where the store is and how far a download is change as the holder walks and the bytes come in, not with
         // the apps' version: put in each time.
-        AppService.Reach reach = becom.apps.reach(number);
-        Map.Entry<String, Double> download = becom.apps.download(number);
+        StoreService.Reach reach = becom.apps.store.reach(number);
+        Map.Entry<String, Double> download = becom.apps.store.download(number);
         return view.reached(
             reach == null ? 0 : reach.rate(),
             download == null ? "" : download.getKey(),
@@ -250,7 +252,8 @@ public final class PhoneScreenActions {
     }
 
     private static AppsView buildApps(BeComServer becom, int number) {
-        AppService apps = becom.apps;
+        AppHost apps = becom.apps.host;
+        StoreService shop = becom.apps.store;
         List<AppsView.App> installed = new ArrayList<>();
         Map<String, String> versions = new java.util.HashMap<>();
         for (PhoneApps.App app : apps.installed(number)) {
@@ -278,7 +281,7 @@ public final class PhoneScreenActions {
                     apps.storageLimit(),
                     app.denied()));
         }
-        AppService.Screen screen = apps.screen(number);
+        AppHost.Screen screen = apps.screen(number);
         AppsView.Screen shown = screen == null ? AppsView.Screen.NONE
             : new AppsView.Screen(
                 screen.id(),
@@ -288,7 +291,7 @@ public final class PhoneScreenActions {
                 screen.error(),
                 screen.widgets(),
                 apps.lastData(number, screen.id()));
-        AppService.Offer offer = apps.offer(number);
+        Offers.Offer offer = becom.apps.offers.offer(number);
         AppsView.Offer offered = offer == null ? AppsView.Offer.NONE
             : new AppsView.Offer(
                 offer.id(),
@@ -307,21 +310,21 @@ public final class PhoneScreenActions {
                     .accent(),
                 offer.manifest()
                     .icon());
-        AppService.Notice notice = apps.notice(number);
-        AppService.StoreQuery query = apps.query(number);
+        AppHost.Notice notice = apps.notice(number);
+        StoreService.StoreQuery query = shop.query(number);
         List<AppStore.Entry> found;
-        if (query.tab() == AppService.StoreTab.INSTALLED) {
+        if (query.tab() == StoreService.StoreTab.INSTALLED) {
             // What this phone has from the store, still in it, matching the search.
             found = new ArrayList<>();
-            for (AppStore.Entry e : apps.store()
-                .search(query.text(), AppStore.Order.POPULAR, e -> apps.sees(number, e)))
+            for (AppStore.Entry e : shop.store()
+                .search(query.text(), AppStore.Order.POPULAR, e -> shop.sees(number, e)))
                 if (versions.containsKey(e.id())) found.add(e);
         } else {
-            found = apps.store()
+            found = shop.store()
                 .search(
                     query.text(),
-                    query.tab() == AppService.StoreTab.NEW ? AppStore.Order.NEW : AppStore.Order.POPULAR,
-                    e -> apps.sees(number, e));
+                    query.tab() == StoreService.StoreTab.NEW ? AppStore.Order.NEW : AppStore.Order.POPULAR,
+                    e -> shop.sees(number, e));
         }
         int pages = Math.max(1, (found.size() + AppsView.STORE_ROWS - 1) / AppsView.STORE_ROWS);
         int page = Math.min(query.page(), pages - 1);
@@ -346,7 +349,7 @@ public final class PhoneScreenActions {
                     m == null ? 0 : m.uses(),
                     (int) Math.max(0, (now - e.published()) / 86_400_000L),
                     e.team(),
-                    owner != null && apps.store()
+                    owner != null && shop.store()
                         .reported(e.id(), owner),
                     m == null ? 0 : m.accent()));
         }
@@ -394,7 +397,7 @@ public final class PhoneScreenActions {
         for (long eu : use.eu()) total += eu;
         List<PhoneView.AppShare> shares = new java.util.ArrayList<>();
         if (total <= 0) return shares;
-        for (com.enn3developer.becom.logic.app.PhoneApps.App app : becom.apps.installed(number)) {
+        for (com.enn3developer.becom.logic.app.PhoneApps.App app : becom.apps.host.installed(number)) {
             if (app.day() != use.day() || app.euToday() <= 0) continue;
             shares.add(
                 new PhoneView.AppShare(
@@ -564,55 +567,55 @@ public final class PhoneScreenActions {
 
     public static void appOpen(EntityPlayer player, PhoneHandle handle, String id) {
         int number = appPhone(player, handle);
-        if (number >= 0) BeComServer.get().apps.open((EntityPlayerMP) player, number, id);
+        if (number >= 0) BeComServer.get().apps.host.open((EntityPlayerMP) player, number, id);
     }
 
     public static void appClose(EntityPlayer player, PhoneHandle handle) {
         int number = appPhone(player, handle);
-        if (number >= 0) BeComServer.get().apps.close(number);
+        if (number >= 0) BeComServer.get().apps.host.close(number);
     }
 
     public static void appEvent(EntityPlayer player, PhoneHandle handle, String id, String widget, String value) {
         int number = appPhone(player, handle);
-        if (number >= 0) BeComServer.get().apps.event(number, id, widget, value);
+        if (number >= 0) BeComServer.get().apps.host.event(number, id, widget, value);
     }
 
     public static void appBackground(EntityPlayer player, PhoneHandle handle, String id, boolean on) {
         int number = appPhone(player, handle);
-        if (number >= 0 && mayChange(player)) BeComServer.get().apps.setBackground(number, id, on);
+        if (number >= 0 && mayChange(player)) BeComServer.get().apps.host.setBackground(number, id, on);
     }
 
     public static void appAllowed(EntityPlayer player, PhoneHandle handle, String id, int use, boolean on) {
         int number = appPhone(player, handle);
         if (number < 0 || !mayChange(player) || use < 0 || use >= AppManifest.Use.VALUES.length) return;
-        BeComServer.get().apps.setAllowed(number, id, AppManifest.Use.VALUES[use], on);
+        BeComServer.get().apps.host.setAllowed(number, id, AppManifest.Use.VALUES[use], on);
     }
 
     public static void appUninstall(EntityPlayer player, PhoneHandle handle, String id) {
         int number = appPhone(player, handle);
-        if (number >= 0 && mayChange(player)) BeComServer.get().apps.uninstall(number, id);
+        if (number >= 0 && mayChange(player)) BeComServer.get().apps.host.uninstall(number, id);
     }
 
     public static void storeQuery(EntityPlayer player, PhoneHandle handle, String query, int tab, int page) {
         int number = appPhone(player, handle);
         if (number >= 0 && mayChange(player))
-            BeComServer.get().apps.setQuery(number, query, AppService.StoreTab.byOrdinal(tab), page);
+            BeComServer.get().apps.store.setQuery(number, query, StoreService.StoreTab.byOrdinal(tab), page);
     }
 
     public static void storeReport(EntityPlayer player, PhoneHandle handle, String id) {
         int number = appPhone(player, handle);
-        if (number >= 0 && mayChange(player)) BeComServer.get().apps.report((EntityPlayerMP) player, number, id);
+        if (number >= 0 && mayChange(player)) BeComServer.get().apps.store.report((EntityPlayerMP) player, number, id);
     }
 
     public static void storeInstall(EntityPlayer player, PhoneHandle handle, String id) {
         int number = appPhone(player, handle);
         if (number >= 0 && mayChange(player))
-            BeComServer.get().apps.installFromStore((EntityPlayerMP) player, number, id);
+            BeComServer.get().apps.store.installFromStore((EntityPlayerMP) player, number, id);
     }
 
     public static void answerOffer(EntityPlayer player, PhoneHandle handle, long id, boolean accept, boolean team) {
         int number = appPhone(player, handle);
-        if (number >= 0) BeComServer.get().apps.answerOffer((EntityPlayerMP) player, number, id, accept, team);
+        if (number >= 0) BeComServer.get().apps.offers.answer((EntityPlayerMP) player, number, id, accept, team);
     }
 
     // endregion

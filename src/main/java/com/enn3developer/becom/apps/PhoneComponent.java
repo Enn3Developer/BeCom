@@ -24,9 +24,9 @@ import li.cil.oc.api.prefab.ManagedEnvironment;
 public final class PhoneComponent extends ManagedEnvironment {
 
     private final PhoneMachine host;
-    private final AppService apps;
+    private final AppHost apps;
 
-    PhoneComponent(PhoneMachine host, AppService apps) {
+    PhoneComponent(PhoneMachine host, AppHost apps) {
         this.host = host;
         this.apps = apps;
         setNode(

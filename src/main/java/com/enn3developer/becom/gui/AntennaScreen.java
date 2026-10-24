@@ -118,7 +118,7 @@ public final class AntennaScreen {
                     routers,
                     gateways,
                     becom.network.carries(ref.dimension(), bus) ? t.cableRate(bus.tier()) : 0,
-                    becom.calls.usedOn(link) + becom.apps.dataOn(link)));
+                    becom.calls.usedOn(link) + becom.apps.net.dataOn(link)));
         }
         double bestUhf = Double.NEGATIVE_INFINITY;
         for (AntennaView.Link link : links) bestUhf = Math.max(bestUhf, link.uhf());

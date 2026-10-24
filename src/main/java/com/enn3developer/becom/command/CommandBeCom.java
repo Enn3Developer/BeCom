@@ -109,7 +109,7 @@ public final class CommandBeCom extends CommandBase {
      * removes one, or writes out its source.
      */
     private static void store(ICommandSender sender, BeComServer becom, String[] args) {
-        com.enn3developer.becom.logic.app.AppStore store = becom.apps.store();
+        com.enn3developer.becom.logic.app.AppStore store = becom.apps.store.store();
         if (args.length == 1 || args.length == 2 && args[1].equals("list")) {
             if (store.all()
                 .isEmpty()) sender.addChatMessage(new ChatComponentTranslation("becom.command.store.none"));
@@ -150,9 +150,9 @@ public final class CommandBeCom extends CommandBase {
             return;
         }
         boolean done = switch (args[1]) {
-            case "hide" -> becom.apps.moderate(id, true);
-            case "show" -> becom.apps.moderate(id, false);
-            case "remove" -> becom.apps.removeFromStore(id);
+            case "hide" -> becom.apps.store.moderate(id, true);
+            case "show" -> becom.apps.store.moderate(id, false);
+            case "remove" -> becom.apps.store.removeFromStore(id);
             default -> throw new WrongUsageException("becom.command.usage");
         };
         sender.addChatMessage(

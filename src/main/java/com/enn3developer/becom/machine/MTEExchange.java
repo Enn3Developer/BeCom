@@ -552,7 +552,7 @@ public class MTEExchange extends MTEEnhancedMultiBlockBase<MTEExchange>
                         .ordinal(),
                     bus(becom, t, dimension, hatch)));
         }
-        int[] data = becom.apps.dataAt(new CallGraph.NodeVertex(dimension, pos()));
+        int[] data = becom.apps.net.dataAt(new CallGraph.NodeVertex(dimension, pos()));
         return new ExchangeView(
             working,
             mMachine,
@@ -609,7 +609,7 @@ public class MTEExchange extends MTEEnhancedMultiBlockBase<MTEExchange>
             t.cableReach(bus.tier()),
             becom.network.carries(dimension, bus) ? t.cableRate(bus.tier()) : 0,
             becom.calls.usedOn(link),
-            becom.apps.dataOn(link),
+            becom.apps.net.dataOn(link),
             phones,
             routers,
             gateways);
@@ -755,7 +755,7 @@ public class MTEExchange extends MTEEnhancedMultiBlockBase<MTEExchange>
             .row("becom.info.row.calls")
             .brief();
         if (calls > 0 && now >= calls) info.warn("becom.info.calls_full", calls);
-        int[] data = becom.apps.dataAt(new CallGraph.NodeVertex(dimension, pos()));
+        int[] data = becom.apps.net.dataAt(new CallGraph.NodeVertex(dimension, pos()));
         if (data[1] > 0) info.add("becom.exchange.data_value", data[0], data[1])
             .row("becom.info.row.data");
         if (working) info.add("becom.exchange.numbers", becom.calls.reachFrom(dimension, pos()))

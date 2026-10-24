@@ -207,7 +207,7 @@ public class BlockPhoneCable extends BlockContainer {
         }
         if (tile instanceof Case || tile instanceof Rack || tile instanceof Microcontroller) {
             BeComServer becom = BeComServer.get();
-            int number = becom == null ? -1 : becom.apps.wiredComputerAt(world.provider.dimensionId, pos);
+            int number = becom == null ? -1 : becom.apps.computers.wiredComputerAt(world.provider.dimensionId, pos);
             return new Buses.End(pos, Buses.Kind.PHONE, number);
         }
         return null;

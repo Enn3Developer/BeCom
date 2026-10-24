@@ -79,8 +79,11 @@ Facts about the platform this design is built around, not preferences:
     - the runtime runs the handlers in order, then `view` once if the dirty flag was set;
     - it hands back an **outbox**: effects, the surfaces (view, HUD), log lines, ack verdicts, a crash.
     - The host applies an outbox on the server thread, at the next tick.
-- **`AppHost`** is today's `AppService`, cut down to the shared core. It is the only code that touches the world or
-  BeCom's state. It doesn't know which language an app is written in.
+- **`AppHost`** is the shared core cut out of the old `AppService`. It is the only code that touches the world or
+  BeCom's state. It doesn't know which language an app is written in. Its neighbours, cut out of the same class, are
+  `DataNet` (data between numbers, at the route's rate, and what data takes of each link), `StoreService` (the App
+  Store, its mirrors and downloads), `Computers` (BeCom Card computers), `Offers` (what computers ask of holders),
+  and `Apps`, which wires them and ticks them in order.
 - **`LuaRuntime`** is the OC machine and BeCom OS. OC already runs Lua off the server thread, and `becom.round`
   (§10.1) is the round.
 - **`JavaRuntime`** runs a Java app's round on a worker from a small pool (`appThreads`, default 2).
@@ -734,7 +737,7 @@ net.storeSpeed(result)             -- the same, to the App Store; ok adds `kbps`
 - Computers get the same reading, synchronously, from the card: `becom.speed(to)` (§11).
 
 **`net.storeSpeed(result)`** is the same reading to the App Store: the rate a store download started now would get.
-It follows the rule downloads follow now (`AppService.reachNow`):
+It follows the rule downloads follow now (`StoreService.reachNow`):
 
 - every working App Store Mirror is a candidate, except a locked one whose owner isn't on the **phone owner's** team;
 - a mirror counts only if a route reaches it with a signal level above none;
@@ -1718,7 +1721,7 @@ The rows in the chat list are display-only `ui.text`, so they need no `key`. An 
       That has to be checked against suspend and resume.
 
   This is the riskiest piece.
-- `AppService` → **`AppHost`** (the shared core) + **`LuaRuntime`** + **`JavaRuntime`**:
+- **`AppHost`** (the shared core) + **`LuaRuntime`** + **`JavaRuntime`**:
     - the round protocol;
     - `becom_wake`;
     - server-kept timers and watches through the wake throttle;
@@ -1736,7 +1739,7 @@ The rows in the chat list are display-only `ui.text`, so they need no `key`. An 
       `Result`, `Reason`, `Ui`, `Page`.
 - `AppManifest`: a Lua table-literal parser instead of comment lines, run on `main.lua`; the Java builder shares
   its rules.
-- **Packages** (§3.1): `PhoneApps.App`'s `source`, `AppStore.Entry`'s and `AppService.Offer`'s become a package
+- **Packages** (§3.1): `PhoneApps.App`'s `source`, `AppStore.Entry`'s and `Offers.Offer`'s become a package
   (path → source), with the path, file-count and total-size checks in one place, shared by install, publish and the
   store. `becom.source(id)` returns the package.
 - `AppTree`:
@@ -1786,8 +1789,8 @@ The rows in the chat list are display-only `ui.text`, so they need no `key`. An 
 
 Each step leaves the game working.
 
-1. **Cut `AppService` into `AppHost` + `LuaRuntime`**, behaviour unchanged. This is the refactor-first step; nothing
-   else is safe until the host exists.
+1. **Cut `AppService` into `AppHost` + `LuaRuntime`** (and `DataNet`, `StoreService`, `Computers`, `Offers`, wired by
+   `Apps`), behaviour unchanged. This is the refactor-first step; nothing else is safe until the host exists. *Done.*
 2. **Suspend and resume** for the OC machine, in isolation.
 3. **The new Lua API** on `LuaRuntime`: rounds, state, handlers, widgets, acks.
 4. **`JavaRuntime` and the public API**, with one test app and a **conformance suite**: the same scenario run
