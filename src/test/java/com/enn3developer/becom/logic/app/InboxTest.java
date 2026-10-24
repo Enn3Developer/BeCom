@@ -31,7 +31,7 @@ class InboxTest {
         inbox.add(entry("notes", "notes.set", true));
         inbox.add(entry("chat", "chat.say2", true));
 
-        assertEquals(List.of("chat.say", "notes.set", "chat.say2"), types(inbox.take(10)));
+        assertEquals(List.of("chat.say", "notes.set", "chat.say2"), types(inbox.take(10, app -> true)));
     }
 
     @Test
@@ -41,10 +41,49 @@ class InboxTest {
         inbox.add(entry("chat", "chat.b", true));
         inbox.add(entry("chat", "chat.c", true));
 
-        List<Inbox.Entry> first = inbox.take(2);
+        List<Inbox.Entry> first = inbox.take(2, app -> true);
 
         assertEquals(List.of("chat.a", "chat.b"), types(first), "the round's");
         assertEquals(List.of("chat.c"), types(inbox.all()), "what waits for the next");
+    }
+
+    @Test
+    void a_round_takes_only_its_own_apps_messages_and_leaves_the_rest_in_order() {
+        Inbox inbox = new Inbox();
+        inbox.add(entry("chat", "chat.a", true));
+        inbox.add(entry("notes", "notes.b", true));
+        inbox.add(entry("chat", "chat.c", true));
+        inbox.add(entry("notes", "notes.d", true));
+
+        List<Inbox.Entry> taken = inbox.take(10, "notes"::equals);
+
+        assertEquals(List.of("notes.b", "notes.d"), types(taken), "the round's");
+        assertEquals(List.of("chat.a", "chat.c"), types(inbox.all()), "what waits for the others");
+    }
+
+    @Test
+    void a_round_of_some_apps_takes_at_most_what_it_asks_for() {
+        Inbox inbox = new Inbox();
+        inbox.add(entry("chat", "chat.a", true));
+        inbox.add(entry("notes", "notes.b", true));
+        inbox.add(entry("notes", "notes.c", true));
+        inbox.add(entry("notes", "notes.d", true));
+
+        List<Inbox.Entry> taken = inbox.take(2, "notes"::equals);
+
+        assertEquals(List.of("notes.b", "notes.c"), types(taken), "the round's");
+        assertEquals(List.of("chat.a", "notes.d"), types(inbox.all()), "what waits");
+    }
+
+    @Test
+    void the_apps_with_messages_waiting_come_in_the_order_their_first_message_did() {
+        Inbox inbox = new Inbox();
+        inbox.add(entry("notes", "notes.a", false));
+        inbox.add(entry("chat", "chat.b", true));
+        inbox.add(entry("notes", "notes.c", true));
+        inbox.add(entry("radio", "radio.d", true));
+
+        assertEquals(List.of("notes", "radio"), inbox.apps(app -> !app.equals("chat")));
     }
 
     @Test

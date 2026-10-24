@@ -277,7 +277,7 @@ public final class PhoneScreenActions {
                     app.background(),
                     app.woke(),
                     app.euToday(),
-                    app.size(),
+                    apps.size(number, app),
                     apps.storageUsed(number, m.id()),
                     apps.storageUsed(number, m.id()) + apps.storageFree(number),
                     app.denied()));

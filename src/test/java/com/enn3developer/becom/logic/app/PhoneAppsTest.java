@@ -5,13 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import com.enn3developer.becom.api.Use;
 
 /**
- * Installs on one phone: docs/app-api.md §1.4 (an install or update is a cold start, with its reason), §3.4 (declared
- * uses are on by default, the holder switches them off) and §1.2 (a woken OS drops an app installed again since).
+ * Installs on one phone: docs/app-api.md §1.4 (an install or update is a cold start, with its reason; a Java app's
+ * update is its mod's new version), §3.4 (declared uses are on by default, the holder switches them off), §3.5 (what
+ * an app weighs on the phone's disk) and §1.2 (a woken OS drops an app installed again since).
  */
 class PhoneAppsTest {
 
@@ -21,6 +25,19 @@ class PhoneAppsTest {
     }
 
     private static final PhoneApps.Origin HERE = new PhoneApps.Origin(false, "0 64 0");
+
+    /** A mod's app, at {@code version}. */
+    private static AppManifest mod(String version) {
+        return new AppManifest("examplemod_notes", "Notes", version, AppManifest.DEFAULT_ACCENT, "", "", 0);
+    }
+
+    private static final int JAVA_APP = 16 * 1024;
+
+    private static PhoneApps phone(long storage) {
+        PhoneApps apps = new PhoneApps();
+        apps.setLimits(new AppLimits(16, 65536, 32, storage, JAVA_APP, 1024, 32));
+        return apps;
+    }
 
     @Test
     void a_first_install_starts_with_reason_install() {
@@ -152,7 +169,7 @@ class PhoneAppsTest {
     @Test
     void an_install_that_doesnt_fit_the_disk_with_the_apps_files_is_full() {
         PhoneApps apps = new PhoneApps();
-        apps.setLimits(new AppLimits(16, 65536, 32, 1000, 1024, 32));
+        apps.setLimits(new AppLimits(16, 65536, 32, 1000, 16384, 1024, 32));
         AppPackage notes = app("notes", "");
 
         PhoneApps.Installed result = apps.install(notes, "Alex", HERE, 1001 - notes.size());
@@ -163,7 +180,7 @@ class PhoneAppsTest {
     @Test
     void an_install_that_just_fits_the_disk_goes_in() {
         PhoneApps apps = new PhoneApps();
-        apps.setLimits(new AppLimits(16, 65536, 32, 1000, 1024, 32));
+        apps.setLimits(new AppLimits(16, 65536, 32, 1000, 16384, 1024, 32));
         AppPackage notes = app("notes", "");
 
         PhoneApps.Installed result = apps.install(notes, "Alex", HERE, 1000 - notes.size());
@@ -175,12 +192,120 @@ class PhoneAppsTest {
     void an_update_counts_its_new_size_in_place_of_its_old_one() {
         PhoneApps apps = new PhoneApps();
         AppPackage notes = app("notes", "");
-        apps.setLimits(new AppLimits(16, 65536, 32, notes.size() + 10, 1024, 32));
+        apps.setLimits(new AppLimits(16, 65536, 32, notes.size() + 10, 16384, 1024, 32));
         apps.install(notes, "Alex", HERE, 0);
 
         PhoneApps.Installed result = apps.install(app("notes", "\"net\""), "Alex", HERE, 0);
 
         assertEquals(PhoneApps.Installed.UPDATED, result);
+    }
+
+    @Test
+    void a_java_app_weighs_java_app_kb_whatever_its_code() {
+        PhoneApps apps = phone(1 << 20);
+
+        apps.install(mod("1.0"), "examplemod", "Example Mod", PhoneApps.Origin.STORE, 0);
+
+        assertEquals(JAVA_APP, apps.sizeOf(apps.get("examplemod_notes")));
+    }
+
+    @Test
+    void a_lua_app_weighs_its_package() {
+        PhoneApps apps = phone(1 << 20);
+        AppPackage notes = app("notes", "");
+
+        apps.install(notes, "Alex", HERE, 0);
+
+        assertEquals(notes.size(), apps.sizeOf(apps.get("notes")));
+    }
+
+    @Test
+    void a_java_install_that_doesnt_fit_the_disk_is_full() {
+        PhoneApps apps = phone(JAVA_APP + 100);
+
+        PhoneApps.Installed result = apps.install(mod("1.0"), "examplemod", "Example Mod", HERE, 101);
+
+        assertEquals(PhoneApps.Installed.FULL, result);
+    }
+
+    @Test
+    void a_java_install_that_just_fits_goes_in_as_its_mods_app() {
+        PhoneApps apps = phone(JAVA_APP + 100);
+
+        apps.install(mod("1.0"), "examplemod", "Example Mod", HERE, 100);
+
+        PhoneApps.App notes = apps.get("examplemod_notes");
+        assertEquals(
+            List.of("examplemod", "Example Mod", "install"),
+            List.of(notes.mod(), notes.author(), notes.start()));
+    }
+
+    @Test
+    void a_mod_named_like_a_player_takes_no_lua_app_of_its_id() {
+        PhoneApps apps = phone(1 << 20);
+        apps.install(app("examplemod_notes", ""), "Steve", HERE, 0);
+
+        assertEquals(
+            PhoneApps.Installed.OTHER_AUTHOR,
+            apps.install(mod("1.0"), "examplemod", "Steve", PhoneApps.Origin.STORE, 0));
+    }
+
+    @Test
+    void a_new_version_of_a_java_app_updates_it_with_the_next_number() {
+        PhoneApps apps = phone(1 << 20);
+        apps.install(mod("1.0"), "examplemod", "Example Mod", PhoneApps.Origin.STORE, 0);
+        apps.replace(
+            apps.get("examplemod_notes")
+                .started());
+
+        boolean updated = apps.registered(mod("2.0"));
+
+        PhoneApps.App notes = apps.get("examplemod_notes");
+        assertEquals(
+            List.of(true, "update", 2L, "2.0"),
+            List.of(
+                updated,
+                notes.start(),
+                notes.seq(),
+                notes.manifest()
+                    .version()));
+    }
+
+    @Test
+    void the_same_version_of_a_java_app_is_no_update() {
+        PhoneApps apps = phone(1 << 20);
+        apps.install(mod("1.0"), "examplemod", "Example Mod", PhoneApps.Origin.STORE, 0);
+        apps.replace(
+            apps.get("examplemod_notes")
+                .started());
+
+        boolean updated = apps.registered(mod("1.0"));
+
+        PhoneApps.App notes = apps.get("examplemod_notes");
+        assertEquals(Arrays.asList(false, null, 1L), Arrays.asList(updated, notes.start(), notes.seq()));
+    }
+
+    @Test
+    void a_crashed_java_app_starts_next_for_its_crash() {
+        PhoneApps apps = phone(1 << 20);
+        apps.install(mod("1.0"), "examplemod", "Example Mod", PhoneApps.Origin.STORE, 0);
+
+        PhoneApps.App crashed = apps.get("examplemod_notes")
+            .started()
+            .crashed();
+
+        assertEquals("crash", crashed.start());
+    }
+
+    @Test
+    void the_disk_the_apps_take_counts_java_apps_at_their_weight() {
+        PhoneApps apps = phone(1 << 20);
+        AppPackage chat = app("chat", "");
+        apps.install(chat, "Alex", HERE, 0);
+
+        apps.install(mod("1.0"), "examplemod", "Example Mod", PhoneApps.Origin.STORE, 0);
+
+        assertEquals(chat.size() + JAVA_APP, apps.size());
     }
 
     @Test

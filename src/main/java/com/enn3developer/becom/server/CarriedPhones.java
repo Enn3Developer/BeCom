@@ -99,6 +99,7 @@ public final class CarriedPhones {
     private Predicate<UUID> watching = id -> false;
     private java.util.function.IntPredicate appsRunning = n -> false;
     private java.util.function.BiConsumer<Integer, Long> appsBilled = (n, eu) -> {};
+    private java.util.function.IntToLongFunction appsOwed = n -> 0;
     private final AntennaNetwork antennas;
     private final SpaceService space;
     private long ticks;
@@ -359,6 +360,9 @@ public final class CarriedPhones {
                 if (number >= 0 && appsRunning.test(number)) rates.put(BatteryUse.Use.APPS, tunables.phoneAppDrain());
                 double wanted = 0;
                 for (int rate : rates.values()) wanted += (double) rate * TICKS_PER_SECOND;
+                // What Java apps' messages cost since the last second, a lump of its own beside the rates.
+                long owed = number >= 0 ? appsOwed.applyAsLong(number) : 0;
+                wanted += owed;
                 if (wanted <= 0) continue;
                 double took = item.drain(stack, wanted);
                 BatteryUse use = ItemCarriedPhone.use(stack);
@@ -367,6 +371,7 @@ public final class CarriedPhones {
                     use.add(day, entry.getKey(), eu);
                     if (entry.getKey() == BatteryUse.Use.APPS) appsBilled.accept(number, eu);
                 }
+                if (owed > 0) use.add(day, BatteryUse.Use.APPS, Math.round(took * owed / wanted));
                 ItemCarriedPhone.setUse(stack, use);
                 double after = before - took;
                 if (number >= 0) lastCharge.put(number, after);
@@ -405,10 +410,16 @@ public final class CarriedPhones {
         else screens.remove(number);
     }
 
-    /** Which phones run their apps now, which costs them charge, and who to tell what each second of it cost. */
-    public void setApps(java.util.function.IntPredicate running, java.util.function.BiConsumer<Integer, Long> billed) {
+    /**
+     * Which phones run their Lua apps now, which costs them charge, and who to tell what each second of it cost; and
+     * what each phone owes for its Java apps' messages, which it pays once a second, the host having counted each
+     * app's share already.
+     */
+    public void setApps(java.util.function.IntPredicate running, java.util.function.BiConsumer<Integer, Long> billed,
+        java.util.function.IntToLongFunction owed) {
         this.appsRunning = running;
         this.appsBilled = billed;
+        this.appsOwed = owed;
     }
 
     /** Who sees video right now, which costs their phone charge. */

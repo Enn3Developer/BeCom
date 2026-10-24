@@ -198,6 +198,14 @@ public final class BeComConfig {
         integer(config, v, PHONES, "phoneStorageKB", 1, 16384, "KB of storage a phone's apps share.");
         integer(config, v, APPS, "appsPerPhone", 1, 64, "Most apps one phone holds.");
         integer(config, v, APPS, "appSourceKB", 1, 64, "KB a Lua app's files may take together.");
+        integer(
+            config,
+            v,
+            APPS,
+            "javaAppKB",
+            1,
+            1024,
+            "KB a mod's app takes of a phone's storage, whatever its code weighs.");
         integer(config, v, APPS, "appFiles", 1, 128, "Most files one Lua app may have.");
         integer(config, v, APPS, "appMessageKB", 1, 64, "KB one message between apps and computers may take.");
         integer(config, v, APPS, "appWakeSeconds", 10, 3600, "Seconds at least between a phone's background wakes.");
@@ -236,6 +244,32 @@ public final class BeComConfig {
             "Seconds a sender waits for the receiving app's verdict before it hears timeout.");
         integer(config, v, APPS, "appNotices", 1, 100, "Unread notifications a phone keeps of each app.");
         integer(config, v, APPS, "homeNotices", 0, 8, "Notifications the home screen shows as cards.");
+        integer(config, v, APPS, "appThreads", 1, 16, "Threads that run mods' apps.");
+        integer(
+            config,
+            v,
+            APPS,
+            "appStateKB",
+            1,
+            1024,
+            "KB a mod's app's state may take, serialized; past it the app crashes.");
+        integer(
+            config,
+            v,
+            APPS,
+            "appSlowMillis",
+            1,
+            10_000,
+            "Milliseconds past which a mod's app's round, or a mod's service, is logged as slow.");
+        integer(
+            config,
+            v,
+            APPS,
+            "appHangSeconds",
+            1,
+            600,
+            "Seconds after which a mod's app whose round hasn't come back is marked hung.");
+        integer(config, v, APPS, "appMessageEU", "EU a phone pays for each message a mod's app handles.");
         integer(config, v, APPS, "storeApps", 1, 8192, "Most apps the App Store holds.");
         integer(config, v, APPS, "storeAppsPerAuthor", 1, 1024, "Most apps one player may have in the App Store.");
         integer(config, v, APPS, "mirrorPower", "EU/t an App Store Mirror draws.");

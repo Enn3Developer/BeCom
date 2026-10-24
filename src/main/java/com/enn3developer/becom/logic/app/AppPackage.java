@@ -20,6 +20,8 @@ public record AppPackage(Map<String, String> files) {
     // main.lua first, then the rest by path, so a package reads and saves the same way every time.
     private static final Comparator<String> ORDER = Comparator.comparing((String path) -> !MAIN.equals(path))
         .thenComparing(Comparator.naturalOrder());
+    /** No files: what a Java app has, its code being its mod's. Made after ORDER, which making it reads. */
+    public static final AppPackage EMPTY = new AppPackage(Map.of());
 
     public AppPackage {
         Map<String, String> ordered = new TreeMap<>(ORDER);

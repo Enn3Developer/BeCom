@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 /** The package rules of docs/app-api.md §3.1, "More than one file". */
 class AppPackageTest {
 
-    private static final AppLimits LIMITS = new AppLimits(16, 10, 2, 262144, 1024, 32);
+    private static final AppLimits LIMITS = new AppLimits(16, 10, 2, 262144, 16384, 1024, 32);
 
     @Test
     void a_single_file_installs_as_main_lua() {

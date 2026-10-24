@@ -11,8 +11,8 @@ import com.enn3developer.becom.logic.app.Notices;
 
 /**
  * What the app host knows of one phone while the server runs, and forgets when it stops: the app on its screen and
- * what it shows, a question it puts to the holder, and how its runtime stands. What must outlast a restart is in its
- * {@link com.enn3developer.becom.logic.app.PhoneAppData}.
+ * what it shows, a question it puts to the holder, whether it's awake, and how its runtimes stand. What must outlast a
+ * restart is in its {@link com.enn3developer.becom.logic.app.PhoneAppData}.
  */
 final class LivePhone {
 
@@ -28,7 +28,7 @@ final class LivePhone {
     Confirm confirm;
     /** An {@code app.back} went to the app on screen: its round says whether it keeps the app open. */
     boolean backSent;
-    /** The apps the runtime has loaded, which share what its machine draws from the battery. */
+    /** The Lua apps BeCom OS has loaded, which share what its machine draws from the battery. */
     Set<String> loaded = Set.of();
     /** Each app's HUD panels, checked; none for an app without. */
     final Map<String, List<AppTree.Node>> huds = new LinkedHashMap<>();
@@ -36,10 +36,19 @@ final class LivePhone {
     final Map<String, List<Notices.Notice>> justRead = new HashMap<>();
     /** The apps whose surfaces the host refused, which the runtime is told to drop: why, by app. */
     final Map<String, String> refused = new LinkedHashMap<>();
-    /** Until when, in server ticks, a wake keeps its machine up, and when it last woke. */
+    /**
+     * Whether its apps run now, both runtimes' (docs/app-api.md §1.3): it may run them, and an app is on screen or a
+     * wake keeps it up. Asleep, their messages wait.
+     */
+    boolean awake;
+    /** Until when, in server ticks, a wake keeps it awake, and when it last woke. */
     long activeUntil;
     long lastWake = Long.MIN_VALUE / 2;
-    /** A wake went to the runtime and its round hasn't come yet. */
+    /** Until when its machine stays up after BeCom OS last took messages, while the phone's awake for Java apps. */
+    long luaUntil;
+    /** Its machine stopped or never booted: it starts again once the phone has slept, or a Lua app opens. */
+    boolean luaFailed;
+    /** A wake went to BeCom OS and its round hasn't come yet. */
     boolean wakeSent;
     /** The phone's signal level as its apps last heard it; -1 before they heard any. */
     int signal = -1;

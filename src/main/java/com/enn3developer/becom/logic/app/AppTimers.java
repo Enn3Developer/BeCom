@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * One phone's {@code timer.after}s (docs/app-api.md §6.4): kept by the host, so they outlive cold starts, sleep and
@@ -29,7 +30,7 @@ public final class AppTimers {
     /** Sets or replaces a timer; false when the app already has {@link #PER_APP} and this key isn't one of them. */
     public boolean set(String app, String key, long due, Map<Object, Object> message) {
         Map<String, Timer> timers = byApp.computeIfAbsent(app, a -> new LinkedHashMap<>());
-        String k = key == null ? UNNAMED + ++unnamed : key;
+        String k = key == null ? unnamed(++unnamed) : key;
         if (!timers.containsKey(k) && timers.size() >= PER_APP) return false;
         timers.put(k, new Timer(app, k, due, message));
         return true;
@@ -42,11 +43,17 @@ public final class AppTimers {
         return true;
     }
 
-    /** Takes out every timer due by {@code now}, soonest first. */
-    public List<Timer> due(long now) {
+    /**
+     * Takes out every timer due by {@code now} of the apps {@code which} takes, soonest first. The rest stay, due,
+     * until
+     * their apps can take them.
+     */
+    public List<Timer> due(long now, Predicate<String> which) {
         List<Timer> out = new ArrayList<>();
-        for (Map<String, Timer> timers : byApp.values()) {
-            for (Timer timer : timers.values()) if (timer.due() <= now) out.add(timer);
+        for (Map.Entry<String, Map<String, Timer>> app : byApp.entrySet()) {
+            if (!which.test(app.getKey())) continue;
+            for (Timer timer : app.getValue()
+                .values()) if (timer.due() <= now) out.add(timer);
         }
         for (Timer timer : out) cancel(timer.app(), timer.key());
         out.sort(Comparator.comparingLong(Timer::due));
@@ -78,17 +85,22 @@ public final class AppTimers {
         byApp.computeIfAbsent(timer.app(), a -> new LinkedHashMap<>())
             .put(timer.key(), timer);
         // Timers set later without a key are named past it.
-        if (timer.key()
-            .startsWith(UNNAMED)) {
-            try {
-                unnamed = Math.max(
-                    unnamed,
-                    Long.parseLong(
-                        timer.key()
-                            .substring(UNNAMED.length())));
-            } catch (NumberFormatException e) {
-                // Not one of ours: it keeps its name, which no later one takes.
-            }
+        unnamed = Math.max(unnamed, unnamedNumber(timer.key()));
+    }
+
+    /** The name of the {@code n}th timer set without a key: no key an app gives can take it, as those hold no NUL. */
+    static String unnamed(long n) {
+        return UNNAMED + n;
+    }
+
+    /** Which {@link #unnamed} name {@code key} is; 0 for a key an app gave. */
+    static long unnamedNumber(String key) {
+        if (!key.startsWith(UNNAMED)) return 0;
+        try {
+            return Long.parseLong(key.substring(UNNAMED.length()));
+        } catch (NumberFormatException e) {
+            // Not one of ours: it keeps its name, which no later one takes.
+            return 0;
         }
     }
 

@@ -198,6 +198,15 @@ final class PhoneMachine implements MachineHost {
         }
     }
 
+    /**
+     * The folder phone {@code number}'s apps keep their files in, one folder each, which Java apps reach directly;
+     * null with no world saved.
+     */
+    static java.io.File dataFolder(int number) {
+        java.io.File root = DimensionManager.getCurrentSaveRootDirectory();
+        return root == null ? null : new java.io.File(root, "opencomputers/" + storageName(number) + "/data");
+    }
+
     /** The bytes phone {@code number}'s app {@code id} keeps in its own folder. */
     static long filesSize(int number, String id) {
         return id.matches("[a-z0-9_]+") ? sizeOf(storageName(number) + "/data/" + id) : 0;

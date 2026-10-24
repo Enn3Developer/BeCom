@@ -5,6 +5,7 @@ import net.minecraft.server.MinecraftServer;
 import com.enn3developer.becom.data.AppsSavedData;
 import com.enn3developer.becom.logic.Tunables;
 import com.enn3developer.becom.logic.app.AppLimits;
+import com.enn3developer.becom.logic.app.java.JavaApps;
 import com.enn3developer.becom.server.CallService;
 import com.enn3developer.becom.server.CarriedPhones;
 import com.enn3developer.becom.server.MeGrids;
@@ -36,7 +37,7 @@ public final class Apps {
         Mirrors mirrors = new Mirrors(clock);
         this.computers = new Computers(t, phones, carried, calls, network, meGrids, clock, () -> data);
         this.net = new DataNet(t, phones, carried, calls, network, computers, mirrors, clock);
-        this.host = new AppHost(t, phones, carried, calls, net, computers, clock, () -> data);
+        this.host = new AppHost(t, phones, carried, calls, net, computers, clock, () -> data, JavaApps.registry());
         this.store = new StoreService(t, phones, calls, net, mirrors, clock, () -> data);
         store.setHost(host);
         host.setStore(store);
@@ -46,6 +47,7 @@ public final class Apps {
     public void attach(AppsSavedData data) {
         this.data = data;
         data.setLimits(AppLimits.of(t));
+        host.loaded();
     }
 
     /** Goes up whenever anything a phone screen shows of apps changes. */

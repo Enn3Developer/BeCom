@@ -1,9 +1,12 @@
 package com.enn3developer.becom.apps;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +25,7 @@ import com.enn3developer.becom.logic.Tunables;
 import com.enn3developer.becom.logic.app.Acks;
 import com.enn3developer.becom.logic.app.AppLogs;
 import com.enn3developer.becom.logic.app.AppManifest;
+import com.enn3developer.becom.logic.app.AppMemory;
 import com.enn3developer.becom.logic.app.AppPackage;
 import com.enn3developer.becom.logic.app.AppTimers;
 import com.enn3developer.becom.logic.app.AppTree;
@@ -32,6 +36,11 @@ import com.enn3developer.becom.logic.app.Notices;
 import com.enn3developer.becom.logic.app.PhoneAppData;
 import com.enn3developer.becom.logic.app.PhoneApps;
 import com.enn3developer.becom.logic.app.Values;
+import com.enn3developer.becom.logic.app.java.DiskFiles;
+import com.enn3developer.becom.logic.app.java.JavaApp;
+import com.enn3developer.becom.logic.app.java.JavaApps;
+import com.enn3developer.becom.logic.app.java.JavaRound;
+import com.enn3developer.becom.logic.app.java.JavaWorkers;
 import com.enn3developer.becom.logic.phone.PhoneKind;
 import com.enn3developer.becom.logic.phone.PhoneRecord;
 import com.enn3developer.becom.server.CallService;
@@ -43,8 +52,9 @@ import com.enn3developer.becom.server.PhoneService;
  * The app host (docs/app-api.md §1.1): every phone's installed apps and what they may use, the app on its screen and
  * what it shows, the messages waiting for its apps and the verdicts their senders wait on, their notifications, logs
  * and timers, and when its apps run: while one is on screen, or, for a background app, when a message waits for it, at
- * most once a while. A runtime runs a phone's apps a round at a time, through {@link #round}; only the host touches
- * the world.
+ * most once a while. Its runtimes run a phone's apps a round at a time: BeCom OS all its Lua apps, through
+ * {@link #round}, and the Java runtime each Java app on a worker of its own. Only the host touches the world, and it
+ * doesn't care which runtime an app is on.
  */
 public final class AppHost {
 
@@ -83,6 +93,7 @@ public final class AppHost {
     private final AppClock clock;
     private final Supplier<AppsSavedData> data;
     private final LuaRuntime lua;
+    private final JavaRuntime java;
     private final AppEffects effects;
 
     private final Map<Integer, LivePhone> live = new HashMap<>();
@@ -93,9 +104,11 @@ public final class AppHost {
     private final Map<String, long[]> storageUsed = new HashMap<>();
     private long questions;
     private boolean statsChanged;
+    // A Java round's outbox is being applied: rounds it makes work for go once it has been.
+    private boolean applying;
 
     AppHost(Tunables t, PhoneService phones, CarriedPhones carried, CallService calls, DataNet net, Computers computers,
-        AppClock clock, Supplier<AppsSavedData> data) {
+        AppClock clock, Supplier<AppsSavedData> data, JavaApps registry) {
         this.t = t;
         this.phones = phones;
         this.carried = carried;
@@ -105,8 +118,9 @@ public final class AppHost {
         this.clock = clock;
         this.data = data;
         this.lua = new LuaRuntime(t, clock, this);
+        this.java = new JavaRuntime(t, registry);
         this.effects = new AppEffects(t, calls, net, clock, this);
-        carried.setApps(lua::running, this::billed);
+        carried.setApps(lua::running, this::billed, java::owed);
     }
 
     /** The App Store, which {@code net.storeSpeed} reads its reach from. */
@@ -130,6 +144,13 @@ public final class AppHost {
         return phone == null ? null
             : phone.apps()
                 .get(id);
+    }
+
+    /** The bytes installed app {@code app} takes of phone {@code number}'s disk (docs/app-api.md §3.5). */
+    public int size(int number, PhoneApps.App app) {
+        return data.get()
+            .apps(number)
+            .sizeOf(app);
     }
 
     public Screen screen(int number) {
@@ -191,7 +212,8 @@ public final class AppHost {
 
     /** The holder opened an app: it comes on screen, every notification it has is read, and its phone runs. */
     public void open(EntityPlayerMP player, int number, String id) {
-        if (app(number, id) == null) return;
+        PhoneApps.App app = app(number, id);
+        if (app == null) return;
         LivePhone phone = live(number);
         if (phone.foreground != null && !phone.foreground.equals(id)) close(number);
         phone.foreground = id;
@@ -204,10 +226,25 @@ public final class AppHost {
             .read(id);
         if (!read.isEmpty()) phone.justRead.put(id, read);
         clock.changed();
-        PhoneMachine machine = lua.machine(number);
-        if (machine == null) machine = start(number, player);
-        if (machine == null) phone.screen = new Screen(id, State.UNREACHABLE, List.of(), "");
+        JavaRuntime.Trouble trouble = java.trouble(app);
+        if (trouble != null) phone.screen = new Screen(id, State.CRASHED, List.of(), troubleText(app, trouble));
+        else if (!run(number, player, app)) phone.screen = new Screen(id, State.UNREACHABLE, List.of(), "");
         enqueue(number, id, Inbox.ON, message("app.open"), 0, true, null);
+    }
+
+    /** What the screen says of a Java app that can't run. */
+    private static String troubleText(PhoneApps.App app, JavaRuntime.Trouble trouble) {
+        return trouble == JavaRuntime.Trouble.MISSING ? "needs " + app.author() : "hung";
+    }
+
+    /** Has phone {@code number} run, for {@code app} on its screen; false when it can't. */
+    private boolean run(int number, EntityPlayerMP holder, PhoneApps.App app) {
+        if (!mayRun(number, holder)) return false;
+        LivePhone phone = live(number);
+        phone.awake = true;
+        if (app.java() || lua.machine(number) != null) return true;
+        phone.luaFailed = lua.start(number, holder) == null;
+        return !phone.luaFailed;
     }
 
     /** The holder left the app, or closed the phone's screen. */
@@ -235,8 +272,10 @@ public final class AppHost {
             answer(number, phone.confirm.id(), false);
             return;
         }
+        PhoneApps.App app = app(number, phone.foreground);
         PhoneMachine machine = lua.machine(number);
-        if (machine == null || !machine.ready() || phone.screen == null || phone.screen.state() != State.RUNNING) {
+        boolean runs = app != null && (app.java() || machine != null && machine.ready());
+        if (!runs || phone.screen == null || phone.screen.state() != State.RUNNING) {
             close(number);
             return;
         }
@@ -298,7 +337,10 @@ public final class AppHost {
         setAllowed(number, id, Use.BACKGROUND, on);
     }
 
-    /** Uninstalls an app, and everything kept of it: its files, notifications, log, timers and waiting messages. */
+    /**
+     * Uninstalls an app, and everything kept of it: its files, notifications, log, timers, memory and waiting
+     * messages.
+     */
     public void uninstall(int number, String id) {
         PhoneAppData phone = data.get()
             .phoneIfAny(number);
@@ -344,9 +386,32 @@ public final class AppHost {
         return result;
     }
 
+    /**
+     * The world's apps were loaded: each Java app takes its manifest as its mod registered it this time, and one whose
+     * version changed is updated, so it cold-starts (docs/app-api.md §1.4).
+     */
+    void loaded() {
+        AppsSavedData saved = data.get();
+        boolean updated = false;
+        for (int number : saved.numbers()) {
+            PhoneAppData kept = saved.phone(number);
+            for (PhoneApps.App app : List.copyOf(
+                kept.apps()
+                    .all())) {
+                JavaApp code = java.code(app);
+                if (code == null || !kept.apps()
+                    .registered(code.asManifest())) continue;
+                kept.memory(app.id())
+                    .wipe();
+                updated = true;
+            }
+        }
+        if (updated) saved.markDirty();
+    }
+
     // endregion
 
-    // region Rounds
+    // region Lua rounds
 
     /**
      * BeCom OS is up on a phone: it takes rounds. Returns what its checks go by: the widget schema its {@code ui}
@@ -367,20 +432,27 @@ public final class AppHost {
     /** An installed app's files by path, which BeCom OS loads it from; null when there's no such app. */
     Map<String, String> source(int number, String id) {
         PhoneApps.App app = app(number, id);
-        return app == null ? null
+        return app == null || app.java() ? null
             : app.files()
                 .files();
     }
 
     /**
-     * A runtime's round on phone {@code number} (docs/app-api.md §10.1): applies what its apps did since the last, its
+     * BeCom OS's round on phone {@code number} (docs/app-api.md §10.1): applies what its apps did since the last, its
      * outbox, and hands back what waits for them, its inbox, with the snapshot their queries answer from.
      */
     byte[] round(int number, byte[] outbox) {
         LivePhone phone = live(number);
         phone.wakeSent = false;
         try {
-            apply(number, phone, Values.decode(outbox));
+            if (Values.decode(outbox) instanceof Map<?, ?>out) {
+                loaded(number, phone, out);
+                apply(number, phone, out);
+                if (phone.backSent) {
+                    phone.backSent = false;
+                    if (!Boolean.TRUE.equals(out.get("consumed"))) close(number);
+                }
+            }
         } catch (Values.Malformed e) {
             BeCom.LOG.warn("Phone {}'s BeCom OS sent a round that isn't one: {}", number, e.getMessage());
         }
@@ -390,16 +462,267 @@ public final class AppHost {
         return inbox;
     }
 
-    private void apply(int number, LivePhone phone, Object decoded) {
-        if (!(decoded instanceof Map<?, ?>out)) return;
+    /** The Lua apps BeCom OS has loaded, which share its machine's draw. */
+    private void loaded(int number, LivePhone phone, Map<?, ?> out) {
+        if (!(out.get("loaded") instanceof Map<?, ?>loaded)) return;
         PhoneAppData kept = data.get()
             .phone(number);
-        if (out.get("loaded") instanceof Map<?, ?>loaded) {
-            Set<String> ids = new HashSet<>();
-            for (Object id : loaded.values()) if (id instanceof String s && kept.apps()
-                .get(s) != null) ids.add(s);
-            phone.loaded = ids;
+        Set<String> ids = new HashSet<>();
+        for (Object id : loaded.values()) if (id instanceof String s && lua(kept, s)
+            && kept.apps()
+                .get(s) != null)
+            ids.add(s);
+        phone.loaded = ids;
+    }
+
+    /** What BeCom OS's Lua apps wait for, a round's worth, and the snapshot their queries answer from. */
+    private byte[] inbox(int number, LivePhone phone) {
+        PhoneAppData kept = data.get()
+            .phone(number);
+        List<Inbox.Entry> taken = kept.inbox()
+            .take(ROUND_MESSAGES, id -> lua(kept, id));
+        Map<Object, Object> messages = new LinkedHashMap<>();
+        Set<String> opened = new HashSet<>();
+        for (Inbox.Entry entry : taken) {
+            messages.put((long) messages.size() + 1, wire(entry));
+            Object type = entry.message()
+                .get("type");
+            if ("app.open".equals(type)) opened.add(entry.app());
+            if ("app.back".equals(type) && entry.app()
+                .equals(phone.foreground)) phone.backSent = true;
         }
+        if (!taken.isEmpty()) {
+            data.get()
+                .markDirty();
+            // Its machine stays up a while for what they make it do, as for a wake.
+            phone.luaUntil = clock.ticks() + (long) t.appAwakeSeconds() * AppClock.TICKS_PER_SECOND;
+        }
+        List<PhoneApps.App> apps = new ArrayList<>();
+        long javaFiles = 0;
+        for (PhoneApps.App app : kept.apps()
+            .all()) {
+            if (!app.java()) apps.add(app);
+            else javaFiles += storageUsed(number, app.id());
+        }
+        // BeCom OS counts its own apps' files; the Java apps' it's told of.
+        long elsewhere = kept.apps()
+            .size() + javaFiles;
+        Map<Object, Object> inbox = new LinkedHashMap<>();
+        inbox.put("snapshot", snapshot(number, phone, kept, apps, opened, elsewhere));
+        inbox.put("messages", messages);
+        if (!phone.refused.isEmpty()) {
+            inbox.put("refused", new LinkedHashMap<>(phone.refused));
+            phone.refused.clear();
+        }
+        try {
+            return Values.encode(inbox);
+        } catch (Values.Malformed e) {
+            // Only plain data goes in; a bug here mustn't jam the phone.
+            BeCom.LOG.error("Phone {}'s round couldn't be written: {}", number, e.getMessage());
+            return Values.encode(Map.of("snapshot", snapshot(number, phone, kept, apps, Set.of(), elsewhere)));
+        }
+    }
+
+    // endregion
+
+    // region Java rounds
+
+    /**
+     * Hands phone {@code number}'s Java apps what waits for them while it's awake, a round each, to every app whose
+     * last round came back: their messages, and the one on screen its {@code timer.every}s due.
+     */
+    private void dispatch(int number) {
+        LivePhone phone = live(number);
+        if (!phone.awake || applying) return;
+        PhoneAppData kept = data.get()
+            .phone(number);
+        Set<String> ids = new LinkedHashSet<>(
+            kept.inbox()
+                .apps(id -> java(kept, id)));
+        if (phone.foreground != null && java(kept, phone.foreground)) ids.add(phone.foreground);
+        for (String id : ids) submit(number, phone, kept, id);
+    }
+
+    /** Every awake phone's Java apps get what waits for them; each tick another phone goes first. */
+    private void dispatchAll() {
+        List<Integer> awake = new ArrayList<>();
+        for (Map.Entry<Integer, LivePhone> entry : live.entrySet())
+            if (entry.getValue().awake) awake.add(entry.getKey());
+        if (awake.isEmpty()) return;
+        // An app's rounds run one at a time on any phone: no phone always takes them first.
+        Collections.rotate(awake, (int) (clock.ticks() % awake.size()));
+        for (int number : awake) dispatch(number);
+    }
+
+    /** A round of Java app {@code id} on phone {@code number}, when it can run and has something to do. */
+    private void submit(int number, LivePhone phone, PhoneAppData kept, String id) {
+        PhoneApps.App app = kept.apps()
+            .get(id);
+        JavaApp code = app == null ? null : java.code(app);
+        if (code == null || java.trouble(app) != null || java.busy(id)) return;
+        File folder = PhoneMachine.dataFolder(number);
+        if (folder == null) return;
+        AppMemory memory = kept.memory(id);
+        double now = (double) clock.worldTime() / AppClock.TICKS_PER_SECOND;
+        boolean fire = id.equals(phone.foreground) && memory.shown()
+            && memory.everies()
+                .next() <= now;
+        List<Inbox.Entry> taken = kept.inbox()
+            .take(ROUND_MESSAGES, id::equals);
+        if (taken.isEmpty() && !fire) return;
+        List<Map<?, ?>> messages = new ArrayList<>();
+        Set<String> opened = new HashSet<>();
+        boolean back = false;
+        for (Inbox.Entry entry : taken) {
+            // A copy of its own for the worker, plain data through and through, as BeCom OS gets it.
+            messages.add((Map<?, ?>) Values.decode(Values.encode(wire(entry))));
+            Object type = entry.message()
+                .get("type");
+            if ("app.open".equals(type)) opened.add(id);
+            if ("app.back".equals(type) && id.equals(phone.foreground)) back = true;
+        }
+        if (!taken.isEmpty()) data.get()
+            .markDirty();
+        long installed = kept.apps()
+            .size();
+        Map<?, ?> snapshot = (Map<?, ?>) Values
+            .decode(Values.encode(snapshot(number, phone, kept, List.of(app), opened, installed)));
+        JavaRound.Input in = new JavaRound.Input(
+            snapshot,
+            messages,
+            memory.state(),
+            memory.shown(),
+            memory.everies()
+                .copy(),
+            now,
+            fire,
+            new DiskFiles(folder, (long) t.phoneStorageKB() * 1024 - installed),
+            t.appStateKB() * 1024);
+        java.submit(number, app, code, in, back);
+    }
+
+    /**
+     * A Java app's round came back: its memory first, then its outbox, applied as BeCom OS's are, and what it cost.
+     * One that came back after it was reported hung, or that the runtime itself failed, crashed the app instead; one
+     * for an app uninstalled or reinstalled since is dropped.
+     */
+    private void finished(JavaWorkers.Done<JavaRuntime.Tag> done) {
+        String id = done.app();
+        int number = done.tag()
+            .number();
+        if (done.late()) java.cameBack(id);
+        PhoneAppData kept = data.get()
+            .phoneIfAny(number);
+        PhoneApps.App app = kept == null ? null
+            : kept.apps()
+                .get(id);
+        if (app == null) {
+            // Uninstalled while it ran: what it wrote since goes too.
+            PhoneMachine.forgetFiles(number, id);
+            return;
+        }
+        if (app.seq() != done.tag()
+            .seq()) return;
+        LivePhone phone = live(number);
+        AppMemory memory = kept.memory(id);
+        if (done.late() || done.error() != null) {
+            if (done.error() != null) BeCom.LOG.error("Phone {}'s app {} broke its runtime", number, id, done.error());
+            memory.wipe();
+            kept.apps()
+                .replace(app.crashed());
+            data.get()
+                .markDirty();
+            if (done.late()) log(number, id, AppLogs.Level.WARN, "its hung round came back: it starts afresh");
+            else crashed(number, phone, id, "the runtime failed: " + done.error());
+            dispatch(number);
+            return;
+        }
+        JavaRound.Output out = done.output();
+        memory.setEveries(
+            done.tag()
+                .everies());
+        if (out.crashed()) memory.wipe();
+        else if (out.state() != null) memory.setState(out.state());
+        memory.setShown(out.shown());
+        data.get()
+            .markDirty();
+        bill(number, kept, id, out.handled());
+        long millis = done.nanos() / 1_000_000;
+        if (millis > t.appSlowMillis()) {
+            log(number, id, AppLogs.Level.WARN, "slow: its round took " + millis + " ms, past " + t.appSlowMillis());
+            BeCom.LOG.warn("Phone {}'s app {} took {} ms over a round", number, id, millis);
+        }
+        applying = true;
+        try {
+            apply(number, phone, out.outbox());
+        } finally {
+            applying = false;
+        }
+        // After what it started: a crash says why its next start comes.
+        PhoneApps.App now = kept.apps()
+            .get(id);
+        if (out.crashed() && now != null) kept.apps()
+            .replace(now.crashed());
+        if (done.tag()
+            .back() && id.equals(phone.foreground)
+            && !Boolean.TRUE.equals(
+                out.outbox()
+                    .get("consumed")))
+            close(number);
+        dispatch(number);
+    }
+
+    /** What a Java app's handled messages cost: its share for the Battery page, and its phone's to pay. */
+    private void bill(int number, PhoneAppData kept, String id, int handled) {
+        long eu = (long) handled * t.appMessageEU();
+        PhoneApps.App app = kept.apps()
+            .get(id);
+        if (eu <= 0 || app == null) return;
+        kept.apps()
+            .replace(app.used(clock.day(), eu));
+        java.bill(number, eu);
+        // Stats only: saved with the next change, or within a minute; the screen shows them now.
+        statsChanged = true;
+        clock.changed();
+    }
+
+    /**
+     * A Java app's round ran past {@code appHangSeconds} (docs/app-api.md §10.3): it's hung until that round comes
+     * back. It shows as crashed on every phone, and what waits for it is answered, as nothing reaches it meanwhile.
+     */
+    private void hung(String id, int number) {
+        BeCom.LOG.error(
+            "Phone {}'s app {} hung: its round ran past {} s, and its worker is written off",
+            number,
+            id,
+            t.appHangSeconds());
+        log(number, id, AppLogs.Level.ERROR, "hung: its round ran past " + t.appHangSeconds() + " s");
+        AppsSavedData saved = data.get();
+        for (int n : List.copyOf(saved.numbers())) {
+            PhoneAppData kept = saved.phone(n);
+            if (kept.apps()
+                .get(id) == null) continue;
+            for (Inbox.Entry entry : kept.inbox()
+                .forget(id)) if (entry.ack() != 0) verdict(n, entry.ack(), JavaRuntime.Trouble.HUNG.reason);
+            LivePhone phone = live.get(n);
+            if (phone != null && id.equals(phone.foreground)) {
+                phone.view = null;
+                unask(n, phone, "not_foreground");
+                phone.screen = new Screen(id, State.CRASHED, List.of(), "hung");
+            }
+        }
+        saved.markDirty();
+        clock.changed();
+    }
+
+    // endregion
+
+    // region Outboxes
+
+    /** What a runtime's apps did, from its outbox: the same for both runtimes. */
+    private void apply(int number, LivePhone phone, Map<?, ?> out) {
+        PhoneAppData kept = data.get()
+            .phone(number);
         for (Object o : Values.list(out.get("logs"))) {
             if (o instanceof Map<?, ?>line && line.get("app") instanceof String app
                 && line.get("text") instanceof String text)
@@ -440,10 +763,6 @@ public final class AppHost {
                     .get(app) != null)
                 effects.apply(number, app, effect);
         }
-        if (phone.backSent) {
-            phone.backSent = false;
-            if (!Boolean.TRUE.equals(out.get("consumed"))) close(number);
-        }
     }
 
     /** The app on screen drew: its tree, checked, is what the phone shows now. One that isn't a tree crashes it. */
@@ -483,9 +802,23 @@ public final class AppHost {
         }
     }
 
-    /** A surface the app made isn't one: it crashes, as one that threw, and its runtime is told to drop it. */
+    /**
+     * A surface the app made isn't one: it crashes, as one that threw. BeCom OS is told to drop a Lua app; a Java
+     * app's memory goes here and now.
+     */
     private void refuse(int number, LivePhone phone, String id, String why) {
-        phone.refused.put(id, AppTree.cap(why, MAX_ERROR));
+        PhoneAppData kept = kept(number);
+        PhoneApps.App app = kept.apps()
+            .get(id);
+        if (app != null && app.java()) {
+            kept.memory(id)
+                .wipe();
+            kept.apps()
+                .replace(app.crashed());
+            markDirty();
+        } else {
+            phone.refused.put(id, AppTree.cap(why, MAX_ERROR));
+        }
         phone.huds.remove(id);
         crashed(number, phone, id, why);
     }
@@ -502,48 +835,23 @@ public final class AppHost {
         clock.changed();
     }
 
-    /** What waits for a phone's apps, a round's worth, and the snapshot their queries answer from. */
-    private byte[] inbox(int number, LivePhone phone) {
-        PhoneAppData kept = data.get()
-            .phone(number);
-        List<Inbox.Entry> taken = kept.inbox()
-            .take(ROUND_MESSAGES);
-        Map<Object, Object> messages = new LinkedHashMap<>();
-        Set<String> opened = new HashSet<>();
-        for (Inbox.Entry entry : taken) {
-            Map<Object, Object> m = new LinkedHashMap<>();
-            m.put("app", entry.app());
-            m.put("tree", entry.tree());
-            m.put("msg", entry.message());
-            if (entry.ack() != 0) m.put("ack", entry.ack());
-            if (entry.effect() != null) m.put("effect", entry.effect());
-            messages.put((long) messages.size() + 1, m);
-            Object type = entry.message()
-                .get("type");
-            if ("app.open".equals(type)) opened.add(entry.app());
-            if ("app.back".equals(type) && entry.app()
-                .equals(phone.foreground)) phone.backSent = true;
-        }
-        if (!taken.isEmpty()) data.get()
-            .markDirty();
-        Map<Object, Object> inbox = new LinkedHashMap<>();
-        inbox.put("snapshot", snapshot(number, phone, kept, opened));
-        inbox.put("messages", messages);
-        if (!phone.refused.isEmpty()) {
-            inbox.put("refused", new LinkedHashMap<>(phone.refused));
-            phone.refused.clear();
-        }
-        try {
-            return Values.encode(inbox);
-        } catch (Values.Malformed e) {
-            // Only plain data goes in; a bug here mustn't jam the phone.
-            BeCom.LOG.error("Phone {}'s round couldn't be written: {}", number, e.getMessage());
-            return Values.encode(Map.of("snapshot", snapshot(number, phone, kept, Set.of())));
-        }
+    /** A message as a round hands it over: whose, which tree's, the table, and its ack and effect when it has them. */
+    private static Map<Object, Object> wire(Inbox.Entry entry) {
+        Map<Object, Object> m = new LinkedHashMap<>();
+        m.put("app", entry.app());
+        m.put("tree", entry.tree());
+        m.put("msg", entry.message());
+        if (entry.ack() != 0) m.put("ack", entry.ack());
+        if (entry.effect() != null) m.put("effect", entry.effect());
+        return m;
     }
 
-    /** What the queries of a phone's apps answer from this round (docs/app-api.md §6). */
-    private Map<Object, Object> snapshot(int number, LivePhone phone, PhoneAppData kept, Set<String> opened) {
+    /**
+     * What the queries of a runtime's apps answer from this round (docs/app-api.md §6): {@code apps} are the ones it
+     * runs, and {@code elsewhere} the bytes of the phone's disk it doesn't count itself.
+     */
+    private Map<Object, Object> snapshot(int number, LivePhone phone, PhoneAppData kept, List<PhoneApps.App> apps,
+        Set<String> opened, long elsewhere) {
         Map<Object, Object> s = new LinkedHashMap<>();
         s.put("number", (long) number);
         s.put("time", clock.worldTime());
@@ -552,17 +860,9 @@ public final class AppHost {
         s.put("rooted", false);
         if (phone.foreground != null) s.put("foreground", phone.foreground);
         s.put("limits", Map.of("message", (long) t.appMessageKB() * 1024, "text", (long) AppTree.MAX_TEXT));
-        s.put(
-            "storage",
-            Map.of(
-                "capacity",
-                (long) t.phoneStorageKB() * 1024,
-                "apps",
-                kept.apps()
-                    .size()));
-        Map<Object, Object> apps = new LinkedHashMap<>();
-        for (PhoneApps.App app : kept.apps()
-            .all()) {
+        s.put("storage", Map.of("capacity", (long) t.phoneStorageKB() * 1024, "apps", elsewhere));
+        Map<Object, Object> entries = new LinkedHashMap<>();
+        for (PhoneApps.App app : apps) {
             Map<Object, Object> a = new LinkedHashMap<>();
             a.put("seq", app.seq());
             if (app.start() != null) a.put("start", app.start());
@@ -582,10 +882,23 @@ public final class AppHost {
                 (long) list.size() + 1,
                 Map.of("key", n.key(), "title", n.title(), "text", n.text(), "time", n.time()));
             a.put("notices", list);
-            apps.put(app.id(), a);
+            entries.put(app.id(), a);
         }
-        s.put("apps", apps);
+        s.put("apps", entries);
         return s;
+    }
+
+    /** Whether app {@code id} on the phone is BeCom OS's to run: a Lua app, or none, which it answers for. */
+    private static boolean lua(PhoneAppData kept, String id) {
+        PhoneApps.App app = kept.apps()
+            .get(id);
+        return app == null || !app.java();
+    }
+
+    private static boolean java(PhoneAppData kept, String id) {
+        PhoneApps.App app = kept.apps()
+            .get(id);
+        return app != null && app.java();
     }
 
     // endregion
@@ -593,11 +906,17 @@ public final class AppHost {
     // region Messages and verdicts
 
     /**
-     * Queues a message for an app's next round, and has its phone run it now if its machine is up. Past what a phone
-     * holds it's dropped, and the app's log says so.
+     * Queues a message for an app's next round, and has its phone run it now if it's awake. Past what a phone holds
+     * it's dropped, and the app's log says so. A Java app that can't run takes nothing: its sender hears why at once.
      */
     void enqueue(int number, String app, String tree, Map<Object, Object> message, long ack, boolean wakes,
         String effect) {
+        PhoneApps.App target = app(number, app);
+        JavaRuntime.Trouble trouble = target == null ? null : java.trouble(target);
+        if (trouble != null) {
+            if (ack != 0) verdict(number, ack, trouble.reason);
+            return;
+        }
         PhoneAppData kept = data.get()
             .phone(number);
         if (!kept.inbox()
@@ -848,7 +1167,7 @@ public final class AppHost {
 
     // region Running
 
-    /** A running machine's second of battery, shared by the apps loaded on it. */
+    /** A running machine's second of battery, shared by the Lua apps loaded on it. */
     private void billed(int number, long eu) {
         LivePhone phone = live.get(number);
         PhoneAppData kept = data.get()
@@ -870,27 +1189,26 @@ public final class AppHost {
         return live.computeIfAbsent(number, n -> new LivePhone());
     }
 
-    private PhoneMachine start(int number, EntityPlayerMP holder) {
-        if (!mayRun(number, holder)) return null;
-        return lua.start(number, holder);
-    }
-
-    /** Tells a phone's OS a round waits for it, once until it comes; a machine not up yet hears when it is. */
+    /**
+     * Tells a phone's runtimes what waits for them: BeCom OS once until its round comes, when its machine is up and
+     * Lua apps' messages wait; the Java apps whose last rounds came back, while the phone is awake.
+     */
     private void wake(int number) {
         LivePhone phone = live(number);
-        if (phone.wakeSent || data.get()
-            .phone(number)
-            .inbox()
-            .isEmpty()) return;
-        if (lua.wake(number)) phone.wakeSent = true;
+        PhoneAppData kept = data.get()
+            .phone(number);
+        if (!phone.wakeSent && !kept.inbox()
+            .apps(id -> lua(kept, id))
+            .isEmpty() && lua.wake(number)) phone.wakeSent = true;
+        dispatch(number);
     }
 
     /** Stops a phone's machine for good: it crashed, never booted, or has no apps left. */
     private void stop(int number) {
         LivePhone phone = live(number);
-        phone.activeUntil = 0;
         phone.loaded = Set.of();
         phone.wakeSent = false;
+        phone.luaUntil = 0;
         lua.stop(number);
     }
 
@@ -898,9 +1216,9 @@ public final class AppHost {
     private void sleep(int number) {
         if (!lua.suspend(number)) return;
         LivePhone phone = live(number);
-        phone.activeUntil = 0;
         phone.loaded = Set.of();
         phone.wakeSent = false;
+        phone.luaUntil = 0;
     }
 
     /** Whether a phone's apps may run: carried by someone online, switched on and charged, with apps on it. */
@@ -915,9 +1233,11 @@ public final class AppHost {
         return id != null && calls.onlinePlayer(id) instanceof EntityPlayerMP mp ? mp : null;
     }
 
-    /** One tick of every running machine. */
+    /** One tick of every running machine, and of the Java apps: what came back is applied, and what waits goes. */
     void updateMachines() {
         lua.update(this::holderOf);
+        for (JavaWorkers.Done<JavaRuntime.Tag> done : java.finished()) finished(done);
+        dispatchAll();
     }
 
     /** Saves the apps' daily stats and logs now and then, when nothing else saved them sooner. */
@@ -930,21 +1250,27 @@ public final class AppHost {
     }
 
     /**
-     * Once a second: timers that are due fire, sends that waited too long time out, a phone whose apps may not run
-     * sleeps, a machine that stopped or never booted shows its app crashed, a background app with a message waiting
-     * wakes its phone at most once a while, the apps hear of a new signal level, and a machine with nothing to do
-     * sleeps.
+     * Once a second: timers that are due fire, sends that waited too long time out, a Java round that ran too long
+     * hangs its app, a phone whose apps may not run sleeps, a machine that stopped or never booted shows its app
+     * crashed, a background app with a message waiting wakes its phone at most once a while, the apps hear of a new
+     * signal level, and a machine with nothing to do sleeps.
      */
     void everySecond() {
         long now = clock.worldTime();
         AppsSavedData saved = data.get();
         for (int number : List.copyOf(saved.numbers())) {
-            AppTimers timers = saved.phone(number)
-                .timers();
+            PhoneAppData kept = saved.phone(number);
+            AppTimers timers = kept.timers();
             if (timers.next() > now) continue;
-            for (AppTimers.Timer timer : timers.due(now))
+            // A Java app that can't run keeps its timers until it can.
+            List<AppTimers.Timer> due = timers.due(now, id -> {
+                PhoneApps.App app = kept.apps()
+                    .get(id);
+                return app == null || java.trouble(app) == null;
+            });
+            for (AppTimers.Timer timer : due)
                 enqueue(number, timer.app(), Inbox.ON, new LinkedHashMap<>(timer.message()), 0, true, "timer.after");
-            saved.markDirty();
+            if (!due.isEmpty()) saved.markDirty();
         }
         for (Acks.Pending pending : saved.acks()
             .expired(now)) {
@@ -956,22 +1282,39 @@ public final class AppHost {
                 result(pending.number(), pending.app(), pending.result(), pending.effect(), "timeout", null);
             }
         }
+        for (JavaWorkers.Hung<JavaRuntime.Tag> h : java.hung()) hung(
+            h.app(),
+            h.tag()
+                .number());
         long ticks = clock.ticks();
         Set<Integer> numbers = new HashSet<>(lua.numbers());
+        for (Map.Entry<Integer, LivePhone> entry : live.entrySet())
+            if (entry.getValue().awake || entry.getValue().foreground != null) numbers.add(entry.getKey());
         for (int number : saved.numbers()) if (!saved.phone(number)
             .inbox()
             .isEmpty()) numbers.add(number);
         for (int number : numbers) tend(number, ticks);
     }
 
+    /**
+     * A phone's second (docs/app-api.md §1.3): whether it may run its apps at all, whether a background app's message
+     * wakes it, whether it's awake, and whether its machine runs: only while it's awake, and a Lua app is on screen, or
+     * Lua apps' messages wait, or BeCom OS took some a moment ago. A phone awake only for Java apps never boots OC.
+     */
     private void tend(int number, long ticks) {
         LivePhone phone = live(number);
         EntityPlayerMP holder = holderOf(number);
         PhoneMachine machine = lua.machine(number);
+        PhoneAppData kept = data.get()
+            .phone(number);
         if (!mayRun(number, holder)) {
             // Put away, switched off or flat, it sleeps; with no apps left there's nothing to keep.
+            phone.awake = false;
+            phone.activeUntil = 0;
+            phone.luaFailed = false;
             if (machine != null) {
-                if (installed(number).isEmpty()) stop(number);
+                if (kept.apps()
+                    .isEmpty()) stop(number);
                 else sleep(number);
             }
             if (phone.foreground != null && (phone.screen == null || phone.screen.state() != State.UNREACHABLE)) {
@@ -984,61 +1327,79 @@ public final class AppHost {
         if (machine != null && !machine.running()) {
             // It stopped: an error in BeCom OS, or no room for it.
             String error = machine.lastError();
-            stop(number);
-            failed(phone, error == null ? "stopped" : error);
-            return;
-        }
-        if (lua.bootTimedOut(number)) {
-            stop(number);
-            failed(phone, "didn't boot");
-            return;
+            luaFailed(number, phone, kept, error == null ? "stopped" : error);
+            machine = null;
+        } else if (lua.bootTimedOut(number)) {
+            luaFailed(number, phone, kept, "didn't boot");
+            machine = null;
         }
         boolean saving = carried.saving(number);
-        PhoneAppData kept = data.get()
-            .phone(number);
         List<String> waking = kept.inbox()
-            .waking(id -> app(number, id) != null && app(number, id).background());
+            .waking(id -> {
+                PhoneApps.App app = kept.apps()
+                    .get(id);
+                return app != null && app.background() && java.trouble(app) == null;
+            });
         if (!waking.isEmpty() && !saving
             && ticks - phone.lastWake >= (long) t.appWakeSeconds() * AppClock.TICKS_PER_SECOND) {
-            if (machine == null) machine = start(number, holder);
-            if (machine != null) {
-                phone.lastWake = ticks;
-                phone.activeUntil = ticks + (long) t.appAwakeSeconds() * AppClock.TICKS_PER_SECOND;
-                for (String id : waking) {
-                    PhoneApps.App app = kept.apps()
-                        .get(id);
-                    if (app != null) kept.apps()
-                        .replace(app.woke(clock.day()));
-                }
-                data.get()
-                    .markDirty();
-                clock.changed();
+            phone.lastWake = ticks;
+            phone.activeUntil = ticks + (long) t.appAwakeSeconds() * AppClock.TICKS_PER_SECOND;
+            for (String id : waking) {
+                PhoneApps.App app = kept.apps()
+                    .get(id);
+                if (app != null) kept.apps()
+                    .replace(app.woke(clock.day()));
             }
+            data.get()
+                .markDirty();
+            clock.changed();
         }
-        if (machine != null && machine.ready()) {
-            signalChanged(number, phone);
+        phone.awake = phone.foreground != null || phone.activeUntil > ticks && !saving;
+        if (!phone.awake) phone.luaFailed = false;
+        boolean luaWork = phone.awake && !phone.luaFailed
+            && (phone.foreground != null && lua(kept, phone.foreground) || !kept.inbox()
+                .apps(id -> lua(kept, id))
+                .isEmpty() || phone.luaUntil > ticks);
+        if (luaWork && machine == null) {
+            machine = lua.start(number, holder);
+            if (machine == null) luaFailed(number, phone, kept, "didn't start");
+        }
+        if (phone.awake) {
+            signalChanged(number, phone, kept);
             wake(number);
         }
-        boolean busy = phone.foreground != null || phone.activeUntil > ticks && !saving;
-        if (machine != null && !busy) sleep(number);
+        if (machine != null && !luaWork) sleep(number);
     }
 
-    /** The app on screen can't run: its machine stopped, or never booted. */
-    private void failed(LivePhone phone, String why) {
-        if (phone.foreground == null) return;
+    /**
+     * Its machine stopped, or never booted: it stays down until the phone has slept or a Lua app is opened, and the
+     * Lua app on screen shows why.
+     */
+    private void luaFailed(int number, LivePhone phone, PhoneAppData kept, String why) {
+        stop(number);
+        phone.luaFailed = true;
+        if (phone.foreground == null || !lua(kept, phone.foreground)) return;
         phone.view = null;
         phone.screen = new Screen(phone.foreground, State.CRASHED, List.of(), AppTree.cap(why, MAX_ERROR));
         clock.changed();
     }
 
-    /** The loaded apps hear when the phone's signal level changes (docs/app-api.md §4.2). */
-    private void signalChanged(int number, LivePhone phone) {
+    /**
+     * The apps hear when the phone's signal level changes (docs/app-api.md §4.2): the Lua apps BeCom OS has loaded, and
+     * the Java apps that have started.
+     */
+    private void signalChanged(int number, LivePhone phone, PhoneAppData kept) {
         SignalLevel level = net.levelOf(number);
         if (level.ordinal() == phone.signal) return;
         boolean first = phone.signal < 0;
         phone.signal = level.ordinal();
         if (first) return;
-        for (String id : phone.loaded) {
+        Set<String> hearing = new LinkedHashSet<>(phone.loaded);
+        for (Map.Entry<String, AppMemory> memory : kept.memories()
+            .entrySet())
+            if (memory.getValue()
+                .started()) hearing.add(memory.getKey());
+        for (String id : hearing) {
             Map<Object, Object> msg = message("phone.signal");
             msg.put("level", (long) level.ordinal());
             msg.put("name", LEVEL_NAMES[level.ordinal()]);
@@ -1057,9 +1418,16 @@ public final class AppHost {
         }
     }
 
-    /** The server stops: every phone's machine sleeps, to wake as it was when the server starts again. */
+    /**
+     * The server stops: every phone's machine sleeps, to wake as it was when the server starts again, and the Java
+     * rounds still running get a moment to come back, so what they did is kept.
+     */
     void stopAll() {
         lua.suspendAll();
+        // Nothing new goes to the workers from here on.
+        for (LivePhone phone : live.values()) phone.awake = false;
+        for (JavaWorkers.Done<JavaRuntime.Tag> done : java.settle()) finished(done);
+        java.stop();
         live.clear();
     }
 

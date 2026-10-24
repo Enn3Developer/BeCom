@@ -18,9 +18,11 @@ import com.enn3developer.becom.logic.app.Acks;
 import com.enn3developer.becom.logic.app.AppLimits;
 import com.enn3developer.becom.logic.app.AppLogs;
 import com.enn3developer.becom.logic.app.AppManifest;
+import com.enn3developer.becom.logic.app.AppMemory;
 import com.enn3developer.becom.logic.app.AppPackage;
 import com.enn3developer.becom.logic.app.AppStore;
 import com.enn3developer.becom.logic.app.AppTimers;
+import com.enn3developer.becom.logic.app.Everies;
 import com.enn3developer.becom.logic.app.Inbox;
 import com.enn3developer.becom.logic.app.Notices;
 import com.enn3developer.becom.logic.app.PhoneAppData;
@@ -29,9 +31,10 @@ import com.enn3developer.becom.logic.app.Values;
 
 /**
  * Phone apps, kept with the Overworld: everything the app host keeps of every phone's apps (installed apps and their
- * settings, notifications, logs, timers, the messages waiting for them), the sends waiting for verdicts, and the
- * server-wide App Store. An app's files are kept here, not on the phone's own storage, so a phone's OpenComputers
- * machine can stop whenever it's put away and lose nothing. What's plain data is kept in its own encoding (Values).
+ * settings, notifications, logs, timers, the messages waiting for them, Java apps' memories), the sends waiting for
+ * verdicts, and the server-wide App Store. A Lua app's files are kept here, not on the phone's own storage, so a
+ * phone's OpenComputers machine can stop whenever it's put away and lose nothing; a Java app's manifest is, so it's
+ * still listed when its mod is gone. What's plain data is kept in its own encoding (Values).
  */
 public final class AppsSavedData extends WorldSavedData {
 
@@ -138,13 +141,16 @@ public final class AppsSavedData extends WorldSavedData {
             NBTTagList installed = phone.getTagList("apps", Constants.NBT.TAG_COMPOUND);
             for (int j = 0; j < installed.tagCount(); j++) {
                 NBTTagCompound tag = installed.getCompoundTagAt(j);
-                AppPackage files = files(tag);
-                AppManifest manifest = AppManifest.parse(files.main());
+                String mod = tag.hasKey("mod") ? tag.getString("mod") : null;
+                AppPackage files = mod == null ? files(tag) : AppPackage.EMPTY;
+                AppManifest manifest = mod == null ? AppManifest.parse(files.main())
+                    : manifest(tag.getCompoundTag("manifest"));
                 if (manifest == null) continue;
                 apps.restore(
                     new PhoneApps.App(
                         manifest,
                         files,
+                        mod,
                         tag.getString("author"),
                         new PhoneApps.Origin(tag.getBoolean("store"), tag.getString("where")),
                         tag.getLong("seq"),
@@ -224,7 +230,12 @@ public final class AppsSavedData extends WorldSavedData {
             for (PhoneApps.App app : kept.apps()
                 .all()) {
                 NBTTagCompound tag = new NBTTagCompound();
-                files(tag, app.files());
+                if (app.java()) {
+                    tag.setString("mod", app.mod());
+                    tag.setTag("manifest", manifest(app.manifest()));
+                } else {
+                    files(tag, app.files());
+                }
                 tag.setString("author", app.author());
                 tag.setBoolean(
                     "store",
@@ -322,6 +333,32 @@ public final class AppsSavedData extends WorldSavedData {
         tag.setTag("files", list);
     }
 
+    private static NBTTagCompound manifest(AppManifest m) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setString("id", m.id());
+        tag.setString("name", m.name());
+        tag.setString("version", m.version());
+        tag.setInteger("accent", m.accent());
+        tag.setString("icon", m.icon());
+        tag.setString("about", m.about());
+        tag.setInteger("uses", m.uses());
+        return tag;
+    }
+
+    /** A Java app's manifest as it was saved; null for one that doesn't read. */
+    private static AppManifest manifest(NBTTagCompound tag) {
+        String id = tag.getString("id");
+        if (AppManifest.badId(id) != null) return null;
+        return new AppManifest(
+            id,
+            tag.getString("name"),
+            tag.getString("version"),
+            tag.getInteger("accent"),
+            tag.getString("icon"),
+            tag.getString("about"),
+            tag.getInteger("uses"));
+    }
+
     private static AppPackage files(NBTTagCompound tag) {
         Map<String, String> files = new HashMap<>();
         NBTTagList list = tag.getTagList("files", Constants.NBT.TAG_COMPOUND);
@@ -334,7 +371,7 @@ public final class AppsSavedData extends WorldSavedData {
 
     // region What's plain data
 
-    /** A phone's notifications, logs, timers and waiting messages, each in its own encoding. */
+    /** A phone's notifications, logs, timers, waiting messages and Java apps' memories, each in its own encoding. */
     private static void saveKept(PhoneAppData kept, NBTTagCompound phone) {
         Map<Object, Object> notices = new LinkedHashMap<>();
         for (Notices.Notice n : kept.notices()
@@ -390,6 +427,29 @@ public final class AppsSavedData extends WorldSavedData {
             inbox.put((long) inbox.size() + 1, tag);
         }
         phone.setByteArray("inbox", Values.encode(inbox));
+        NBTTagList memories = new NBTTagList();
+        for (Map.Entry<String, AppMemory> entry : kept.memories()
+            .entrySet()) {
+            AppMemory memory = entry.getValue();
+            if (memory.isEmpty()) continue;
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setString("app", entry.getKey());
+            if (memory.state() != null) tag.setByteArray("state", memory.state());
+            tag.setBoolean("shown", memory.shown());
+            Map<Object, Object> everies = new LinkedHashMap<>();
+            for (Everies.Every every : memory.everies()
+                .all()) {
+                Map<Object, Object> t = new LinkedHashMap<>();
+                t.put("key", every.key());
+                t.put("seconds", every.seconds());
+                t.put("msg", every.msg());
+                t.put("due", every.due());
+                everies.put((long) everies.size() + 1, t);
+            }
+            tag.setByteArray("everies", Values.encode(everies));
+            memories.appendTag(tag);
+        }
+        phone.setTag("memories", memories);
     }
 
     /** What {@link #saveKept} kept; anything that doesn't read is left out. */
@@ -438,6 +498,24 @@ public final class AppsSavedData extends WorldSavedData {
                             ack,
                             Boolean.TRUE.equals(e.get("wakes")),
                             e.get("effect") instanceof String effect ? effect : null));
+        }
+        NBTTagList memories = phone.getTagList("memories", Constants.NBT.TAG_COMPOUND);
+        for (int i = 0; i < memories.tagCount(); i++) {
+            NBTTagCompound tag = memories.getCompoundTagAt(i);
+            PhoneApps.App app = kept.apps()
+                .get(tag.getString("app"));
+            if (app == null || !app.java()) continue;
+            AppMemory memory = kept.memory(app.id());
+            if (tag.hasKey("state")) memory.setState(tag.getByteArray("state"));
+            memory.setShown(tag.getBoolean("shown"));
+            for (Object o : Values.list(decoded(tag, "everies"))) {
+                if (o instanceof Map<?, ?>t && t.get("key") instanceof String key
+                    && t.get("seconds") instanceof Number seconds
+                    && table(t.get("msg")) != null
+                    && t.get("due") instanceof Number due)
+                    memory.everies()
+                        .restore(new Everies.Every(key, seconds.doubleValue(), table(t.get("msg")), due.doubleValue()));
+            }
         }
     }
 

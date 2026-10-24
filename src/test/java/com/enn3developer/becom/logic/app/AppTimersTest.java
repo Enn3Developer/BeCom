@@ -62,10 +62,33 @@ class AppTimersTest {
         timers.set("notes", "a", 100, msg("notes.a"));
         timers.set("chat", "b", 200, msg("chat.b"));
 
-        List<AppTimers.Timer> due = timers.due(250);
+        List<AppTimers.Timer> due = timers.due(250, app -> true);
 
         assertEquals(List.of(100L, 200L), dues(due), "the ones due");
         assertEquals(List.of(300L), dues(timers.all()), "the ones left");
+    }
+
+    @Test
+    void the_timers_of_an_app_that_cant_take_them_stay_due() {
+        AppTimers timers = new AppTimers();
+        timers.set("notes", "a", 100, msg("notes.a"));
+        timers.set("chat", "b", 100, msg("chat.b"));
+
+        List<AppTimers.Timer> due = timers.due(100, "chat"::equals);
+
+        assertEquals(
+            List.of("chat"),
+            due.stream()
+                .map(AppTimers.Timer::app)
+                .toList(),
+            "the ones due");
+        assertEquals(
+            List.of("notes"),
+            timers.all()
+                .stream()
+                .map(AppTimers.Timer::app)
+                .toList(),
+            "the ones left");
     }
 
     @Test
@@ -73,7 +96,7 @@ class AppTimersTest {
         AppTimers timers = new AppTimers();
         timers.set("notes", "a", 100, msg("notes.a"));
 
-        assertEquals(List.of(100L), dues(timers.due(100)));
+        assertEquals(List.of(100L), dues(timers.due(100, app -> true)));
     }
 
     @Test
@@ -81,7 +104,7 @@ class AppTimersTest {
         AppTimers timers = new AppTimers();
         timers.set("notes", "a", 100, msg("notes.a"));
 
-        assertEquals(List.of(), timers.due(99));
+        assertEquals(List.of(), timers.due(99, app -> true));
     }
 
     @Test
@@ -91,7 +114,7 @@ class AppTimersTest {
 
         timers.cancel("notes", "a");
 
-        assertEquals(List.of(), timers.due(1000));
+        assertEquals(List.of(), timers.due(1000, app -> true));
     }
 
     @Test

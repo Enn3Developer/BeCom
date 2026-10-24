@@ -4,12 +4,12 @@ import com.enn3developer.becom.logic.Tunables;
 
 /**
  * How much apps may take, from the server's config: apps per phone, a package's size and files, the phone's disk the
- * installed apps share with their files, and the App Store's room in all and per author. The hard ceilings
- * ({@link #MAX_APPS_PER_PHONE}, {@link AppManifest#MAX_SOURCE}, {@link #MAX_FILES}) bound what any config can ask for,
- * and what's already saved is never cut down to a lower limit.
+ * installed apps share with their files, what a mod's app weighs on it, and the App Store's room in all and per
+ * author. The hard ceilings ({@link #MAX_APPS_PER_PHONE}, {@link AppManifest#MAX_SOURCE}, {@link #MAX_FILES}) bound
+ * what any config can ask for, and what's already saved is never cut down to a lower limit.
  */
-public record AppLimits(int appsPerPhone, int sourceBytes, int files, long storageBytes, int storeApps,
-    int storeAppsPerAuthor) {
+public record AppLimits(int appsPerPhone, int sourceBytes, int files, long storageBytes, int javaAppBytes,
+    int storeApps, int storeAppsPerAuthor) {
 
     /** What a phone's screen can list. */
     public static final int MAX_APPS_PER_PHONE = 64;
@@ -23,6 +23,7 @@ public record AppLimits(int appsPerPhone, int sourceBytes, int files, long stora
             Math.min(t.appSourceKB() * 1024, AppManifest.MAX_SOURCE),
             Math.min(t.appFiles(), MAX_FILES),
             (long) t.phoneStorageKB() * 1024,
+            t.javaAppKB() * 1024,
             t.storeApps(),
             t.storeAppsPerAuthor());
     }

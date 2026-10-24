@@ -3,14 +3,16 @@ package com.enn3developer.becom.logic.app;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
 /**
- * The messages waiting for one phone's apps (docs/app-api.md §1.1, §5): what its next rounds hand its runtime, in the
- * order they came. A message for an app with {@code background} wakes a sleeping phone; the rest wait for its next
- * wake. Pure, so the rules are tested without a world.
+ * The messages waiting for one phone's apps (docs/app-api.md §1.1, §5): what its next rounds hand its runtimes, in the
+ * order they came. Each round takes its own apps' messages: BeCom OS's all its Lua apps', a Java app's its own. A
+ * message for an app with {@code background} wakes a sleeping phone; the rest wait for its next wake. Pure, so the
+ * rules are tested without a world.
  */
 public final class Inbox {
 
@@ -39,10 +41,24 @@ public final class Inbox {
         return true;
     }
 
-    /** Takes out the first {@code max} messages, in order. */
-    public List<Entry> take(int max) {
-        List<Entry> out = new ArrayList<>(Math.min(max, entries.size()));
-        while (out.size() < max && !entries.isEmpty()) out.add(entries.pollFirst());
+    /** Takes out the first {@code max} messages for the apps {@code which} takes, in order. */
+    public List<Entry> take(int max, Predicate<String> which) {
+        List<Entry> out = new ArrayList<>();
+        for (Iterator<Entry> it = entries.iterator(); it.hasNext() && out.size() < max;) {
+            Entry entry = it.next();
+            if (!which.test(entry.app())) continue;
+            out.add(entry);
+            it.remove();
+        }
+        return out;
+    }
+
+    /** The apps with a message waiting, of those {@code which} takes, in the order their first message came. */
+    public List<String> apps(Predicate<String> which) {
+        List<String> out = new ArrayList<>();
+        for (Entry entry : entries) {
+            if (which.test(entry.app()) && !out.contains(entry.app())) out.add(entry.app());
+        }
         return out;
     }
 
