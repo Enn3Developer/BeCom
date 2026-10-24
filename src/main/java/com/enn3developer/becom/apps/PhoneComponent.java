@@ -5,7 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.enn3developer.becom.logic.app.AppManifest;
-import com.enn3developer.becom.logic.app.AppTree;
+import com.enn3developer.becom.logic.app.FlatTree;
 
 import li.cil.oc.api.Network;
 import li.cil.oc.api.machine.Arguments;
@@ -59,7 +59,7 @@ public final class PhoneComponent extends ManagedEnvironment {
 
     @Callback(doc = "function(id:string, widgets:table) -- What the app in the foreground shows.")
     public Object[] show(Context context, Arguments args) {
-        apps.show(host.number, args.checkString(0), AppTree.parse(normalize(args.checkTable(1), 0)));
+        apps.show(host.number, args.checkString(0), FlatTree.parse(normalize(args.checkTable(1), 0)));
         return new Object[0];
     }
 

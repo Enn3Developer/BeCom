@@ -42,6 +42,20 @@ jobs:
           path: Modernity-GTNHAddon-BeCom.zip
           retention-days: 90
 
+  lua-tests:
+    name: BeCom OS tests (Lua 5.3)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout mod repo
+        uses: actions/checkout@v5
+
+      # Phones run BeCom OS on OpenComputers' Lua 5.3; the tests run it on a stock one.
+      - name: Install Lua 5.3
+        run: sudo apt-get update && sudo apt-get install --yes lua5.3
+
+      - name: Run the tests
+        run: lua5.3 src/test/lua/run.lua
+
   run-server:
     name: Run server (modern Java)
     runs-on: ubuntu-24.04

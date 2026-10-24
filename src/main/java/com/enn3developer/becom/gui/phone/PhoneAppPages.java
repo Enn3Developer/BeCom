@@ -22,7 +22,7 @@ import com.enn3developer.becom.gui.paint.Canvas;
 import com.enn3developer.becom.gui.paint.Glyphs;
 import com.enn3developer.becom.gui.paint.Paint;
 import com.enn3developer.becom.logic.app.AppManifest;
-import com.enn3developer.becom.logic.app.AppTree;
+import com.enn3developer.becom.logic.app.FlatTree;
 
 /**
  * The apps' pages, from the app boards: a Lua app drawn from its widget tree (AppKit, Lua app), the phone's own states
@@ -238,23 +238,23 @@ final class PhoneAppPages {
     }
 
     /** The app's widgets top to bottom from the first the wheel left on screen; buttons in a row share it. */
-    private void paintWidgets(Canvas c, List<AppTree.Widget> widgets, float y, float bottom) {
+    private void paintWidgets(Canvas c, List<FlatTree.Widget> widgets, float y, float bottom) {
         float x = SX + 10;
         float w = SW - 20;
         first = Math.min(first, Math.max(0, widgets.size() - 1));
         for (int i = first; i < widgets.size(); i++) {
-            AppTree.Widget widget = widgets.get(i);
-            if (widget.kind() == AppTree.Kind.BUTTON) {
+            FlatTree.Widget widget = widgets.get(i);
+            if (widget.kind() == FlatTree.Kind.BUTTON) {
                 int end = i;
                 while (end + 1 < widgets.size() && widgets.get(end + 1)
-                    .kind() == AppTree.Kind.BUTTON) end++;
+                    .kind() == FlatTree.Kind.BUTTON) end++;
                 float h = height(c, widget, w);
                 if (y + h > bottom) break;
                 // The board's grid: 10 of padding round buttons 32 tall, 8 apart.
                 int count = end - i + 1;
                 float bw = (w - (count - 1) * 8) / count;
                 for (int b = 0; b <= end - i; b++) {
-                    AppTree.Widget one = widgets.get(i + b);
+                    FlatTree.Widget one = widgets.get(i + b);
                     float bx = x + b * (bw + 8);
                     button(c, bx, y + 10, bw, 32, style(one.style()), one.label(), 15);
                     ui.hit(bx, y + 10, bw, 32, () -> event(one.id(), ""));
@@ -275,7 +275,7 @@ final class PhoneAppPages {
      * toggle's pill or an item's icon with 2 above and under; a bar's 16-pixel line, 3 and the bar's 8 with 4 round
      * them; a row of buttons' 32 with 10 round it.
      */
-    private float height(Canvas c, AppTree.Widget widget, float w) {
+    private float height(Canvas c, FlatTree.Widget widget, float w) {
         return switch (widget.kind()) {
             case HEADING -> 8 + lineOf(15) + 2;
             case TEXT -> 2 + Paint.wrap(c, widget.label(), 14, w)
@@ -290,7 +290,7 @@ final class PhoneAppPages {
         };
     }
 
-    private void paintWidget(Canvas c, AppTree.Widget widget, float x, float y, float w, float h) {
+    private void paintWidget(Canvas c, FlatTree.Widget widget, float x, float y, float w, float h) {
         switch (widget.kind()) {
             case HEADING -> c.text(Paint.fit(c, widget.label(), 15, w), x, capitals(y + 8, lineOf(15), 15), 15, MINT);
             case TEXT -> {
@@ -375,7 +375,7 @@ final class PhoneAppPages {
             c.text("_", tx + c.width(shown, 13), ty, 13, Paint.GREEN);
     }
 
-    private static Paint.Style style(AppTree.Style style) {
+    private static Paint.Style style(FlatTree.Style style) {
         return switch (style) {
             case GO -> Paint.Style.GO;
             case DANGER -> Paint.Style.DANGER;
@@ -387,7 +387,7 @@ final class PhoneAppPages {
      * A level's colour, or {@code plain} for none. The Lua board draws a low value red, the danger end of the scale;
      * the others are a signal's.
      */
-    private static int levelColour(AppTree.Level level, int plain) {
+    private static int levelColour(FlatTree.Level level, int plain) {
         return switch (level) {
             case LOW -> Paint.RED;
             case MEDIUM -> Paint.YELLOW;

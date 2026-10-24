@@ -20,6 +20,7 @@ import com.enn3developer.becom.logic.Tunables;
 import com.enn3developer.becom.logic.app.AppManifest;
 import com.enn3developer.becom.logic.app.AppPackage;
 import com.enn3developer.becom.logic.app.AppTree;
+import com.enn3developer.becom.logic.app.FlatTree;
 import com.enn3developer.becom.logic.app.PhoneApps;
 import com.enn3developer.becom.logic.call.CallBook;
 import com.enn3developer.becom.server.CallService;
@@ -50,7 +51,7 @@ public final class AppHost {
     }
 
     /** What the app open on a phone shows. */
-    public record Screen(String id, State state, List<AppTree.Widget> widgets, String error) {}
+    public record Screen(String id, State state, List<FlatTree.Widget> widgets, String error) {}
 
     /** The last notification on a phone. */
     public record Notice(String app, String title, String text) {}
@@ -174,7 +175,7 @@ public final class AppHost {
             "becom_event",
             id,
             AppTree.cap(widget, AppTree.MAX_ID),
-            AppTree.cap(value, AppTree.MAX_TEXT * 4));
+            AppTree.cap(value, FlatTree.MAX_TEXT * 4));
     }
 
     /** Switches what an installed app may use on or off, from its settings page. */
@@ -251,7 +252,7 @@ public final class AppHost {
                 .main();
     }
 
-    void show(int number, String id, List<AppTree.Widget> widgets) {
+    void show(int number, String id, List<FlatTree.Widget> widgets) {
         if (!id.equals(foreground.get(number))) return;
         Screen before = screens.get(number);
         Screen now = new Screen(id, State.RUNNING, widgets, "");
@@ -289,8 +290,8 @@ public final class AppHost {
         Notice notice = new Notice(
             app.manifest()
                 .name(),
-            AppTree.cap(title, AppTree.MAX_TEXT),
-            AppTree.cap(text, AppTree.MAX_TEXT));
+            AppTree.cap(title, FlatTree.MAX_TEXT),
+            AppTree.cap(text, FlatTree.MAX_TEXT));
         notices.put(number, notice);
         clock.changed();
         EntityPlayerMP holder = holderOf(number);

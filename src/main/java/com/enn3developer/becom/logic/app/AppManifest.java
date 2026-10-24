@@ -31,12 +31,35 @@ public record AppManifest(String id, String name, String version, int accent, St
         /** Place a call while it's on screen. */
         CALL,
         /** See what the holder looks at while it's on screen. */
-        CAMERA;
+        CAMERA,
+        /** Wake the phone for data, timers and watches. */
+        BACKGROUND,
+        /** The AE2 network an ME Phone is linked to. */
+        ME,
+        /** Read the holder's contacts. */
+        CONTACTS,
+        /** Read the call history, and mark missed calls seen. */
+        HISTORY,
+        /** Draw on the holder's HUD. */
+        HUD,
+        /** The call: answer, decline, hang up, add someone, cameras, video. A root use. */
+        CALLS,
+        /** The phone's switches and its blocked list. A root use. */
+        SETTINGS,
+        /** Other apps: list them, switch their uses, uninstall them, read their logs. A root use. */
+        APPS,
+        /** Browse, install from and report to the App Store. A root use. */
+        STORE;
 
         public static final Use[] VALUES = values();
 
         public int bit() {
             return 1 << ordinal();
+        }
+
+        /** Whether only BeCom's own apps have it on an unrooted phone (docs/app-api.md §7). */
+        public boolean root() {
+            return this == CALLS || this == SETTINGS || this == APPS || this == STORE;
         }
 
         /** The word in a {@code --@uses} line. */
@@ -73,7 +96,7 @@ public record AppManifest(String id, String name, String version, int accent, St
                 case "version" -> version = AppTree.cap(value, 12);
                 case "accent" -> accent = colour(value, accent);
                 case "icon" -> icon = icon(value);
-                case "about" -> about = AppTree.cap(value, AppTree.MAX_TEXT);
+                case "about" -> about = AppTree.cap(value, FlatTree.MAX_TEXT);
                 case "uses" -> uses |= uses(value);
                 default -> {}
             }

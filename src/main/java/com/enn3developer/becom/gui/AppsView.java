@@ -6,7 +6,7 @@ import java.util.List;
 
 import net.minecraft.network.PacketBuffer;
 
-import com.enn3developer.becom.logic.app.AppTree;
+import com.enn3developer.becom.logic.app.FlatTree;
 
 /**
  * The apps part of a carried phone's screen: its installed Lua apps and each one's settings, what the open app shows,
@@ -88,7 +88,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
      * The open app: its state, why it crashed, its widgets, and when it last got data, in the world's total time (0 for
      * never).
      */
-    public record Screen(String id, State state, String error, List<AppTree.Widget> widgets, long data) {
+    public record Screen(String id, State state, String error, List<FlatTree.Widget> widgets, long data) {
 
         public static final Screen NONE = new Screen("", State.NONE, "", List.of(), 0);
     }
@@ -128,7 +128,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
             str(buf, a.about());
             buf.writeInt(a.accent());
             str(buf, a.icon());
-            buf.writeByte(a.uses());
+            buf.writeInt(a.uses());
             buf.writeBoolean(a.store());
             str(buf, a.where());
             buf.writeBoolean(a.background());
@@ -137,16 +137,16 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
             buf.writeInt(a.size());
             buf.writeLong(a.stored());
             buf.writeLong(a.storage());
-            buf.writeByte(a.denied());
+            buf.writeInt(a.denied());
         }
         str(buf, screen.id());
         buf.writeByte(
             screen.state()
                 .ordinal());
         str(buf, screen.error());
-        List<AppTree.Widget> widgets = cap(screen.widgets(), AppTree.MAX_WIDGETS);
+        List<FlatTree.Widget> widgets = cap(screen.widgets(), FlatTree.MAX_WIDGETS);
         buf.writeByte(widgets.size());
-        for (AppTree.Widget w : widgets) {
+        for (FlatTree.Widget w : widgets) {
             buf.writeByte(
                 w.kind()
                     .ordinal());
@@ -170,7 +170,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
         str(buf, offer.author());
         str(buf, offer.where());
         buf.writeInt(offer.size());
-        buf.writeByte(offer.uses());
+        buf.writeInt(offer.uses());
         buf.writeInt(offer.accent());
         str(buf, offer.icon());
         str(buf, notice.app());
@@ -188,7 +188,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
             buf.writeInt(a.size());
             str(buf, a.installed());
             str(buf, a.icon());
-            buf.writeByte(a.uses());
+            buf.writeInt(a.uses());
             buf.writeShort(Math.min(a.days(), Short.MAX_VALUE));
             buf.writeBoolean(a.team());
             buf.writeBoolean(a.reported());
@@ -216,7 +216,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
                     str(buf),
                     buf.readInt(),
                     str(buf),
-                    buf.readUnsignedByte(),
+                    buf.readInt(),
                     buf.readBoolean(),
                     str(buf),
                     buf.readBoolean(),
@@ -225,23 +225,23 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
                     buf.readInt(),
                     buf.readLong(),
                     buf.readLong(),
-                    buf.readUnsignedByte()));
+                    buf.readInt()));
         }
         String id = str(buf);
         State state = State.byOrdinal(buf.readByte());
         String error = str(buf);
-        count = Math.min(buf.readUnsignedByte(), AppTree.MAX_WIDGETS);
-        List<AppTree.Widget> widgets = new ArrayList<>(count);
+        count = Math.min(buf.readUnsignedByte(), FlatTree.MAX_WIDGETS);
+        List<FlatTree.Widget> widgets = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             widgets.add(
-                new AppTree.Widget(
-                    AppTree.Kind.byOrdinal(buf.readByte()),
+                new FlatTree.Widget(
+                    FlatTree.Kind.byOrdinal(buf.readByte()),
                     str(buf),
                     str(buf),
                     str(buf),
                     buf.readFloat(),
-                    AppTree.Level.byOrdinal(buf.readByte()),
-                    AppTree.Style.byOrdinal(buf.readByte()),
+                    FlatTree.Level.byOrdinal(buf.readByte()),
+                    FlatTree.Style.byOrdinal(buf.readByte()),
                     str(buf)));
         }
         long data = buf.readLong();
@@ -253,7 +253,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
             str(buf),
             str(buf),
             buf.readInt(),
-            buf.readUnsignedByte(),
+            buf.readInt(),
             buf.readInt(),
             str(buf));
         Notice notice = new Notice(str(buf), str(buf), str(buf));
@@ -271,7 +271,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
                     buf.readInt(),
                     str(buf),
                     str(buf),
-                    buf.readUnsignedByte(),
+                    buf.readInt(),
                     buf.readShort(),
                     buf.readBoolean(),
                     buf.readBoolean(),
