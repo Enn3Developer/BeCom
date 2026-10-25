@@ -18,25 +18,25 @@ quest_ids:
 
 Telefono cellulare e Telefono ME eseguono app scritte in Lua. Ogni telefono contiene un computer di OpenComputers che si
 accende quando si apre un'app, o quando un'app in background ha da fare, e si spegne quando non serve. Finché è acceso,
-le app consumano 8 EU/t dalla batteria del telefono: **Impostazioni › Batteria** elenca il consumo di oggi per uso,
-Standby, Chiamate, Video e Schermo, e ogni app per nome, con la sua quota.
+le app consumano 8 EU/t dalla batteria del telefono: **Settings › Battery** elenca il consumo di oggi per uso,
+Standby, Calls, Video e Screen, e ogni app per nome, con la sua quota.
 
 ## Avere le app
 
 - **App Store:** il riquadro App Store nella schermata home, finché il telefono raggiunge un Mirror dell'App Store (più
-  sotto). Le sue schede elencano le app **Popolari**, le **Nuove** e quelle **Installate** sul tuo telefono. La pagina di un'app dice cosa può fare, quando è stata aggiornata e chi la
-  vede, e ha **Segnala** per indicarla agli operatori. Chiunque può pubblicare un'app da un computer: prima glielo
+  sotto). Le sue schede elencano le app più popolari (**Popular**), le nuove (**New**) e quelle installate sul tuo telefono (**Installed**). La pagina di un'app dice cosa può fare, quando è stata aggiornata e chi la
+  vede, e ha **Report** per segnalarla agli operatori. Chiunque può pubblicare un'app da un computer: prima glielo
   chiede il suo telefono, per tutti o solo per la sua squadra, e va a suo nome, al massimo 32 app a testa. Gli operatori
   possono elencare le segnalazioni, nascondere un'app, leggerne la sorgente o toglierla per sempre.
 - **Da un computer:** un computer con una Scheda BeCom offre un'app a un telefono tramite il suo numero. Chi lo porta vede
   l'offerta nella home, con chi la manda, da dove e cosa può fare, e la installa o la annulla. Installa solo app di
   persone di cui ti fidi.
 
-Un telefono tiene 16 app. **Impostazioni › App** le elenca. La pagina di ogni app ha un interruttore **In background**,
-quante volte si è svegliata e quanta batteria ha usato oggi, sotto **Può** un interruttore per ogni cosa che l'app
-dichiara (Rete, Notifiche, Chiamate, Camera), quanta memoria occupa e **Disinstalla**. Spegnerne uno nega quella cosa
+Un telefono tiene 16 app. **Settings › Apps** le elenca. La pagina di ogni app ha un interruttore **Run in background**,
+quante volte si è svegliata e quanta batteria ha usato oggi, sotto **It can** un interruttore per ogni cosa che l'app
+dichiara (Network, Notifications, Calls, Camera), quanta memoria occupa e **Uninstall**. Spegnerne uno nega quella cosa
 all'app, anche se l'ha chiesta. Un'app che non raggiunge il suo computer, senza segnale o col computer spento, ha
-**Riprova**; un'app andata in errore mostra l'errore su cui si è fermata.
+**Retry**; un'app andata in errore mostra l'errore su cui si è fermata.
 
 ## Il Mirror dell'App Store
 

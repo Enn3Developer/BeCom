@@ -1,22 +1,15 @@
 package com.enn3developer.becom.gui.phone;
 
-/** The names of what a phone screen asks the server for; PhoneScreen registers a handler for each. */
+/**
+ * The names of what a carried phone's shell asks the server for (docs/app-api.md §9.2): switching it on, the app on
+ * screen's opening, closing, events, Back and keys, and the answers to its questions and to a computer's offers.
+ * PhoneScreen registers a handler for each.
+ */
 public final class PhoneActions {
 
     private PhoneActions() {}
 
-    public static final String DIAL = "dial";
-    public static final String PICK_UP = "pickup";
-    public static final String HANG_UP = "hangup";
-    public static final String DND = "dnd";
-    public static final String HIDE = "hide";
-    public static final String BLOCK_RECENT = "block_recent";
-    public static final String UNBLOCK = "unblock";
     public static final String POWER = "power";
-    public static final String FRONT = "front";
-    public static final String MISSED_SEEN = "missed_seen";
-    public static final String SPEED_DIAL = "speed_dial";
-    public static final String CAMERA_KEY = "camera_key";
 
     public static final String APP_OPEN = "app_open";
     public static final String APP_CLOSE = "app_close";

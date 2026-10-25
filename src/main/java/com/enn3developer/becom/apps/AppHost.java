@@ -1465,7 +1465,8 @@ public final class AppHost {
         String name = app == null ? id
             : app.manifest()
                 .name();
-        holder.addChatComponentMessage(new ChatComponentText("[" + name + "] " + title + ": " + text));
+        holder.addChatComponentMessage(
+            new ChatComponentText("[" + name + "] " + title + (text.isEmpty() ? "" : ": " + text)));
     }
 
     void clearNotices(int number, String id, String key) {

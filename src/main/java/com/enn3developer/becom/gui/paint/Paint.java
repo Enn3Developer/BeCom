@@ -43,6 +43,13 @@ public final class Paint {
         };
     }
 
+    private static final String[] LEVEL_WORDS = { "None", "Low", "Medium", "High", "Max" };
+
+    /** A signal level's word, in plain English as everything on a phone is (docs/app-api.md §2): "Medium". */
+    public static String levelWord(SignalLevel level) {
+        return LEVEL_WORDS[level.ordinal()];
+    }
+
     /** A button's look: its face, and the light and dark edges of its 2-pixel bevel. */
     public enum Style {
 

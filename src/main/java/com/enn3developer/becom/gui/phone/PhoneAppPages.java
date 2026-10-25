@@ -5,7 +5,6 @@ import static com.enn3developer.becom.gui.phone.PhoneUi.STATUS;
 import static com.enn3developer.becom.gui.phone.PhoneUi.SW;
 import static com.enn3developer.becom.gui.phone.PhoneUi.SX;
 import static com.enn3developer.becom.gui.phone.PhoneUi.SY;
-import static com.enn3developer.becom.gui.phone.PhoneUi.t;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -178,18 +177,11 @@ final class PhoneAppPages {
                     c,
                     y,
                     footY,
-                    t("becom.ui.app_state.unreachable"),
+                    "Can't reach it",
                     Paint.ORANGE,
-                    t("becom.ui.app_state.unreachable.why"),
+                    "No signal, or its computer is off",
                     true);
-                case CRASHED -> paintFailed(
-                    c,
-                    y,
-                    footY,
-                    t("becom.ui.app_state.crashed"),
-                    Paint.RED,
-                    screen.error(),
-                    false);
+                case CRASHED -> paintFailed(c, y, footY, "The app crashed", Paint.RED, screen.error(), false);
                 default -> paintLoading(c, y, footY);
             }
         }
@@ -267,9 +259,9 @@ final class PhoneAppPages {
         float by = y + h - 10 - 26;
         float bw = (w - 20 - 8) / 2;
         long id = q.id();
-        button(c, x + 10, by, bw, 26, Paint.Style.PLAIN, t("becom.ui.app_question.no"), 13);
+        button(c, x + 10, by, bw, 26, Paint.Style.PLAIN, "No", 13);
         ui.hit(x + 10, by, bw, 26, () -> answer(id, false));
-        button(c, x + 10 + bw + 8, by, bw, 26, Paint.Style.GO, t("becom.ui.app_question.yes"), 13);
+        button(c, x + 10 + bw + 8, by, bw, 26, Paint.Style.GO, "Yes", 13);
         ui.hit(x + 10 + bw + 8, by, bw, 26, () -> answer(id, true));
     }
 
@@ -286,7 +278,7 @@ final class PhoneAppPages {
         float y = (top + bottom - 6 - 6 - lineOf(12)) / 2;
         long tick = System.currentTimeMillis() / 300 % 3;
         for (int i = 0; i < 3; i++) c.rect(cx - 12 + i * 9, y, 6, 6, i == tick ? MINT : 0x2a5a4a);
-        Paint.centered(c, t("becom.ui.app_state.loading"), cx, capitals(y + 6 + 6, lineOf(12), 12), 12, Paint.GREY);
+        Paint.centered(c, "Loading", cx, capitals(y + 6 + 6, lineOf(12), 12), 12, Paint.GREY);
     }
 
     /**
@@ -308,7 +300,7 @@ final class PhoneAppPages {
         if (!retry) return;
         y += 6;
         // The kit's button, 22 tall: 12 of padding each side of its label and a 2-pixel bevel.
-        String label = t("becom.ui.app_state.retry");
+        String label = "Retry";
         float w = c.width(label, 12) + 28;
         button(c, cx - w / 2, y, w, 22, Paint.Style.PLAIN, label, 12);
         String id = ui.app;

@@ -1954,7 +1954,18 @@ Each step leaves the game working.
     - The conformance suite's twins run every `me` effect, read its results and hit the watch limit, so both runtimes
       are held to the same records.
     - An ME card records its claim in its NBT, and a new link clears it; its tooltip says when it's unclaimed.
-9. **Shell cleanup**: the leftover `PhoneView` and `PhoneActions`.
+9. **Shell cleanup**: the leftover `PhoneView` and `PhoneActions`. *Done.*
+    - `PhoneView` is the shell's alone: the number, whether the phone is on, its call as `NONE`, `RINGING` or `UP`,
+      its service and what that comes through, the battery, an ME Phone's network and whether it's in range, the
+      root, and the apps. `PhoneActions` is power, the app actions and the answers.
+    - The desk phones have their own `DeskPhoneView`, `DeskPhoneActions` and `DeskPhoneScreenActions`, as they were,
+      less the fields they never read. Both views sync through `ViewSync`; `PhoneViewSync` is gone.
+    - The shell's text, its app states and questions, and `SignalBars`' words are plain English. `Paint.levelWord` has
+      the level words, for the shell, the widget renderer and `SignalBars`. The `becom.ui.phone.*`,
+      `becom.ui.app_state.*`, `becom.ui.app_question.*` and `becom.hud.no_service` keys are gone.
+    - The video tiles' labels stay translated: the Videophone shares them.
+    - The Italian guide quotes the phone's labels in English, as the phone shows them.
+    - A notification's chat line leaves out the colon when it has no text.
 
 ## 15. Open questions
 

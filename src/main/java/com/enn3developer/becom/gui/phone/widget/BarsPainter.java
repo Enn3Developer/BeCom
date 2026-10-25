@@ -11,8 +11,6 @@ import com.enn3developer.becom.logic.app.AppTree;
  */
 final class BarsPainter implements WidgetPainter {
 
-    private static final String[] WORDS = { "None", "Low", "Medium", "High", "Max" };
-
     @Override
     public Size measure(AppTree.Node node, float max, Layout.Measure m) {
         PhoneStyle s = m.style();
@@ -38,7 +36,7 @@ final class BarsPainter implements WidgetPainter {
     }
 
     private static String word(AppTree.Node node) {
-        return WORDS[level(node).ordinal()];
+        return Paint.levelWord(level(node));
     }
 
     @Override

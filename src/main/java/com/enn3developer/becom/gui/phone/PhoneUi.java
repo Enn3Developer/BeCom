@@ -5,7 +5,6 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import net.minecraft.network.PacketBuffer;
-import net.minecraft.util.StatCollector;
 
 import com.enn3developer.becom.BeCom;
 import com.enn3developer.becom.gui.AppsView;
@@ -16,13 +15,13 @@ import com.enn3developer.becom.gui.paint.Glyphs;
 import com.enn3developer.becom.gui.paint.Paint;
 import com.enn3developer.becom.logic.PhoneNumbers;
 import com.enn3developer.becom.logic.SignalLevel;
-import com.enn3developer.becom.logic.phone.PhoneKind;
 
 /**
  * A carried phone's shell (docs/app-api.md §9.2), painted from the design boards (Main, the app boards, ME Phone): its
  * body, a screen with a status bar, and the Back and Home buttons under it. The screen shows the home screen or one
  * app at a time, which the server may bring on by itself, as a call does its call app; an offer from a computer takes
- * it over, but for a ringing call. It asks the server for everything through {@code send}; the server checks each ask.
+ * it over, but for a ringing call. Its text is plain English, as everything on a phone is (§2). It asks the server for
+ * everything through {@code send}; the server checks each ask.
  */
 public final class PhoneUi extends CanvasScreen {
 
@@ -83,11 +82,6 @@ public final class PhoneUi extends CanvasScreen {
         return HEIGHT;
     }
 
-    static String t(String key, Object... args) {
-        return args.length == 0 ? StatCollector.translateToLocal(key)
-            : StatCollector.translateToLocalFormatted(key, args);
-    }
-
     // region Navigation
 
     void goBack() {
@@ -107,7 +101,7 @@ public final class PhoneUi extends CanvasScreen {
     }
 
     private static boolean ringing(PhoneView v) {
-        return v.state() == PhoneView.State.RINGING_IN;
+        return v.call() == PhoneView.Call.RINGING;
     }
 
     // endregion
@@ -161,11 +155,11 @@ public final class PhoneUi extends CanvasScreen {
     /** A switched-off phone: a dark screen, and the way to switch it on. */
     private void paintOff(Canvas c) {
         c.rect(SX, SY, SW, SH, 0x050607);
-        Paint.centered(c, t("becom.ui.phone.off"), SX + SW / 2, SY + SH / 2 - 40, 14, Paint.DARK);
+        Paint.centered(c, "The phone is off", SX + SW / 2, SY + SH / 2 - 40, 14, Paint.DARK);
         float w = 120;
         float x = SX + (SW - w) / 2;
         float y = SY + SH / 2 - 10;
-        Paint.button(c, x, y, w, 30, Paint.Style.PLAIN, t("becom.ui.phone.switch_on"), 14, hover(x, y, w, 30));
+        Paint.button(c, x, y, w, 30, Paint.Style.PLAIN, "Switch on", 14, hover(x, y, w, 30));
         hit(x, y, w, 30, () -> sender.send(PhoneActions.POWER, buf -> buf.writeBoolean(true)));
     }
 
@@ -177,8 +171,8 @@ public final class PhoneUi extends CanvasScreen {
         c.rect(SX, SY, SW, STATUS, Paint.STATUS);
         // The board's 13-pixel text in a 16-pixel line in the middle of the bar: its capitals start 7 down.
         float ty = SY + 7;
-        if (v.state() == PhoneView.State.CONNECTED) {
-            c.text(t("becom.ui.phone.in_call"), SX + 8, ty, 13, Paint.GREEN);
+        if (v.call() == PhoneView.Call.UP) {
+            c.text("In a call", SX + 8, ty, 13, Paint.GREEN);
         } else {
             c.text(clock(), SX + 8, ty, 13, Paint.LIGHT);
         }
@@ -194,15 +188,13 @@ public final class PhoneUi extends CanvasScreen {
         float barsX = batteryX - 6 - 18;
         Paint.bars(c, barsX, SY + 5, v.service());
         float chipX = barsX;
-        if (v.phone()
-            .meInRange()) {
+        if (v.meInRange()) {
             // The board's chip, 20 by 13 around "ME".
             chipX -= 6 + 20;
             c.rect(chipX, SY + 5, 20, 13, Paint.CYAN);
             Paint.centered(c, "ME", chipX + 10, SY + 5 + 3, 11, Paint.SCREEN);
         }
-        if (v.phone()
-            .rooted()) {
+        if (v.rooted()) {
             // A rooted phone's chip, 13 square around "#" (docs/app-api.md §7.1).
             chipX -= 6 + 13;
             c.rect(chipX, SY + 5, 13, 13, Paint.Style.DANGER.face);
@@ -222,7 +214,7 @@ public final class PhoneUi extends CanvasScreen {
     static String clock() {
         long time = BeCom.proxy.dayTime();
         long ofDay = Math.floorMod(time + 6000, 24000);
-        return String.format("%d:%02d", ofDay / 1000, ofDay % 1000 * 60 / 1000);
+        return String.format(java.util.Locale.ROOT, "%d:%02d", ofDay / 1000, ofDay % 1000 * 60 / 1000);
     }
 
     static long day() {
@@ -255,10 +247,8 @@ public final class PhoneUi extends CanvasScreen {
         float line = SY + STATUS + 18;
         c.text(clock(), x, line + 8, 40, Paint.WHITE);
         line += 40 + 2;
-        boolean me = v.phone()
-            .kind() == PhoneKind.ME_PHONE.ordinal();
         c.text(
-            t(me ? "becom.ui.phone.day_me" : "becom.ui.phone.day", day(), PhoneNumbers.format(v.number())),
+            "Day " + day() + " · " + (v.mePhone() ? "ME Phone " : "Phone ") + PhoneNumbers.format(v.number()),
             x,
             line + 5,
             14,
@@ -266,21 +256,17 @@ public final class PhoneUi extends CanvasScreen {
         line += 17 + 2;
         c.text(serviceLine(v), x, line + 4, 13, Paint.level(v.service()));
         line += 16;
-        String name = v.phone()
-            .meName();
-        if (me && !name.isEmpty()
-            && !v.phone()
-                .meInRange()) {
+        String name = v.meNetwork();
+        if (v.mePhone() && !name.isEmpty() && !v.meInRange()) {
             line += 2;
-            c.text(t("becom.ui.phone.me_out_of_range", name), x, line + 3, 12, Paint.DARK);
+            c.text("\"" + name + "\" out of range", x, line + 3, 12, Paint.DARK);
             line += 14;
         }
         // The grid: the block's 10 of padding and its own 14 under the block, four columns, a row as tall as its
         // longest name and 16 between rows.
         float rowY = line + 10 + 14;
         List<Tile> tiles = tiles(v);
-        if (tiles.isEmpty() && v.phone()
-            .rooted()) {
+        if (tiles.isEmpty() && v.rooted()) {
             // A rooted phone comes with no apps at all (docs/app-api.md §7.1).
             for (String hint : Paint.wrap(
                 c,
@@ -387,27 +373,16 @@ public final class PhoneUi extends CanvasScreen {
 
     /** "High, via Antenna T2", "Max, via the ME network "Base"", or "No service". */
     String serviceLine(PhoneView v) {
-        if (v.service() == SignalLevel.NONE) return t("becom.ui.phone.no_service");
-        String level = t(
-            "becom.level." + v.service()
-                .name()
-                .toLowerCase(java.util.Locale.ROOT));
+        if (v.service() == SignalLevel.NONE) return "No service";
+        String level = Paint.levelWord(v.service());
         return switch (v.via()
             .kind()) {
-            case ANTENNA -> t(
-                "becom.ui.phone.via_antenna",
-                level,
-                v.via()
-                    .tier());
-            case SATELLITES -> t("becom.ui.phone.via_satellites", level);
-            case ME_NETWORK -> v.phone()
-                .meName()
-                .isEmpty() ? t("becom.ui.phone.via_me", level)
-                    : t(
-                        "becom.ui.phone.via_me_named",
-                        level,
-                        v.phone()
-                            .meName());
+            case ANTENNA -> level + ", via Antenna T"
+                + v.via()
+                    .tier();
+            case SATELLITES -> level + ", via satellites";
+            case ME_NETWORK -> v.meNetwork()
+                .isEmpty() ? level + ", via the ME network" : level + ", via the ME network \"" + v.meNetwork() + "\"";
             default -> level;
         };
     }

@@ -41,10 +41,10 @@ o superiore. Un telefono scarico si spegne, e resta spento anche dopo la ricaric
   a destra, o accanto alla finestra video, dice chi chiama, con i tasti da premere: N risponde, Maiusc+N rifiuta. In
   modalità silenziosa lo senti solo tu, come una vibrazione.
 - **Tacche** a destra della barra degli strumenti mostrano il tuo servizio mentre tieni in mano un telefono, o il
-  livello della chiamata durante una chiamata, con sopra il nome del livello nel suo colore: "Nessun servizio" e una x
+  livello della chiamata durante una chiamata, con sopra il nome del livello nel suo colore: "No service" e una x
   quando non ce n'è.
-- **Impostazioni:** accensione, modalità silenziosa, non disturbare, nascondersi dai contatti e la lista dei bloccati.
-- **Segnale:** quello che un [Analizzatore di segnale](analyzer.md) legge per i telefoni dove ti trovi: cosa ti serve e
+- **Settings:** accensione, modalità silenziosa, non disturbare, nascondersi dai contatti e la lista dei bloccati.
+- **Signal:** quello che un [Analizzatore di segnale](analyzer.md) legge per i telefoni dove ti trovi: cosa ti serve e
   quanto è lontano, da quanto parte il collegamento, quanto toglie ogni perdita e quanto manca al livello successivo.
 
 ## Videotelefono

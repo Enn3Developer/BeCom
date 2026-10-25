@@ -11,7 +11,7 @@ import org.lwjgl.input.Keyboard;
 
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.enn3developer.becom.BeCom;
-import com.enn3developer.becom.gui.PhoneView;
+import com.enn3developer.becom.gui.DeskPhoneView;
 import com.enn3developer.becom.gui.paint.Canvas;
 import com.enn3developer.becom.gui.paint.CanvasScreen;
 import com.enn3developer.becom.gui.paint.Paint;
@@ -46,7 +46,7 @@ public final class DeskPhoneUi extends CanvasScreen {
         MENU
     }
 
-    private final Supplier<PhoneView> view;
+    private final Supplier<DeskPhoneView> view;
     private final PhoneUi.Sender sender;
     private final boolean videophone;
     private final StringBuilder typed = new StringBuilder();
@@ -56,7 +56,7 @@ public final class DeskPhoneUi extends CanvasScreen {
     private boolean confirmBlock;
     private IDrawable screen;
 
-    public DeskPhoneUi(Supplier<PhoneView> view, PhoneUi.Sender sender, boolean videophone) {
+    public DeskPhoneUi(Supplier<DeskPhoneView> view, PhoneUi.Sender sender, boolean videophone) {
         this.view = view;
         this.sender = sender;
         this.videophone = videophone;
@@ -92,7 +92,7 @@ public final class DeskPhoneUi extends CanvasScreen {
 
     @Override
     protected void paint(Canvas c) {
-        PhoneView v = view.get();
+        DeskPhoneView v = view.get();
         float h = height();
         c.rect(0, 0, WIDTH, h, Paint.BLACK);
         Paint.box(c, 2, 2, WIDTH - 4, h - 4, 2, PANEL, 0xffffff, 0x555555);
@@ -114,7 +114,7 @@ public final class DeskPhoneUi extends CanvasScreen {
     }
 
     /** "Telephone 482913" or "Videophone 300417", and on the right the MV chip and the line's light. */
-    private void paintTitle(Canvas c, PhoneView v, float y) {
+    private void paintTitle(Canvas c, DeskPhoneView v, float y) {
         String title = t(
             videophone ? "becom.ui.desk.videophone" : "becom.ui.desk.telephone",
             v.number() < 0 ? "" : PhoneNumbers.format(v.number()));
@@ -140,7 +140,7 @@ public final class DeskPhoneUi extends CanvasScreen {
     }
 
     /** The display: an inset green LCD with two lines, each with something on its right. */
-    private void paintDisplay(Canvas c, PhoneView v, float y, float h) {
+    private void paintDisplay(Canvas c, DeskPhoneView v, float y, float h) {
         Paint.box(c, X0, y, INNER, h, 2, LCD, 0x373737, 0xffffff);
         String[] lines = lines(v);
         float size = videophone ? 24 : 26;
@@ -171,18 +171,13 @@ public final class DeskPhoneUi extends CanvasScreen {
     }
 
     /** The display's two lines, each as its left and right text; a right text starting with # is a chip. */
-    private String[] lines(PhoneView v) {
+    private String[] lines(DeskPhoneView v) {
         if (mode != Mode.NORMAL && !v.mayManage()) {
             return new String[] { up("becom.ui.desk.owner_only"), "", up("becom.ui.desk.team", v.owner()), "" };
         }
         if (mode == Mode.CALLS) return callLines(v);
         if (mode == Mode.MENU) return menuLines(v);
-        String here = videophone && v.phone()
-            .here() > 0 ? up(
-                "becom.ui.desk.here",
-                v.phone()
-                    .here())
-                : "";
+        String here = videophone && v.here() > 0 ? up("becom.ui.desk.here", v.here()) : "";
         String number = typed + "_";
         if (v.offline()) return new String[] { up("becom.ui.desk.no_line"), here, typed.toString(), "" };
         String other = (v.otherName()
@@ -199,20 +194,20 @@ public final class DeskPhoneUi extends CanvasScreen {
         };
     }
 
-    private static String members(PhoneView v) {
+    private static String members(DeskPhoneView v) {
         List<String> names = new ArrayList<>();
-        for (PhoneView.Member m : v.members()) names.add(m.name());
+        for (DeskPhoneView.Member m : v.members()) names.add(m.name());
         if (names.isEmpty()) names.add(v.otherName());
         return String.join(", ", names)
             .toUpperCase(Locale.ROOT);
     }
 
-    private String[] callLines(PhoneView v) {
-        List<PhoneView.Recent> recent = v.recent();
+    private String[] callLines(DeskPhoneView v) {
+        List<DeskPhoneView.Recent> recent = v.recent();
         if (recent.isEmpty())
             return new String[] { up("becom.ui.desk.calls"), "0/0", up("becom.ui.desk.no_calls"), "" };
         index = Math.min(index, recent.size() - 1);
-        PhoneView.Recent call = recent.get(index);
+        DeskPhoneView.Recent call = recent.get(index);
         String count = (index + 1) + "/" + recent.size();
         if (confirmBlock)
             return new String[] { up("becom.ui.desk.calls"), count, up("becom.ui.desk.block_confirm"), "" };
@@ -225,7 +220,7 @@ public final class DeskPhoneUi extends CanvasScreen {
         return new String[] { up("becom.ui.desk.calls"), count, who.toUpperCase(Locale.ROOT), direction };
     }
 
-    private String[] menuLines(PhoneView v) {
+    private String[] menuLines(DeskPhoneView v) {
         if (index == 0) {
             return new String[] { up("becom.ui.desk.menu"), "1/3", up("becom.ui.desk.dnd"),
                 "#" + up(v.doNotDisturb() ? "becom.ui.desk.on" : "becom.ui.desk.off") };
@@ -234,7 +229,7 @@ public final class DeskPhoneUi extends CanvasScreen {
             return new String[] { up("becom.ui.desk.menu"), "2/3", up("becom.ui.desk.unlisted"),
                 "#" + up(v.hidden() ? "becom.ui.desk.on" : "becom.ui.desk.off") };
         }
-        List<PhoneView.Blocked> blocked = v.blocked();
+        List<DeskPhoneView.Blocked> blocked = v.blocked();
         if (blocked.isEmpty())
             return new String[] { up("becom.ui.desk.blocked"), "0/0", up("becom.ui.desk.nobody"), "" };
         int i = Math.min(index - 2, blocked.size() - 1);
@@ -248,7 +243,7 @@ public final class DeskPhoneUi extends CanvasScreen {
     }
 
     /** The keypad: digits, C, delete, and the wide key under them. */
-    private void paintKeypad(Canvas c, PhoneView v, float y) {
+    private void paintKeypad(Canvas c, DeskPhoneView v, float y) {
         float width = videophone ? 180 : 200;
         float row = videophone ? 32 : 38;
         float gap = videophone ? 5 : 6;
@@ -277,16 +272,16 @@ public final class DeskPhoneUi extends CanvasScreen {
         Paint.Style style;
         String label;
         Runnable action;
-        PhoneView.State state = v.state();
-        if (videophone && state == PhoneView.State.RINGING_IN) {
+        DeskPhoneView.State state = v.state();
+        if (videophone && state == DeskPhoneView.State.RINGING_IN) {
             style = Paint.Style.GO;
             label = t("becom.ui.desk.answer");
-            action = () -> sender.send(PhoneActions.PICK_UP, buf -> {});
-        } else if (videophone && (state == PhoneView.State.CONNECTED || state == PhoneView.State.RINGING_OUT)
+            action = () -> sender.send(DeskPhoneActions.PICK_UP, buf -> {});
+        } else if (videophone && (state == DeskPhoneView.State.CONNECTED || state == DeskPhoneView.State.RINGING_OUT)
             && typed.length() == 0) {
                 style = Paint.Style.DANGER;
                 label = t("becom.ui.desk.hang_up");
-                action = () -> sender.send(PhoneActions.HANG_UP, buf -> {});
+                action = () -> sender.send(DeskPhoneActions.HANG_UP, buf -> {});
             } else {
                 style = Paint.Style.GO;
                 label = t("becom.ui.desk.dial");
@@ -306,14 +301,13 @@ public final class DeskPhoneUi extends CanvasScreen {
     }
 
     /** Speed dial on the right, then Redial, Calls and Menu (and the Videophone's Camera) at the foot. */
-    private void paintRight(Canvas c, PhoneView v, float y, float bottom) {
+    private void paintRight(Canvas c, DeskPhoneView v, float y, float bottom) {
         float x = X0 + (videophone ? 180 + 14 : 200 + 16);
         float w = X0 + INNER - x;
         float gap = videophone ? 5 : 6;
         c.text(t("becom.ui.desk.speed_dial").toUpperCase(Locale.ROOT), x, y, 12, NOTE);
         float ky = y + c.lineHeight(12) + gap + 2;
-        List<Integer> stored = v.phone()
-            .speedDial();
+        List<Integer> stored = v.speedDial();
         for (int k = 0; k < keys(); k++) {
             int number = k < stored.size() ? stored.get(k) : 0;
             String name = number == 0 ? t("becom.ui.desk.empty") : nameOf(v, number);
@@ -326,12 +320,11 @@ public final class DeskPhoneUi extends CanvasScreen {
         if (videophone) {
             float half = (w - gap) / 2;
             float row1 = bottom - 30 - gap - 30;
-            boolean camera = v.phone()
-                .camera();
+            boolean camera = v.camera();
             ledButton(c, x, row1, half, camera ? Paint.GREEN : LED_OFF, t("becom.ui.desk.camera"), () -> {
-                sender.send(PhoneActions.CAMERA_KEY, buf -> buf.writeBoolean(!camera));
-                if (v.state() == PhoneView.State.CONNECTED)
-                    sender.send(PhoneActions.FRONT, buf -> buf.writeBoolean(!camera));
+                sender.send(DeskPhoneActions.CAMERA_KEY, buf -> buf.writeBoolean(!camera));
+                if (v.state() == DeskPhoneView.State.CONNECTED)
+                    sender.send(DeskPhoneActions.FRONT, buf -> buf.writeBoolean(!camera));
             });
             ledButton(c, x + half + gap, row1, half, -1, t("becom.ui.desk.redial"), () -> redial(v));
             ledButton(
@@ -381,8 +374,8 @@ public final class DeskPhoneUi extends CanvasScreen {
         hit(x, y, w, 30, press);
     }
 
-    private static String nameOf(PhoneView v, int number) {
-        for (PhoneView.Contact contact : v.contacts()) if (contact.number() == number) return contact.name();
+    private static String nameOf(DeskPhoneView v, int number) {
+        for (DeskPhoneView.Contact contact : v.contacts()) if (contact.number() == number) return contact.name();
         return PhoneNumbers.format(number);
     }
 
@@ -391,7 +384,7 @@ public final class DeskPhoneUi extends CanvasScreen {
     // region Keys
 
     private void press(char key) {
-        PhoneView v = view.get();
+        DeskPhoneView v = view.get();
         if (key == 'C') {
             clearKey(v);
             return;
@@ -412,7 +405,7 @@ public final class DeskPhoneUi extends CanvasScreen {
      * C: clears what's typed; on a recent call it blocks the caller on the second press; on a blocked player, frees
      * them.
      */
-    private void clearKey(PhoneView v) {
+    private void clearKey(DeskPhoneView v) {
         if (mode == Mode.CALLS && v.mayManage()
             && !v.recent()
                 .isEmpty()) {
@@ -420,13 +413,13 @@ public final class DeskPhoneUi extends CanvasScreen {
                 confirmBlock = true;
                 return;
             }
-            PhoneView.Recent call = v.recent()
+            DeskPhoneView.Recent call = v.recent()
                 .get(
                     Math.min(
                         index,
                         v.recent()
                             .size() - 1));
-            sender.send(PhoneActions.BLOCK_RECENT, buf -> {
+            sender.send(DeskPhoneActions.BLOCK_RECENT, buf -> {
                 buf.writeLong(call.time());
                 buf.writeInt(call.number());
             });
@@ -437,13 +430,13 @@ public final class DeskPhoneUi extends CanvasScreen {
             && v.mayManage()
             && !v.blocked()
                 .isEmpty()) {
-            PhoneView.Blocked one = v.blocked()
+            DeskPhoneView.Blocked one = v.blocked()
                 .get(
                     Math.min(
                         index - 2,
                         v.blocked()
                             .size() - 1));
-            sender.send(PhoneActions.UNBLOCK, buf -> {
+            sender.send(DeskPhoneActions.UNBLOCK, buf -> {
                 buf.writeLong(
                     one.player()
                         .getMostSignificantBits());
@@ -459,7 +452,7 @@ public final class DeskPhoneUi extends CanvasScreen {
 
     /** Dial: calls what's typed; on a recent call rings it back; in the menu flips the setting shown. */
     private void dialKey() {
-        PhoneView v = view.get();
+        DeskPhoneView v = view.get();
         if (mode == Mode.CALLS) {
             if (!v.recent()
                 .isEmpty())
@@ -475,8 +468,8 @@ public final class DeskPhoneUi extends CanvasScreen {
         }
         if (mode == Mode.MENU) {
             if (!v.mayManage()) return;
-            if (index == 0) sender.send(PhoneActions.DND, buf -> buf.writeBoolean(!v.doNotDisturb()));
-            if (index == 1) sender.send(PhoneActions.HIDE, buf -> buf.writeBoolean(!v.hidden()));
+            if (index == 0) sender.send(DeskPhoneActions.DND, buf -> buf.writeBoolean(!v.doNotDisturb()));
+            if (index == 1) sender.send(DeskPhoneActions.HIDE, buf -> buf.writeBoolean(!v.hidden()));
             return;
         }
         if (typed.length() == 0) return;
@@ -487,12 +480,12 @@ public final class DeskPhoneUi extends CanvasScreen {
     }
 
     private void dial(int number) {
-        sender.send(PhoneActions.DIAL, buf -> buf.writeInt(number));
+        sender.send(DeskPhoneActions.DIAL, buf -> buf.writeInt(number));
         normal();
     }
 
-    private void redial(PhoneView v) {
-        for (PhoneView.Recent call : v.recent()) {
+    private void redial(DeskPhoneView v) {
+        for (DeskPhoneView.Recent call : v.recent()) {
             if (call.direction() == PhoneRecord.Direction.OUTGOING) {
                 dial(call.number());
                 return;
@@ -504,7 +497,7 @@ public final class DeskPhoneUi extends CanvasScreen {
     private void storeSpeedDial(int key) {
         int number = typed.length() == 0 ? 0 : PhoneNumbers.parse(typed.toString());
         if (number < 0) return;
-        sender.send(PhoneActions.SPEED_DIAL, buf -> {
+        sender.send(DeskPhoneActions.SPEED_DIAL, buf -> {
             buf.writeByte(key);
             buf.writeInt(number);
         });
@@ -517,7 +510,7 @@ public final class DeskPhoneUi extends CanvasScreen {
         if (mode != Mode.CALLS) {
             mode = Mode.CALLS;
             index = 0;
-            sender.send(PhoneActions.MISSED_SEEN, buf -> {});
+            sender.send(DeskPhoneActions.MISSED_SEEN, buf -> {});
             return;
         }
         index++;
@@ -573,10 +566,9 @@ public final class DeskPhoneUi extends CanvasScreen {
     // endregion
 
     /** Whether the phone has missed calls its owner hasn't seen yet. */
-    private static boolean newMissed(PhoneView v) {
-        for (PhoneView.Recent recent : v.recent())
-            if (recent.direction() == PhoneRecord.Direction.MISSED && recent.time() > v.phone()
-                .missedSeen()) return true;
+    private static boolean newMissed(DeskPhoneView v) {
+        for (DeskPhoneView.Recent recent : v.recent())
+            if (recent.direction() == PhoneRecord.Direction.MISSED && recent.time() > v.missedSeen()) return true;
         return false;
     }
 }

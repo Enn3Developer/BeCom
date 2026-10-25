@@ -3,7 +3,6 @@ package com.enn3developer.becom.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 
 import org.lwjgl.opengl.GL11;
@@ -16,7 +15,8 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 /**
  * Signal bars next to the hotbar while the player is in a call or holds a phone, as on the HUD board: one bar per
  * level, Low to Max, lit in the level's colour up to the level they hear the call at, or else to the service of the
- * phone they carry, with the level's word over them; "No service" and an x when it has none.
+ * phone they carry, with the level's word over them; "No service" and an x when it has none. They're the shell's
+ * (docs/app-api.md §9.2), so their words are plain English.
  */
 public final class SignalBars {
 
@@ -61,10 +61,7 @@ public final class SignalBars {
     }
 
     private static String word(SignalLevel level) {
-        return StatCollector.translateToLocal(
-            level == SignalLevel.NONE ? "becom.hud.no_service"
-                : "becom.level." + level.name()
-                    .toLowerCase(java.util.Locale.ROOT));
+        return level == SignalLevel.NONE ? "No service" : Paint.levelWord(level);
     }
 
     /**

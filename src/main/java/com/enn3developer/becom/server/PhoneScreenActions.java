@@ -8,7 +8,6 @@ import java.util.UUID;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ChatComponentTranslation;
 
 import com.enn3developer.becom.apps.AppHost;
 import com.enn3developer.becom.apps.Offers;
@@ -16,9 +15,7 @@ import com.enn3developer.becom.gui.AppsView;
 import com.enn3developer.becom.gui.PhoneView;
 import com.enn3developer.becom.item.ItemCarriedPhone;
 import com.enn3developer.becom.item.ItemMePhone;
-import com.enn3developer.becom.logic.PhoneNumbers;
 import com.enn3developer.becom.logic.RateLimiter;
-import com.enn3developer.becom.logic.SignalLevel;
 import com.enn3developer.becom.logic.app.AppManifest;
 import com.enn3developer.becom.logic.app.AppStore;
 import com.enn3developer.becom.logic.app.PhoneApps;
@@ -27,12 +24,11 @@ import com.enn3developer.becom.logic.net.CallGraph;
 import com.enn3developer.becom.logic.net.NetNode;
 import com.enn3developer.becom.logic.net.NetworkModel;
 import com.enn3developer.becom.logic.phone.PhoneRecord;
-import com.enn3developer.becom.logic.phone.PhoneRegistry;
 
 /**
- * What the phone screen may do, checked on the server. Every action re-checks that the
- * player can use the phone, at a Telephone or a Videophone or carrying the phone, and is allowed to do it, whatever
- * their client sent.
+ * What a carried phone's shell may do (docs/app-api.md §9.2), checked on the server. Every action re-checks that the
+ * player still carries the phone and is allowed to do it, whatever their client sent. A Telephone's and a Videophone's
+ * are {@link DeskPhoneScreenActions}'.
  */
 public final class PhoneScreenActions {
 
@@ -41,167 +37,45 @@ public final class PhoneScreenActions {
     public static PhoneView view(EntityPlayer player, PhoneHandle handle) {
         BeComServer becom = BeComServer.get();
         int number = handle.number();
-        // A phone the player can't use shows nothing: one renumbered in their hands as a copy was another's, and its
-        // calls are private.
-        if (becom == null || number < 0 || !handle.usableBy(player)) return PhoneView.EMPTY;
+        // A phone the player doesn't carry shows nothing: one renumbered in their hands as a copy was another's, and
+        // its calls are private.
+        if (becom == null || number < 0 || !(handle instanceof PhoneHandle.CarriedPhone phone)) return PhoneView.EMPTY;
+        ItemStack stack = phone.stack(player);
         PhoneRecord record = becom.phones.record(number);
-        if (record == null) return PhoneView.EMPTY;
+        if (stack == null || record == null) return PhoneView.EMPTY;
         boolean manage = Ownership.mayManage(player, record.owner());
         boolean owns = player.getUniqueID()
             .equals(record.owner());
+        ItemCarriedPhone item = (ItemCarriedPhone) stack.getItem();
+        boolean me = stack.getItem() instanceof ItemMePhone;
+        return new PhoneView(
+            number,
+            ItemCarriedPhone.on(stack),
+            callOf(becom, number, player),
+            becom.carried.serviceOf(number)
+                .level(),
+            viaOf(becom, number),
+            new PhoneView.Battery((long) item.charge(stack), (long) item.maxCharge(stack)),
+            me,
+            meNetwork(stack),
+            me && inMeRange(becom, number),
+            record.rooted(),
+            appsOf(becom, number, manage, owns));
+    }
+
+    /**
+     * The phone's call as its shell minds it: one ringing it, or one that's up. Calls are private to the people in
+     * them: a holder who isn't in its call sees none.
+     */
+    private static PhoneView.Call callOf(BeComServer becom, int number, EntityPlayer player) {
         Call call = becom.calls.book()
             .callOfPhone(number);
         Call.Leg own = call == null ? null : call.legOf(number);
-        // Calls are private to the people in them: anyone else at a Telephone or a Videophone in a
-        // call sees only that it's in use.
-        boolean outsider = own != null && own.state() == Call.Leg.State.ACTIVE
-            && !call.participants()
-                .contains(player.getUniqueID());
-        PhoneView.State state;
-        List<PhoneView.Member> members = new ArrayList<>();
-        if (outsider) {
-            state = PhoneView.State.IN_USE;
-        } else if (own != null && own.state() == Call.Leg.State.RINGING) {
-            // A ringing phone shows who calls, as its notice does, and none of the rest of the call.
-            state = PhoneView.State.RINGING_IN;
-            Call.Leg ringer = call.legOf(own.invitedBy());
-            if (ringer == null && !call.activeLegs()
-                .isEmpty())
-                ringer = call.activeLegs()
-                    .get(0);
-            if (ringer != null) {
-                members.add(new PhoneView.Member(ringer.phone(), nameOn(becom, ringer), SignalLevel.NONE, false));
-            }
-        } else if (own != null) {
-            state = call.state() == Call.State.RINGING ? PhoneView.State.RINGING_OUT : PhoneView.State.CONNECTED;
-            for (Call.Leg leg : call.legs()) {
-                if (leg == own || leg.state() == Call.Leg.State.LEFT) continue;
-                boolean talking = own.state() == Call.Leg.State.ACTIVE && leg.state() == Call.Leg.State.ACTIVE;
-                SignalLevel level = talking ? call.level(leg, own) : SignalLevel.NONE;
-                if (leg.speakerphone() && !leg.players()
-                    .isEmpty()) {
-                    // Everyone in a Videophone's room is in the call, each by name.
-                    String owner = becom.phones.name(leg.phone());
-                    for (UUID inRoom : leg.players()) {
-                        members.add(new PhoneView.Member(leg.phone(), becom.calls.nameOf(inRoom, owner), level, false));
-                    }
-                    continue;
-                }
-                members.add(
-                    new PhoneView.Member(
-                        leg.phone(),
-                        nameOn(becom, leg),
-                        level,
-                        leg.state() == Call.Leg.State.RINGING));
-            }
-        } else if (handle instanceof PhoneHandle.Telephone) {
-            UUID holder = becom.calls.holderOf(number);
-            state = holder == null ? PhoneView.State.IDLE
-                : holder.equals(player.getUniqueID()) ? PhoneView.State.OFF_HOOK : PhoneView.State.IN_USE;
-        } else {
-            state = PhoneView.State.IDLE;
-        }
-        PhoneView.Member first = members.isEmpty() ? null : members.get(0);
-        // A carried phone's contacts, history and blocked list are its apps' (docs/app-api.md §9.1).
-        boolean carried = handle instanceof PhoneHandle.CarriedPhone;
-        List<PhoneView.Contact> contacts = new ArrayList<>();
-        if (!carried) for (PhoneRegistry.Contact contact : becom.phones.registry()
-            .contacts(player.getUniqueID(), number, becom.calls.reachableFrom(number))) {
-                PhoneRecord other = becom.phones.record(contact.number());
-                contacts.add(
-                    new PhoneView.Contact(
-                        contact.number(),
-                        contact.ownerName(),
-                        other == null ? 0
-                            : other.kind()
-                                .ordinal()));
-            }
-        // Calls are private to the people in them: a phone's history is for its owner and their team.
-        List<PhoneView.Recent> recent = new ArrayList<>();
-        if (manage && !carried) {
-            for (PhoneRecord.HistoryEntry entry : record.history()) {
-                recent
-                    .add(new PhoneView.Recent(entry.time(), entry.otherNumber(), entry.otherName(), entry.direction()));
-            }
-        }
-        List<PhoneView.Blocked> blocked = new ArrayList<>();
-        if (manage && !carried) {
-            for (Map.Entry<UUID, String> entry : record.blocked()
-                .entrySet()) blocked.add(new PhoneView.Blocked(entry.getKey(), entry.getValue()));
-        }
-        ItemStack stack = handle instanceof PhoneHandle.CarriedPhone phone ? phone.stack(player) : null;
-        boolean offline = handle instanceof PhoneHandle.Videophone && !becom.calls.videophoneWorking(number);
-        return new PhoneView(
-            number,
-            record.ownerName(),
-            manage,
-            state,
-            first == null ? "" : first.name(),
-            first == null ? -1 : first.number(),
-            record.doNotDisturb(),
-            record.hidden(),
-            contacts,
-            recent,
-            blocked,
-            carried,
-            stack != null && ItemCarriedPhone.on(stack),
-            carried ? becom.carried.serviceOf(number)
-                .level() : SignalLevel.NONE,
-            members,
-            offline,
-            stack == null ? PhoneView.Battery.NONE
-                : new PhoneView.Battery(
-                    (long) ((ItemCarriedPhone) stack.getItem()).charge(stack),
-                    (long) ((ItemCarriedPhone) stack.getItem()).maxCharge(stack)),
-            carried ? viaOf(becom, number) : PhoneView.Via.NONE,
-            carried ? appsOf(becom, number, manage, owns) : AppsView.NONE,
-            new PhoneView.Phone(
-                record.kind()
-                    .ordinal(),
-                stack == null ? "" : meNetwork(stack),
-                stack != null && stack.getItem() instanceof ItemMePhone && inMeRange(becom, number),
-                manage && !carried ? record.missedSeen() : 0,
-                speedDialOf(record),
-                handle instanceof PhoneHandle.Videophone ? becom.calls.hereAt(number) : 0,
-                record.camera(),
-                record.rooted()));
-    }
-
-    private static List<Integer> speedDialOf(PhoneRecord record) {
-        List<Integer> keys = new ArrayList<>(PhoneRecord.SPEED_DIAL_KEYS);
-        for (int i = 0; i < PhoneRecord.SPEED_DIAL_KEYS; i++) keys.add(record.speedDial(i));
-        return keys;
-    }
-
-    /** Stores {@code target} on a desk phone's speed-dial key, or clears the key for 0; its owner and team only. */
-    public static void setSpeedDial(EntityPlayer player, PhoneHandle handle, int key, int target) {
-        if (handle instanceof PhoneHandle.CarriedPhone) return;
-        PhoneRecord record = managed(player, handle);
-        if (record == null || key < 0 || key >= PhoneRecord.SPEED_DIAL_KEYS) return;
-        if (target != 0 && !PhoneNumbers.isValid(target)) return;
-        record.setSpeedDial(key, target);
-        BeComServer.get().phones.registry()
-            .changed();
-    }
-
-    /** A Videophone's Camera key: whether its calls start as video calls; its owner and team only. */
-    public static void setVideophoneCamera(EntityPlayer player, PhoneHandle handle, boolean on) {
-        if (!(handle instanceof PhoneHandle.Videophone)) return;
-        PhoneRecord record = managed(player, handle);
-        if (record == null) return;
-        record.setCamera(on);
-        BeComServer.get().phones.registry()
-            .changed();
-    }
-
-    /** {@code player} looked at the phone's missed calls: they aren't new any more. */
-    public static void missedSeen(EntityPlayer player, PhoneHandle handle) {
-        BeComServer becom = BeComServer.get();
-        if (becom == null || !handle.usableBy(player)) return;
-        PhoneRecord record = becom.phones.record(handle.number());
-        if (record == null || !Ownership.mayManage(player, record.owner()) || !record.seeMissed()) return;
-        becom.phones.registry()
-            .changed();
+        if (own == null) return PhoneView.Call.NONE;
+        if (own.state() == Call.Leg.State.RINGING) return PhoneView.Call.RINGING;
+        if (own.state() == Call.Leg.State.ACTIVE && !call.participants()
+            .contains(player.getUniqueID())) return PhoneView.Call.NONE;
+        return call.state() == Call.State.RINGING ? PhoneView.Call.NONE : PhoneView.Call.UP;
     }
 
     /** Whether a carried phone's service comes in through its ME network: an ME Phone in its wireless range. */
@@ -357,56 +231,6 @@ public final class PhoneScreenActions {
     }
 
     /**
-     * Dials {@code target} from a desk phone: from a Telephone, taking its handset if needed; from a Videophone, or
-     * adds it to the call. A carried phone's calls are its call app's (docs/app-api.md §9.3).
-     */
-    public static void dial(EntityPlayer player, PhoneHandle handle, int target) {
-        BeComServer becom = BeComServer.get();
-        if (becom == null || !(player instanceof EntityPlayerMP mp) || !handle.usableBy(player)) return;
-        if (!PhoneNumbers.isValid(target)) return;
-        if (handle instanceof PhoneHandle.Videophone) {
-            becom.calls.dialVideophone(mp, handle.number(), target);
-            return;
-        }
-        if (handle instanceof PhoneHandle.Telephone telephone) {
-            Integer held = becom.calls.handsetOf(player.getUniqueID());
-            if (held == null) {
-                if (becom.calls.takeHandset(mp, telephone.tile()) != CallService.Pickup.TAKEN) return;
-            } else if (held != handle.number()) {
-                return;
-            }
-            becom.calls.dial(mp, handle.number(), target);
-        }
-    }
-
-    /**
-     * Picks up a desk phone: answers a ringing Videophone, or takes a Telephone's handset, answering it if it rings.
-     */
-    public static void pickUp(EntityPlayer player, PhoneHandle handle) {
-        BeComServer becom = BeComServer.get();
-        if (becom == null || !(player instanceof EntityPlayerMP mp) || !handle.usableBy(player)) return;
-        if (handle instanceof PhoneHandle.Videophone) {
-            becom.calls.answerVideophone(mp, handle.number());
-            return;
-        }
-        if (handle instanceof PhoneHandle.Telephone telephone) becom.calls.takeHandset(mp, telephone.tile());
-    }
-
-    /** Hangs up a desk phone: puts a Telephone's handset back, or ends a Videophone's call or turns down its ring. */
-    public static void hangUp(EntityPlayer player, PhoneHandle handle) {
-        BeComServer becom = BeComServer.get();
-        if (becom == null || !(player instanceof EntityPlayerMP mp) || !handle.usableBy(player)) return;
-        if (handle instanceof PhoneHandle.Videophone) {
-            becom.calls.hangUpVideophone(mp, handle.number());
-            return;
-        }
-        if (handle instanceof PhoneHandle.Telephone) {
-            Integer held = becom.calls.handsetOf(player.getUniqueID());
-            if (held != null && held == handle.number()) becom.calls.hangUpHandset(player.getUniqueID());
-        }
-    }
-
-    /**
      * Switches a carried phone on or off: whoever carries it may, as with a walkie. It looks at the
      * player's phones again at once, so it shares the settings' rate limit.
      */
@@ -502,14 +326,15 @@ public final class PhoneScreenActions {
     }
 
     // Settings and block-list changes are cheap one by one, but each recomputes contacts or the view: a client that
-    // floods them only wastes the server's time. A person never needs more than this.
+    // floods them only wastes the server's time. A person never needs more than this. Desk phones share it.
     private static final int SETTINGS_CHANGES_PER_MINUTE = 60;
     private static final RateLimiter<UUID> SETTINGS_CHANGES = new RateLimiter<>(SETTINGS_CHANGES_PER_MINUTE, 60_000);
-    // Each phone screen opened finds every phone in reach for its contacts; nobody opens one faster than this.
+    // Each phone screen opened builds its apps' view, and opens the call app during a call: nobody opens one any
+    // faster than this.
     private static final int SCREEN_OPENS_PER_SECOND = 4;
     private static final RateLimiter<UUID> SCREEN_OPENS = new RateLimiter<>(SCREEN_OPENS_PER_SECOND, 1000);
 
-    private static boolean mayChange(EntityPlayer player) {
+    static boolean mayChange(EntityPlayer player) {
         long now = System.nanoTime() / 1_000_000L;
         SETTINGS_CHANGES.sweep(now);
         return SETTINGS_CHANGES.tryAcquire(player.getUniqueID(), now);
@@ -520,72 +345,5 @@ public final class PhoneScreenActions {
         long now = System.nanoTime() / 1_000_000L;
         SCREEN_OPENS.sweep(now);
         return SCREEN_OPENS.tryAcquire(player.getUniqueID(), now);
-    }
-
-    /**
-     * Switches {@code player}'s own camera during their call at a Videophone. Each switch re-plans every video call,
-     * so it shares the settings' rate limit; a carried phone's cameras are its call app's.
-     */
-    public static void setFront(EntityPlayer player, PhoneHandle handle, boolean on) {
-        BeComServer becom = BeComServer.get();
-        if (becom == null || !(handle instanceof PhoneHandle.Videophone) || !handle.usableBy(player)) return;
-        UUID id = player.getUniqueID();
-        Call call = becom.calls.book()
-            .callOf(id);
-        Call.Leg own = call == null ? null : call.legOf(id);
-        if (own == null || own.phone() != handle.number() || !mayChange(player)) return;
-        becom.video.setFront(id, on);
-    }
-
-    private static PhoneRecord managed(EntityPlayer player, PhoneHandle handle) {
-        BeComServer becom = BeComServer.get();
-        if (becom == null || !handle.usableBy(player) || !mayChange(player)) return null;
-        PhoneRecord record = becom.phones.record(handle.number());
-        if (record == null || !Ownership.mayManage(player, record.owner())) return null;
-        return record;
-    }
-
-    public static void setDoNotDisturb(EntityPlayer player, PhoneHandle handle, boolean on) {
-        PhoneRecord record = managed(player, handle);
-        if (record == null) return;
-        record.setDoNotDisturb(on);
-        BeComServer.get().phones.registry()
-            .changed();
-    }
-
-    public static void setHidden(EntityPlayer player, PhoneHandle handle, boolean on) {
-        PhoneRecord record = managed(player, handle);
-        if (record == null) return;
-        record.setHidden(on);
-        BeComServer.get().phones.registry()
-            .changed();
-    }
-
-    /** Blocks whoever the recent call at {@code time} with {@code number} recorded on the other end. */
-    public static void blockRecent(EntityPlayer player, PhoneHandle handle, long time, int number) {
-        PhoneRecord record = managed(player, handle);
-        if (record == null) return;
-        block(
-            player,
-            record,
-            BeComServer.get().phones.registry()
-                .recentTarget(record, time, number));
-    }
-
-    private static void block(EntityPlayer player, PhoneRecord record, PhoneRegistry.Blockable target) {
-        if (target == null) return;
-        if (!record.block(target.player(), target.name())) {
-            player.addChatMessage(new ChatComponentTranslation("becom.phone.block_full", PhoneRecord.MAX_BLOCKED));
-            return;
-        }
-        BeComServer.get().phones.registry()
-            .changed();
-    }
-
-    public static void unblock(EntityPlayer player, PhoneHandle handle, UUID blocked) {
-        PhoneRecord record = managed(player, handle);
-        if (record == null) return;
-        if (record.unblock(blocked)) BeComServer.get().phones.registry()
-            .changed();
     }
 }
