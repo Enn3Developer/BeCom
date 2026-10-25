@@ -22,6 +22,7 @@ import com.enn3developer.becom.packet.AnalyzerPacket;
 import com.enn3developer.becom.packet.BeComPackets;
 import com.enn3developer.becom.packet.CallBarsPacket;
 import com.enn3developer.becom.packet.ConfigSyncPacket;
+import com.enn3developer.becom.packet.HudPacket;
 import com.enn3developer.becom.packet.LevelPacket;
 import com.enn3developer.becom.packet.PhoneStatusPacket;
 import com.enn3developer.becom.packet.RearFramePacket;
@@ -147,6 +148,9 @@ public class CommonProxy {
 
     public void onRing(RingPacket packet) {}
 
+    /** What the player's HUD shows now, its apps' panels; nothing to show on a server. */
+    public void onHud(HudPacket packet) {}
+
     public void onPhoneStatus(PhoneStatusPacket packet) {}
 
     public void onCallBars(CallBarsPacket packet) {}
@@ -232,6 +236,11 @@ public class CommonProxy {
     }
 
     public void setVideoCorner(int corner) {}
+
+    /** The name of the key the player bound to {@code bind}, {@code "phone"} or {@code "sneak"}; a server has none. */
+    public String keyName(String bind) {
+        return bind;
+    }
 
     /** Paints a board-drawn screen, {@code scale} GUI pixels a board pixel; nothing to paint on a server. */
     public void paint(CanvasScreen screen, float scale, float mouseX, float mouseY, ModularGuiContext context) {}

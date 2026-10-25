@@ -16,13 +16,18 @@ import net.minecraft.network.PacketBuffer;
 
 import org.lwjgl.input.Keyboard;
 
+import com.cleanroommc.modularui.api.drawable.IDrawable;
+import com.enn3developer.becom.BeCom;
 import com.enn3developer.becom.api.Use;
 import com.enn3developer.becom.gui.AppsView;
 import com.enn3developer.becom.gui.PhoneView;
 import com.enn3developer.becom.gui.paint.Canvas;
 import com.enn3developer.becom.gui.paint.Glyphs;
 import com.enn3developer.becom.gui.paint.Paint;
-import com.enn3developer.becom.logic.app.FlatTree;
+import com.enn3developer.becom.gui.phone.widget.AppView;
+import com.enn3developer.becom.gui.phone.widget.Box;
+import com.enn3developer.becom.gui.phone.widget.Client;
+import com.enn3developer.becom.gui.phone.widget.Look;
 
 /**
  * The apps' pages, from the app boards: a Lua app drawn from its widget tree (AppKit, Lua app), the phone's own states
@@ -48,11 +53,11 @@ final class PhoneAppPages {
     private static final String[] TABS = { "popular", "new", "installed" };
 
     private final PhoneUi ui;
-    // The text box being typed in: an app's input by its id, or the store's search; null for none.
+    // The store's search box, while it's typed in: its name, or null.
     private String focus;
     private final StringBuilder input = new StringBuilder();
-    // The open app's first widget on screen, as the wheel scrolls it.
-    private int first;
+    // The open app's page, as the widget renderer draws it.
+    private final AppView view = new AppView();
     // The server has shown the app opened last: once it shows it no more, the server closed it, and the page goes.
     private boolean shown;
     private String query = "";
@@ -76,7 +81,7 @@ final class PhoneAppPages {
 
     void openApp(String id) {
         ui.app = id;
-        first = 0;
+        view.reset();
         shown = false;
         unfocus();
         ui.sender.send(PhoneActions.APP_OPEN, buf -> write(buf, id));
@@ -112,7 +117,8 @@ final class PhoneAppPages {
     }
 
     boolean key(char typed, int code) {
-        if (focus == null) return appKey(typed, code);
+        if (ui.page == PhoneUi.Page.APP) return view.key(typed, code, this::event) || appKey(typed, code);
+        if (focus == null) return false;
         if (code == Keyboard.KEY_ESCAPE) {
             unfocus();
             return true;
@@ -122,13 +128,7 @@ final class PhoneAppPages {
             if (focus.equals(SEARCH)) search();
             return true;
         }
-        if (code == Keyboard.KEY_RETURN || code == Keyboard.KEY_NUMPADENTER) {
-            if (!focus.equals(SEARCH)) {
-                event(focus, input.toString());
-                input.setLength(0);
-            }
-            return true;
-        }
+        if (code == Keyboard.KEY_RETURN || code == Keyboard.KEY_NUMPADENTER) return true;
         if (typed >= ' ' && typed != 127 && input.length() < MAX_TEXT) {
             input.append(typed);
             if (focus.equals(SEARCH)) search();
@@ -157,7 +157,7 @@ final class PhoneAppPages {
     }
 
     void scroll(int amount) {
-        if (ui.page == PhoneUi.Page.APP) first = Math.max(0, first - Integer.signum(amount));
+        if (ui.page == PhoneUi.Page.APP) view.scroll(ui.mouseX(), ui.mouseY(), amount);
         if (ui.page == PhoneUi.Page.STORE) {
             AppsView apps = ui.view.get()
                 .apps();
@@ -183,21 +183,15 @@ final class PhoneAppPages {
 
     // region The open app
 
-    /** A Lua app: its bar in its accent with a Lua chip, and its widgets. */
+    /**
+     * An app on screen: its page as the widget renderer draws it, from the app bar down, with BeCom's chip on the bar;
+     * or, while it has no page, its name on its accent over how it stands.
+     */
     void paintApp(Canvas c, PhoneView v) {
         ui.paintStatus(c, v);
         AppsView.App app = PhoneUi.installed(v, ui.app);
         int accent = app == null ? DEFAULT_ACCENT : app.accent() & 0xffffff;
-        float y = ui.paintBar(c, app == null ? "" : app.name(), accent, Paint.darker(accent, 0.55f));
-        // The chip is BeCom's, not the app's: an 11-pixel line in a 1-pixel frame, 4 of padding each side, 8 in from
-        // the bar's end.
-        String chip = "Lua";
-        float cw = c.width(chip, 11) + 10;
-        float ch = lineOf(11) + 2;
-        float cx = SX + SW - 8 - cw;
-        float cy = SY + STATUS + (PhoneUi.BAR - ch) / 2;
-        Paint.border(c, cx, cy, cw, ch, 1, PhoneUi.LUA_CHIP);
-        Paint.centered(c, chip, cx + cw / 2, capitals(cy + 1, lineOf(11), 11), 11, PhoneUi.LUA_CHIP);
+        float y = SY + STATUS + PhoneUi.BAR;
         float footY = SY + SH;
         AppsView.Screen screen = v.apps()
             .screen();
@@ -207,26 +201,81 @@ final class PhoneAppPages {
         else if (shown) {
             // The server closed it: its app let Back close it, or it was closed from elsewhere.
             shown = false;
-            unfocus();
+            view.reset();
             ui.pop();
             return;
         }
         AppsView.State state = ours ? screen.state() : AppsView.State.LOADING;
-        switch (state) {
-            case RUNNING -> paintWidgets(c, screen.widgets(), y, footY);
-            case UNREACHABLE -> paintFailed(
-                c,
-                y,
-                footY,
-                t("becom.ui.app_state.unreachable"),
-                Paint.ORANGE,
-                t("becom.ui.app_state.unreachable.why"),
-                true);
-            case CRASHED -> paintFailed(c, y, footY, t("becom.ui.app_state.crashed"), Paint.RED, screen.error(), false);
-            default -> paintLoading(c, y, footY);
+        if (state == AppsView.State.RUNNING && screen.page() != null) {
+            Box area = new Box(SX, SY + STATUS, SW, SH - STATUS);
+            view.paint(c, ui.app, screen.page(), screen.rev(), area, accent, ui.mouseX(), ui.mouseY(), client(v));
+            ui.hit(
+                area.x(),
+                area.y(),
+                area.w(),
+                area.h(),
+                () -> view.click(ui.mouseX(), ui.mouseY(), 0, this::event),
+                () -> view.click(ui.mouseX(), ui.mouseY(), 1, this::event));
+            if (screen.page()
+                .bool("bar", true)) paintChip(c);
+        } else {
+            ui.paintBar(c, app == null ? "" : app.name(), accent, Paint.darker(accent, 0.55f));
+            paintChip(c);
+            switch (state) {
+                case UNREACHABLE -> paintFailed(
+                    c,
+                    y,
+                    footY,
+                    t("becom.ui.app_state.unreachable"),
+                    Paint.ORANGE,
+                    t("becom.ui.app_state.unreachable.why"),
+                    true);
+                case CRASHED -> paintFailed(
+                    c,
+                    y,
+                    footY,
+                    t("becom.ui.app_state.crashed"),
+                    Paint.RED,
+                    screen.error(),
+                    false);
+                default -> paintLoading(c, y, footY);
+            }
         }
         if (ours && screen.question()
             .any()) paintQuestion(c, screen.question(), y, footY);
+    }
+
+    /** The chip on the app bar is BeCom's, not the app's: an 11-pixel line in a 1-pixel frame, 8 in from the end. */
+    private static void paintChip(Canvas c) {
+        String chip = "Lua";
+        float cw = c.width(chip, 11) + 10;
+        float ch = lineOf(11) + 2;
+        float cx = SX + SW - 8 - cw;
+        float cy = SY + STATUS + (PhoneUi.BAR - ch) / 2;
+        Paint.border(c, cx, cy, cw, ch, 1, PhoneUi.LUA_CHIP);
+        Paint.centered(c, chip, cx + cw / 2, capitals(cy + 1, lineOf(11), 11), 11, PhoneUi.LUA_CHIP);
+    }
+
+    /** What only this client knows that the page shows: the phone's apps' icons, the player's keys, the call. */
+    private Client client(PhoneView v) {
+        return new Client() {
+
+            @Override
+            public Look.App app(String id) {
+                AppsView.App app = PhoneUi.installed(v, id);
+                return app == null ? null : new Look.App(app.accent(), app.icon());
+            }
+
+            @Override
+            public String key(String bind) {
+                return BeCom.proxy.keyName(bind);
+            }
+
+            @Override
+            public IDrawable video() {
+                return BeCom.proxy.inVideoCall() ? ui.videoTiles() : null;
+            }
+        };
     }
 
     /**
@@ -304,125 +353,6 @@ final class PhoneAppPages {
         ui.hit(cx - w / 2, y, w, 22, () -> ui.sender.send(PhoneActions.APP_OPEN, buf -> write(buf, id)));
     }
 
-    /** The app's widgets top to bottom from the first the wheel left on screen; buttons in a row share it. */
-    private void paintWidgets(Canvas c, List<FlatTree.Widget> widgets, float y, float bottom) {
-        float x = SX + 10;
-        float w = SW - 20;
-        first = Math.min(first, Math.max(0, widgets.size() - 1));
-        for (int i = first; i < widgets.size(); i++) {
-            FlatTree.Widget widget = widgets.get(i);
-            if (widget.kind() == FlatTree.Kind.BUTTON) {
-                int end = i;
-                while (end + 1 < widgets.size() && widgets.get(end + 1)
-                    .kind() == FlatTree.Kind.BUTTON) end++;
-                float h = height(c, widget, w);
-                if (y + h > bottom) break;
-                // The board's grid: 10 of padding round buttons 32 tall, 8 apart.
-                int count = end - i + 1;
-                float bw = (w - (count - 1) * 8) / count;
-                for (int b = 0; b <= end - i; b++) {
-                    FlatTree.Widget one = widgets.get(i + b);
-                    float bx = x + b * (bw + 8);
-                    button(c, bx, y + 10, bw, 32, style(one.style()), one.label(), 15);
-                    ui.hit(bx, y + 10, bw, 32, () -> event(one.id(), ""));
-                }
-                y += h;
-                i = end;
-                continue;
-            }
-            float h = height(c, widget, w);
-            if (y + h > bottom) break;
-            paintWidget(c, widget, x, y, w, h);
-            y += h;
-        }
-    }
-
-    /**
-     * A widget's height on the Lua board: a heading's 18-pixel line with 8 above and 2 under; a row's 17-pixel line, a
-     * toggle's pill or an item's icon with 2 above and under; a bar's 16-pixel line, 3 and the bar's 8 with 4 round
-     * them; a row of buttons' 32 with 10 round it.
-     */
-    private float height(Canvas c, FlatTree.Widget widget, float w) {
-        return switch (widget.kind()) {
-            case HEADING -> 8 + lineOf(15) + 2;
-            case TEXT -> 2 + Paint.wrap(c, widget.label(), 14, w)
-                .size() * lineOf(14) + 2;
-            case VALUE -> 2 + lineOf(14) + 2;
-            case PROGRESS -> 4 + lineOf(13) + 3 + 8 + 4;
-            case TOGGLE -> 2 + 18 + 2;
-            case ITEM -> 2 + (widget.value()
-                .isEmpty() ? lineOf(14) : 18) + 2;
-            case INPUT -> 2 + 26 + 2;
-            case BUTTON -> 10 + 32 + 10;
-        };
-    }
-
-    private void paintWidget(Canvas c, FlatTree.Widget widget, float x, float y, float w, float h) {
-        switch (widget.kind()) {
-            case HEADING -> c.text(Paint.fit(c, widget.label(), 15, w), x, capitals(y + 8, lineOf(15), 15), 15, MINT);
-            case TEXT -> {
-                for (String line : Paint.wrap(c, widget.label(), 14, w)) {
-                    c.text(line, x, capitals(y + 2, lineOf(14), 14), 14, Paint.TEXT);
-                    y += lineOf(14);
-                }
-            }
-            case VALUE -> {
-                float ty = capitals(y, h, 14);
-                c.text(widget.label(), x, ty, 14, Paint.GREY);
-                Paint.right(c, widget.value(), x + w, ty, 14, levelColour(widget.level(), Paint.TEXT));
-            }
-            case PROGRESS -> {
-                // A plain bar is orange, as the kit board's.
-                int colour = levelColour(widget.level(), Paint.ORANGE);
-                float ty = capitals(y + 4, lineOf(13), 13);
-                c.text(widget.label(), x, ty, 13, Paint.GREY);
-                Paint.right(c, Math.round(widget.fraction() * 100) + "%", x + w, ty, 13, colour);
-                float by = y + 4 + lineOf(13) + 3;
-                c.rect(x, by, w, 8, Paint.LINE);
-                c.rect(x, by, (float) (w * Math.max(0, Math.min(1, widget.fraction()))), 8, colour);
-            }
-            case TOGGLE -> {
-                boolean on = "true".equals(widget.value());
-                c.text(widget.label(), x, capitals(y, h, 14), 14, Paint.TEXT);
-                Paint.pill(c, x + w - 36, y + 2, on);
-                ui.hit(x, y, w, h, () -> event(widget.id(), String.valueOf(!on)));
-            }
-            case ITEM -> {
-                // Its icon 8 before the name: the item, or the kit's grey square for one the game can't draw. A row
-                // with no item is just a name and its value, as the Lua board's fuel rods.
-                String item = widget.value();
-                float lx = x;
-                if (!item.isEmpty()) {
-                    if (item.contains(":")) c.item(item, x + 1, y + 3, 16);
-                    else {
-                        c.rect(x, y + 2, 18, 18, 0x5a5a5a);
-                        c.rect(x + 1, y + 3, 16, 16, 0x9a9a9a);
-                    }
-                    lx = x + 18 + 8;
-                }
-                String label = widget.label()
-                    .isEmpty() ? item : widget.label();
-                float ty = capitals(y, h, 14);
-                float vw = c.width(widget.extra(), 14);
-                c.text(Paint.fit(c, label, 14, x + w - vw - 8 - lx), lx, ty, 14, Paint.TEXT);
-                Paint.right(c, widget.extra(), x + w, ty, 14, levelColour(widget.level(), Paint.GREY));
-            }
-            case INPUT -> {
-                boolean focused = widget.id()
-                    .equals(focus);
-                paintBox(c, x, y + 2, w, 26, focused, focused ? input.toString() : "", widget.value());
-                ui.hit(x, y + 2, w, 26, () -> {
-                    if (!widget.id()
-                        .equals(focus)) {
-                        focus = widget.id();
-                        input.setLength(0);
-                    }
-                });
-            }
-            case BUTTON -> {}
-        }
-    }
-
     /** A text box of the boards: dark in a 1-pixel edge, its hint grey while it's empty, and a cursor with focus. */
     private static void paintBox(Canvas c, float x, float y, float w, float h, boolean focused, String text,
         String hint) {
@@ -440,28 +370,6 @@ final class PhoneAppPages {
         c.text(shown, tx, ty, 13, Paint.WHITE);
         if (focused && System.currentTimeMillis() / 500 % 2 == 0)
             c.text("_", tx + c.width(shown, 13), ty, 13, Paint.GREEN);
-    }
-
-    private static Paint.Style style(FlatTree.Style style) {
-        return switch (style) {
-            case GO -> Paint.Style.GO;
-            case DANGER -> Paint.Style.DANGER;
-            default -> Paint.Style.PLAIN;
-        };
-    }
-
-    /**
-     * A level's colour, or {@code plain} for none. The Lua board draws a low value red, the danger end of the scale;
-     * the others are a signal's.
-     */
-    private static int levelColour(FlatTree.Level level, int plain) {
-        return switch (level) {
-            case LOW -> Paint.RED;
-            case MEDIUM -> Paint.YELLOW;
-            case HIGH -> Paint.GREEN;
-            case MAX -> Paint.CYAN;
-            default -> plain;
-        };
     }
 
     // endregion

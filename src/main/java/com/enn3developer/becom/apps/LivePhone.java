@@ -32,6 +32,8 @@ final class LivePhone {
     Set<String> loaded = Set.of();
     /** Each app's HUD panels, checked; none for an app without. */
     final Map<String, List<AppTree.Node>> huds = new LinkedHashMap<>();
+    /** Counts the changes to {@link #huds}, so a holder's HUD is sent again when it changed. */
+    long hudRev;
     /** What opening an app read of its notifications, which {@code phone.notices()} lists in the round of its open. */
     final Map<String, List<Notices.Notice>> justRead = new HashMap<>();
     /** The apps whose surfaces the host refused, which the runtime is told to drop: why, by app. */

@@ -1233,11 +1233,16 @@ Its shape, in `gui/phone/widget`:
 - **One class per widget kind**, all implementing one small interface:
 
   ```java
-  interface WidgetPainter<W extends Widget> {
-      Size measure(W widget, Constraints max, PhoneStyle style);   // pure: no GL, no state
-      void paint(W widget, Box box, Canvas canvas, PhoneStyle style);
+  interface WidgetPainter {
+      Size measure(AppTree.Node node, float max, Layout.Measure m);   // pure: no GL, no state
+      default boolean stretches(AppTree.Node node) { return false; }  // shares a row's room
+      default void place(AppTree.Node node, String at, Box box, Layout.Place p) {}  // children, click boxes
+      void paint(AppTree.Node node, Box box, Canvas canvas, Look look);
   }
   ```
+
+  `Layout.Measure` has the style, the font text is measured in, the time and what only the client knows (a key
+  cap's width). `Look` has the style, the app's accent, the hover and the client's state of the view.
 
   A painter knows its own widget and nothing else. Containers (`row`, `column`, `list`, `section`, `page`) only
   arrange their children's boxes; they never draw a child's parts.
@@ -1251,6 +1256,10 @@ Its shape, in `gui/phone/widget`:
 - Each built-in's port is reviewed against a screenshot of its old page, side by side. "The same" means the same
   layout, not the same pixels.
 - Hover highlights are the renderer's business, never asked for.
+- A row gives what has a width of its own (text, a badge, a key cap) that width, left to right, and shares what's
+  left among what stretches (buttons, fields, lists, rows that stretch). A widget switched off is dimmed by the
+  renderer and takes no clicks.
+- The signal bars' and the key cap's shapes are `Paint`'s, as the shell draws them too; the renderer uses those.
 
 ### 8.6 The HUD
 
@@ -1276,18 +1285,22 @@ end
 - **A panel** is `ui.hud { anchor, when, border, ...widgets }`:
     - `anchor`:
         - `"top_left"`, `"top_right"`, `"bottom_left"` or `"bottom_right"`;
-        - `"corner"`, the phone's `video_corner` setting, resolved on the client;
-        - `"hotbar_right"`, beside the hotbar, past the OS's signal bars (§9.2);
-        - `"hotbar_above"`, over the armour and health rows.
+        - `"corner"` (the default), the phone's `video_corner` setting, resolved on the client. It shares that
+          corner's stack with panels anchored there by name;
+        - `"hotbar_right"`, beside the hotbar, past the OS's signal bars (§9.2). Panels there stack rightwards,
+          bottoms level with the bars';
+        - `"hotbar_above"`, over the armour and health rows, centred. Panels there stack upwards.
     - `when`:
         - `"carried"` (the default): while the phone is anywhere in the player's inventory or a bauble slot;
         - `"held"`: only while it's in hand. This is decided on the client each frame, so scrolling the hotbar doesn't
           wait for a round.
-    - `border`: a tone for the panel's edge, or `"none"` for no box at all, as the OS's hotbar bars are drawn.
+    - `border`: a tone for the panel's edge (`"plain"`, grey, by default), or `"none"` for no box at all, as the
+      OS's hotbar bars are drawn.
 - **Panels at the same anchor stack** away from their corner, in order: the call app's first, then other apps by
   install order, then each app's panels in the order it returned them. That is how the ring notice sits under the
   video window: both are the call app's, at `"corner"`.
-- At most `hudPanels` panels show at each anchor (config, default 3). The rest wait.
+- At most `hudPanels` panels show at each anchor (config, default 3). The rest wait. A `held` panel that isn't
+  showing takes no place.
 - **The HUD's widgets** are a subset, drawn at the HUD's scale in the HUD board's style:
     - `text`, `badge`, `bars` (with `word = true` for the level's name over them), `progress`, `value`, `face`,
       `item`, `image`, `row`, `column`;
@@ -1850,8 +1863,7 @@ Each step leaves the game working.
 1. **Cut `AppService` into `AppHost` + `LuaRuntime`** (and `DataNet`, `StoreService`, `Computers`, `Offers`, wired by
    `Apps`), behaviour unchanged. This is the refactor-first step; nothing else is safe until the host exists. *Done.*
 2. **Suspend and resume** for the OC machine, in isolation. *Done.*
-3. **The new Lua API** on `LuaRuntime`: rounds, state, handlers, widgets, acks. *Done*, with the old screen painter
-   fed through an adapter (`FlatTree`) until step 5.
+3. **The new Lua API** on `LuaRuntime`: rounds, state, handlers, widgets, acks. *Done.*
 4. **`JavaRuntime` and the public API**, with one test app and a **conformance suite**: the same scenario run
    against a Lua app and a Java app must produce identical trees, messages, acks and logs. That suite is what keeps
    parity honest. *Done.*
@@ -1862,7 +1874,16 @@ Each step leaves the game working.
     - What each runtime tells the host of its own bookkeeping (`started`, `loaded`, `evicted`) isn't the app's doing
       and differs by design, and so does a crash's trace. Neither is compared.
 5. **The widget renderer**, new code laid out as §8.5 says, with today's paint helpers as the reference for
-   measures only, and the **HUD renderer** with it, on the same painters.
+   measures only, and the **HUD renderer** with it, on the same painters. *Done.*
+    - An app's page goes to the client as its checked tree, as plain data, and the client checks it again. The
+      check is idempotent, so the client draws exactly what the server checked.
+    - `AppView` lays a page out every frame and draws it. Clicks go to the server as the ids of §10.1. Scrolling,
+      a list's pages, a row's menu and typing in a field stay on the client until they send something.
+    - `HudPacket` carries the first carried phone's panels when they change. `ClientHud` draws them, and
+      `HudLayout` (pure, tested) places them.
+    - Until the Phone's port (step 6), the ring notice and the video window are still drawn by `ClientPhone` and
+      `VideoRenderer`. A `"corner"` panel stacks past the video window meanwhile.
+    - The built-ins' old pages and their paint helpers stay until each one's port deletes them.
 6. **Built-ins, one at a time**, easiest first: Signal (read-only), Recent, Contacts, Settings, App Store, then
    Phone (calls and video, the hardest).
     - Each port is reviewed against a screenshot of its old page.

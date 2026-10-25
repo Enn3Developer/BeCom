@@ -30,7 +30,6 @@ import com.enn3developer.becom.logic.app.AppPackage;
 import com.enn3developer.becom.logic.app.AppTimers;
 import com.enn3developer.becom.logic.app.AppTree;
 import com.enn3developer.becom.logic.app.Clicks;
-import com.enn3developer.becom.logic.app.FlatTree;
 import com.enn3developer.becom.logic.app.Inbox;
 import com.enn3developer.becom.logic.app.Notices;
 import com.enn3developer.becom.logic.app.PhoneAppData;
@@ -43,6 +42,8 @@ import com.enn3developer.becom.logic.app.java.JavaRound;
 import com.enn3developer.becom.logic.app.java.JavaWorkers;
 import com.enn3developer.becom.logic.phone.PhoneKind;
 import com.enn3developer.becom.logic.phone.PhoneRecord;
+import com.enn3developer.becom.packet.BeComPackets;
+import com.enn3developer.becom.packet.HudPacket;
 import com.enn3developer.becom.server.CallService;
 import com.enn3developer.becom.server.CarriedPhones;
 import com.enn3developer.becom.server.PhoneHandle;
@@ -79,7 +80,13 @@ public final class AppHost {
     }
 
     /** What the app open on a phone shows. */
-    public record Screen(String id, State state, List<FlatTree.Widget> widgets, String error) {}
+    public record Screen(String id, State state, AppTree.Node page, long rev, String error) {
+
+        /** No page: the app loads, crashed or can't be reached. */
+        static Screen without(String id, State state, String error) {
+            return new Screen(id, state, null, 0, error);
+        }
+    }
 
     /** A yes or no the app on screen asks its holder (docs/app-api.md §6.2). */
     public record Question(long id, String title, String text) {}
@@ -228,7 +235,7 @@ public final class AppHost {
         phone.foreground = id;
         phone.view = null;
         phone.backSent = false;
-        phone.screen = new Screen(id, State.LOADING, List.of(), "");
+        phone.screen = Screen.without(id, State.LOADING, "");
         List<Notices.Notice> read = data.get()
             .phone(number)
             .notices()
@@ -236,8 +243,8 @@ public final class AppHost {
         if (!read.isEmpty()) phone.justRead.put(id, read);
         clock.changed();
         JavaRuntime.Trouble trouble = java.trouble(app);
-        if (trouble != null) phone.screen = new Screen(id, State.CRASHED, List.of(), troubleText(app, trouble));
-        else if (!run(number, player, app)) phone.screen = new Screen(id, State.UNREACHABLE, List.of(), "");
+        if (trouble != null) phone.screen = Screen.without(id, State.CRASHED, troubleText(app, trouble));
+        else if (!run(number, player, app)) phone.screen = Screen.without(id, State.UNREACHABLE, "");
         enqueue(number, id, Inbox.ON, message("app.open"), 0, true, null);
     }
 
@@ -357,7 +364,7 @@ public final class AppHost {
         if (waiting == null) return;
         LivePhone l = live.get(number);
         if (l != null && id.equals(l.foreground)) close(number);
-        if (l != null) l.huds.remove(id);
+        if (l != null) setHud(l, id, List.of());
         // Their senders hear the app is gone; what the app itself was waiting on has nobody left to tell.
         for (Inbox.Entry entry : waiting) if (entry.ack() != 0) verdict(number, entry.ack(), "no_such_app");
         data.get()
@@ -411,7 +418,7 @@ public final class AppHost {
             && manifest.id()
                 .equals(phone.foreground)) {
             phone.view = null;
-            phone.screen = new Screen(phone.foreground, State.LOADING, List.of(), "");
+            phone.screen = Screen.without(phone.foreground, State.LOADING, "");
             enqueue(number, phone.foreground, Inbox.ON, message("app.open"), 0, true, null);
         }
         return result;
@@ -739,7 +746,7 @@ public final class AppHost {
             if (phone != null && id.equals(phone.foreground)) {
                 phone.view = null;
                 unask(n, phone, "not_foreground");
-                phone.screen = new Screen(id, State.CRASHED, List.of(), "hung");
+                phone.screen = Screen.without(id, State.CRASHED, "hung");
             }
         }
         saved.markDirty();
@@ -813,7 +820,7 @@ public final class AppHost {
         }
         phone.view = page;
         phone.rev++;
-        Screen now = new Screen(id, State.RUNNING, FlatTree.flatten(page, phone.rev), "");
+        Screen now = new Screen(id, State.RUNNING, page, phone.rev, "");
         if (!now.equals(phone.screen)) {
             phone.screen = now;
             clock.changed();
@@ -826,8 +833,7 @@ public final class AppHost {
         if (app == null || !app.allows(Use.HUD)) return;
         try {
             List<AppTree.Node> checked = AppTree.hud(panels instanceof Map<?, ?> ? panels : null, allowed(app));
-            if (checked.isEmpty()) phone.huds.remove(id);
-            else phone.huds.put(id, checked);
+            setHud(phone, id, checked);
         } catch (AppTree.Invalid e) {
             refuse(number, phone, id, "hud: " + e.getMessage());
         }
@@ -850,7 +856,7 @@ public final class AppHost {
         } else {
             phone.refused.put(id, AppTree.cap(why, MAX_ERROR));
         }
-        phone.huds.remove(id);
+        setHud(phone, id, List.of());
         crashed(number, phone, id, why);
     }
 
@@ -862,7 +868,7 @@ public final class AppHost {
         if (!id.equals(phone.foreground)) return;
         phone.view = null;
         unask(number, phone, "not_foreground");
-        phone.screen = new Screen(id, State.CRASHED, List.of(), AppTree.cap(lines[0], MAX_ERROR));
+        phone.screen = Screen.without(id, State.CRASHED, AppTree.cap(lines[0], MAX_ERROR));
         clock.changed();
     }
 
@@ -1274,6 +1280,49 @@ public final class AppHost {
         for (JavaApps.Posted p : registry.posted()) posted(p);
         services.tick();
         dispatchAll();
+        sendHuds();
+    }
+
+    /** An app's HUD panels are {@code panels} now, none to drop them. */
+    private static void setHud(LivePhone phone, String id, List<AppTree.Node> panels) {
+        boolean changed = panels.isEmpty() ? phone.huds.remove(id) != null : !panels.equals(phone.huds.put(id, panels));
+        if (changed) phone.hudRev++;
+    }
+
+    // What each player's HUD was last sent as: the phone it shows, and that phone's HUD's revision.
+    private record HudSent(int number, long rev) {}
+
+    private final Map<UUID, HudSent> hudSent = new HashMap<>();
+
+    /**
+     * Each player's HUD shows the apps' panels of the first phone they carry (docs/app-api.md §8.6), sent when that
+     * phone or its panels change. Panels stack by install order, each app's in the order it returned them.
+     */
+    private void sendHuds() {
+        Set<UUID> online = new HashSet<>();
+        for (EntityPlayerMP player : carried.players()) {
+            UUID id = player.getUniqueID();
+            online.add(id);
+            List<Integer> phones = carried.carriedBy(id);
+            int number = phones.isEmpty() ? -1 : phones.get(0);
+            LivePhone phone = number < 0 ? null : live.get(number);
+            HudSent now = new HudSent(number, phone == null ? 0 : phone.hudRev);
+            if (now.equals(hudSent.put(id, now))) continue;
+            List<HudPacket.Panels> panels = new ArrayList<>();
+            if (phone != null) for (PhoneApps.App app : kept(number).apps()
+                .all()) {
+                    List<AppTree.Node> hud = phone.huds.get(app.id());
+                    if (hud != null) panels.add(
+                        new HudPacket.Panels(
+                            app.id(),
+                            app.manifest()
+                                .accent(),
+                            hud));
+                }
+            BeComPackets.send(new HudPacket(number, panels), player);
+        }
+        hudSent.keySet()
+            .retainAll(online);
     }
 
     /**
@@ -1385,7 +1434,7 @@ public final class AppHost {
                 else sleep(number);
             }
             if (phone.foreground != null && (phone.screen == null || phone.screen.state() != State.UNREACHABLE)) {
-                phone.screen = new Screen(phone.foreground, State.UNREACHABLE, List.of(), "");
+                phone.screen = Screen.without(phone.foreground, State.UNREACHABLE, "");
                 phone.view = null;
                 clock.changed();
             }
@@ -1447,7 +1496,7 @@ public final class AppHost {
         phone.luaFailed = true;
         if (phone.foreground == null || !lua(kept, phone.foreground)) return;
         phone.view = null;
-        phone.screen = new Screen(phone.foreground, State.CRASHED, List.of(), AppTree.cap(why, MAX_ERROR));
+        phone.screen = Screen.without(phone.foreground, State.CRASHED, AppTree.cap(why, MAX_ERROR));
         clock.changed();
     }
 
@@ -1499,6 +1548,7 @@ public final class AppHost {
         // What mods post with no server running reaches nobody.
         registry.posted();
         live.clear();
+        hudSent.clear();
     }
 
     // endregion

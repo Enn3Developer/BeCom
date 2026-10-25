@@ -36,7 +36,7 @@ public final class SignalBars {
         SignalLevel level = ClientPhone.callLevel();
         if (level == null) level = ClientPhone.heldService();
         if (level == null) return;
-        int left = event.resolution.getScaledWidth() / 2 + HOTBAR_HALF_WIDTH + MARGIN;
+        int left = left(event.resolution.getScaledWidth());
         int bottom = event.resolution.getScaledHeight() - 4;
         int colour = level == SignalLevel.NONE ? NO_SERVICE : 0xFF000000 | Paint.level(level);
         for (int i = 0; i < BARS; i++) {
@@ -48,16 +48,34 @@ public final class SignalBars {
         if (level == SignalLevel.NONE)
             font.drawStringWithShadow("x", left + BARS * (BAR_WIDTH + GAP) + 1, bottom - 8, NO_SERVICE);
         // The level's word over the bars, at half size.
-        String word = StatCollector.translateToLocal(
-            level == SignalLevel.NONE ? "becom.hud.no_service"
-                : "becom.level." + level.name()
-                    .toLowerCase(java.util.Locale.ROOT));
         GL11.glPushMatrix();
         GL11.glTranslatef(left, bottom - 9 - 2 - 5, 0);
         GL11.glScalef(0.5f, 0.5f, 1);
-        font.drawStringWithShadow(word, 0, 0, colour);
+        font.drawStringWithShadow(word(level), 0, 0, colour);
         GL11.glPopMatrix();
         GL11.glColor4f(1, 1, 1, 1);
+    }
+
+    private static int left(int screenWidth) {
+        return screenWidth / 2 + HOTBAR_HALF_WIDTH + MARGIN;
+    }
+
+    private static String word(SignalLevel level) {
+        return StatCollector.translateToLocal(
+            level == SignalLevel.NONE ? "becom.hud.no_service"
+                : "becom.level." + level.name()
+                    .toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /**
+     * Where the bars end on a screen {@code screenWidth} GUI pixels wide, the x or the widest word over them included,
+     * whether they're showing or not: the HUD's panels beside the hotbar go past it.
+     */
+    public static int right(int screenWidth) {
+        FontRenderer font = Minecraft.getMinecraft().fontRenderer;
+        int widest = BARS * (BAR_WIDTH + GAP) + 1 + font.getStringWidth("x");
+        for (SignalLevel level : SignalLevel.values()) widest = Math.max(widest, font.getStringWidth(word(level)) / 2);
+        return left(screenWidth) + widest;
     }
 
     /** Draws the bars from {@code (left, bottom)}; nothing at None, so a screen shows them only during a call. */

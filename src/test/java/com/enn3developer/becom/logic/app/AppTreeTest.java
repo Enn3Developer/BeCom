@@ -318,17 +318,36 @@ class AppTreeTest {
                 .get("mod"));
     }
 
+    // The wire carries a checked tree as plain data, and the client checks it again into widgets (§8.5).
     @Test
-    void flattened_widgets_that_take_clicks_are_named_by_view_and_address() {
+    void a_page_checked_again_from_its_plain_form_is_the_same_page() {
         AppTree.Node page = page(
-            seq(w("row", w("button", "text", "A", "on", "x.a"), w("button", "text", "B", "on", "x.b", "key", "b"))));
+            w(
+                "page",
+                "title",
+                "Notes",
+                "foot",
+                seq(w("button", "text", "Go", "on", "x.go")),
+                w(
+                    "list",
+                    "rows",
+                    2L,
+                    "paged",
+                    true,
+                    w(
+                        "entry",
+                        "key",
+                        "ann",
+                        "text",
+                        "Ann",
+                        "menu",
+                        seq(Map.of("text", "Call", "on", "x.call")),
+                        "badge",
+                        Map.of("text", "new", "tone", "good"))),
+                w("choice", "options", seq(Map.of("key", "a", "text", "A")), "on", "x.pick"),
+                w("chart", "values", seq(1L, 2.5)),
+                w("image", "rows", seq("#.", ".#"))));
 
-        List<FlatTree.Widget> flat = FlatTree.flatten(page, 7);
-
-        assertEquals(
-            List.of("", "7:p1.1", "7:kb"),
-            flat.stream()
-                .map(FlatTree.Widget::id)
-                .toList());
+        assertEquals(page, page(Values.decode(Values.encode(AppTree.plain(page)))));
     }
 }

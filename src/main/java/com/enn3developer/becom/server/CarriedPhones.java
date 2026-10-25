@@ -440,7 +440,8 @@ public final class CarriedPhones {
 
     // endregion
 
-    private List<EntityPlayerMP> players() {
+    /** The players online. */
+    public List<EntityPlayerMP> players() {
         List<EntityPlayerMP> players = new ArrayList<>();
         for (Object o : server.getConfigurationManager().playerEntityList) {
             if (o instanceof EntityPlayerMP mp) players.add(mp);

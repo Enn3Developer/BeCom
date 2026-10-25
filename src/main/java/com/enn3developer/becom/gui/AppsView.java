@@ -2,11 +2,15 @@ package com.enn3developer.becom.gui;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 
 import net.minecraft.network.PacketBuffer;
 
-import com.enn3developer.becom.logic.app.FlatTree;
+import com.enn3developer.becom.BeCom;
+import com.enn3developer.becom.api.Use;
+import com.enn3developer.becom.logic.app.AppTree;
+import com.enn3developer.becom.logic.app.Values;
 
 /**
  * The apps part of a carried phone's screen: its installed Lua apps and each one's settings, what the open app shows,
@@ -86,13 +90,14 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
     }
 
     /**
-     * The open app: its state, why it crashed, its widgets, when it last got data, in the world's total time (0 for
-     * never), and a yes or no it asks its holder.
+     * The open app: its state, why it crashed, its page as the server checked it (null while it has none) and the view
+     * revision it was drawn at, when it last got data, in the world's total time (0 for never), and a yes or no it
+     * asks its holder.
      */
-    public record Screen(String id, State state, String error, List<FlatTree.Widget> widgets, long data,
+    public record Screen(String id, State state, String error, AppTree.Node page, long rev, long data,
         Question question) {
 
-        public static final Screen NONE = new Screen("", State.NONE, "", List.of(), 0, Question.NONE);
+        public static final Screen NONE = new Screen("", State.NONE, "", null, 0, 0, Question.NONE);
     }
 
     /** A {@code phone.confirm} over the app: {@code id} ties the holder's answer to it. */
@@ -158,24 +163,8 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
             screen.state()
                 .ordinal());
         str(buf, screen.error());
-        List<FlatTree.Widget> widgets = cap(screen.widgets(), FlatTree.MAX_WIDGETS);
-        buf.writeByte(widgets.size());
-        for (FlatTree.Widget w : widgets) {
-            buf.writeByte(
-                w.kind()
-                    .ordinal());
-            str(buf, w.id());
-            str(buf, w.label());
-            str(buf, w.value());
-            buf.writeFloat((float) w.fraction());
-            buf.writeByte(
-                w.level()
-                    .ordinal());
-            buf.writeByte(
-                w.style()
-                    .ordinal());
-            str(buf, w.extra());
-        }
+        tree(buf, screen.page() == null ? null : AppTree.plain(screen.page()));
+        buf.writeLong(screen.rev());
         buf.writeLong(screen.data());
         buf.writeLong(
             screen.question()
@@ -258,20 +247,9 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
         String id = str(buf);
         State state = State.byOrdinal(buf.readByte());
         String error = str(buf);
-        count = Math.min(buf.readUnsignedByte(), FlatTree.MAX_WIDGETS);
-        List<FlatTree.Widget> widgets = new ArrayList<>(count);
-        for (int i = 0; i < count; i++) {
-            widgets.add(
-                new FlatTree.Widget(
-                    FlatTree.Kind.byOrdinal(buf.readByte()),
-                    str(buf),
-                    str(buf),
-                    str(buf),
-                    buf.readFloat(),
-                    FlatTree.Level.byOrdinal(buf.readByte()),
-                    FlatTree.Style.byOrdinal(buf.readByte()),
-                    str(buf)));
-        }
+        Object plain = tree(buf);
+        AppTree.Node page = plain == null ? null : checked(() -> AppTree.page(plain, "", EnumSet.allOf(Use.class)));
+        long rev = buf.readLong();
         long data = buf.readLong();
         Question question = new Question(buf.readLong(), str(buf), str(buf));
         Offer offer = new Offer(
@@ -310,7 +288,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
         String query = str(buf);
         return new AppsView(
             installed,
-            new Screen(id, state, error, widgets, data, question),
+            new Screen(id, state, error, page, rev, data, question),
             offer,
             notice,
             store,
@@ -321,6 +299,39 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
             buf.readInt(),
             str(buf),
             buf.readFloat());
+    }
+
+    // A tree's bytes: the server's check caps it at AppTree.MAX_WIDGETS widgets, well under this.
+    private static final int MAX_TREE = 1 << 20;
+
+    /** A tree as plain data, or null for none: what {@link #tree(PacketBuffer)} reads back. */
+    public static void tree(PacketBuffer buf, Object plain) {
+        byte[] bytes = plain == null ? new byte[0] : Values.encode(plain);
+        buf.writeVarIntToBuffer(bytes.length);
+        buf.writeBytes(bytes);
+    }
+
+    /** A tree {@link #tree(PacketBuffer, Object)} wrote, as plain data; null for none. */
+    public static Object tree(PacketBuffer buf) {
+        int length = buf.readVarIntFromBuffer();
+        if (length < 0 || length > MAX_TREE) throw new IllegalStateException("a tree of " + length + " bytes");
+        if (length == 0) return null;
+        byte[] bytes = new byte[length];
+        buf.readBytes(bytes);
+        return Values.decode(bytes);
+    }
+
+    /**
+     * A tree the server checked, checked again into widgets; null, and the log says so, when it isn't one, which only a
+     * bug in BeCom makes.
+     */
+    public static <T> T checked(java.util.function.Supplier<T> check) {
+        try {
+            return check.get();
+        } catch (AppTree.Invalid | Values.Malformed e) {
+            BeCom.LOG.error("The server sent a tree the phone can't draw", e);
+            return null;
+        }
     }
 
     private static <T> List<T> cap(List<T> list, int max) {

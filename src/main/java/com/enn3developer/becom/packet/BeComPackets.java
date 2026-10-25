@@ -38,6 +38,7 @@ public final class BeComPackets {
         CHANNEL.registerMessage(RearFramePacket.Handler.class, RearFramePacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(RearUploadPacket.Handler.class, RearUploadPacket.class, id++, Side.SERVER);
         CHANNEL.registerMessage(CallBarsPacket.Handler.class, CallBarsPacket.class, id++, Side.CLIENT);
+        CHANNEL.registerMessage(HudPacket.Handler.class, HudPacket.class, id++, Side.CLIENT);
     }
 
     public static void send(IMessage message, EntityPlayerMP player) {

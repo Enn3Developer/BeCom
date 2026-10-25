@@ -107,13 +107,23 @@ public final class Paint {
         c.rect(on ? x + 21 : x + 3, y + 3, 12, 12, TEXT);
     }
 
+    /** How much room four signal bars take: 3 wide and 5 apart, the tallest 12. */
+    public static final float BARS_WIDTH = 18;
+    public static final float BARS_HEIGHT = 12;
+
     /** Four signal bars, 3 wide and 4, 6, 9 and 12 tall, bottom at {@code y + 12}: as many lit as the level. */
     public static void bars(Canvas c, float x, float y, SignalLevel level) {
+        bars(c, x, y, level, 1);
+    }
+
+    /** The {@link #bars}, {@code scale} times as big. */
+    public static void bars(Canvas c, float x, float y, SignalLevel level, float scale) {
         int lit = level.ordinal();
         int color = level(level);
         int[] heights = { 4, 6, 9, 12 };
         for (int i = 0; i < heights.length; i++) {
-            c.rect(x + i * 5, y + 12 - heights[i], 3, heights[i], i < lit ? color : UNLIT);
+            float h = heights[i] * scale;
+            c.rect(x + i * 5 * scale, y + BARS_HEIGHT * scale - h, 3 * scale, h, i < lit ? color : UNLIT);
         }
     }
 
@@ -144,6 +154,11 @@ public final class Paint {
     private static final int[] TEXT_COLOURS = { 0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00,
         0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF };
 
+    /** Minecraft's text colour {@code code}, 0 to 15. */
+    public static int textColour(int code) {
+        return TEXT_COLOURS[code & 15];
+    }
+
     /**
      * A Lua app's 8 by 8 icon, 64 hex digits a row at a time from the top, each a text colour code, 0 for none;
      * false, drawing nothing, for an icon that isn't 64 digits.
@@ -160,10 +175,18 @@ public final class Paint {
 
     /** A key cap of the HUD and the incoming screen: a small bevelled box around a key's name. */
     public static float keyCap(Canvas c, float x, float y, String key, float size) {
-        float w = Math.max(16, c.width(key, size) + 6);
-        box(c, x, y, w, 16, 1, 0x2a2d31, DARK, 0x0a0b0c);
-        centered(c, key, x + w / 2, y + (16 - c.lineHeight(size)) / 2, size, WHITE);
+        float w = keyCapWidth(c, key, size);
+        box(c, x, y, w, KEY_CAP, 1, 0x2a2d31, DARK, 0x0a0b0c);
+        centered(c, key, x + w / 2, y + (KEY_CAP - c.lineHeight(size)) / 2, size, WHITE);
         return w;
+    }
+
+    /** A key cap's height. */
+    public static final float KEY_CAP = 16;
+
+    /** How wide a key cap of {@code key} at {@code size} is, as {@link #keyCap} draws it. */
+    public static float keyCapWidth(Font font, String key, float size) {
+        return Math.max(KEY_CAP, font.width(key, size) + 6);
     }
 
     public static void centered(Canvas c, String text, float cx, float y, float size, int color) {
@@ -181,7 +204,7 @@ public final class Paint {
     }
 
     /** {@code text} cut to {@code max} pixels, ending in an ellipsis when it had to be cut. */
-    public static String fit(Canvas c, String text, float size, float max) {
+    public static String fit(Font c, String text, float size, float max) {
         if (c.width(text, size) <= max) return text;
         String dots = "...";
         int end = text.length();
@@ -190,7 +213,7 @@ public final class Paint {
     }
 
     /** {@code text} broken into lines no wider than {@code max}, at spaces where it can be. */
-    public static List<String> wrap(Canvas c, String text, float size, float max) {
+    public static List<String> wrap(Font c, String text, float size, float max) {
         List<String> lines = new ArrayList<>();
         for (String paragraph : text.split("\n", -1)) {
             StringBuilder line = new StringBuilder();
@@ -208,6 +231,17 @@ public final class Paint {
             lines.add(line.toString());
         }
         return lines;
+    }
+
+    /** An app's accent made light enough to read on the dark screen: its dot, its bar in Battery, its text. */
+    public static int lighter(int accent) {
+        int r = (accent >> 16) & 0xff;
+        int g = (accent >> 8) & 0xff;
+        int b = accent & 0xff;
+        int max = Math.max(r, Math.max(g, b));
+        if (max == 0) return 0x55ffaa;
+        float k = 255f / max;
+        return ((int) (r * k) << 16) | ((int) (g * k) << 8) | (int) (b * k);
     }
 
     /** A colour a step lighter, for a hovered button. */

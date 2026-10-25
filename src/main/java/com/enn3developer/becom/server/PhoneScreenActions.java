@@ -293,7 +293,8 @@ public final class PhoneScreenActions {
                     screen.state()
                         .name()),
                 screen.error(),
-                screen.widgets(),
+                screen.page(),
+                screen.rev(),
                 apps.lastData(number, screen.id()),
                 question == null ? AppsView.Question.NONE
                     : new AppsView.Question(question.id(), question.title(), question.text()));

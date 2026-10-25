@@ -244,6 +244,14 @@ public final class BeComConfig {
             "Seconds a sender waits for the receiving app's verdict before it hears timeout.");
         integer(config, v, APPS, "appNotices", 1, 100, "Unread notifications a phone keeps of each app.");
         integer(config, v, APPS, "homeNotices", 0, 8, "Notifications the home screen shows as cards.");
+        integer(
+            config,
+            v,
+            APPS,
+            "hudPanels",
+            1,
+            8,
+            "Apps' HUD panels shown at each place on the screen they stack at.");
         integer(config, v, APPS, "appThreads", 1, 16, "Threads that run mods' apps.");
         integer(
             config,

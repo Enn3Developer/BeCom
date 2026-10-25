@@ -4,12 +4,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** Widget tables as Lua hands them over, for tests that build views. */
-final class Trees {
+public final class Trees {
 
     private Trees() {}
 
     /** A widget: its type, its fields as name and value, then its children 1, 2, 3... */
-    static Map<Object, Object> w(String type, Object... fieldsThenChildren) {
+    public static Map<Object, Object> w(String type, Object... fieldsThenChildren) {
         Map<Object, Object> t = new LinkedHashMap<>();
         t.put("type", type);
         int i = 0;
@@ -26,7 +26,7 @@ final class Trees {
     }
 
     /** A sequence, as Lua sends one: keyed 1, 2, 3... */
-    static Map<Object, Object> seq(Object... items) {
+    public static Map<Object, Object> seq(Object... items) {
         Map<Object, Object> t = new LinkedHashMap<>();
         for (int i = 0; i < items.length; i++) t.put((long) i + 1, items[i]);
         return t;

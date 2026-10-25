@@ -497,6 +497,44 @@ public final class AppTree {
     }
 
     /**
+     * {@code node} as plain data, a table as an app hands it over: what the wire carries to the client, where
+     * {@link #page} and {@link #hud} check it again into the same tree.
+     */
+    public static Map<Object, Object> plain(Node node) {
+        Map<Object, Object> out = new LinkedHashMap<>();
+        out.put("type", node.type());
+        for (Map.Entry<String, Object> field : node.fields()
+            .entrySet()) out.put(field.getKey(), plainValue(field.getValue()));
+        long i = 0;
+        for (Node child : node.children()) out.put(++i, plain(child));
+        return out;
+    }
+
+    /** Panels as plain data, as {@code hud} returns them. */
+    public static Map<Object, Object> plain(List<Node> panels) {
+        Map<Object, Object> out = new LinkedHashMap<>();
+        long i = 0;
+        for (Node panel : panels) out.put(++i, plain(panel));
+        return out;
+    }
+
+    private static Object plainValue(Object v) {
+        if (v instanceof Node node) return plain(node);
+        if (v instanceof List<?>list) {
+            Map<Object, Object> out = new LinkedHashMap<>();
+            long i = 0;
+            for (Object item : list) out.put(++i, plainValue(item));
+            return out;
+        }
+        if (v instanceof Map<?, ?>table) {
+            Map<Object, Object> out = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> e : table.entrySet()) out.put(e.getKey(), plainValue(e.getValue()));
+            return out;
+        }
+        return v;
+    }
+
+    /**
      * Checks one field of a widget of kind {@code kind} as the tree's check does, for a builder that refuses a bad
      * value where it's set, at the app's own line. Text past the limit isn't a mistake: the tree's check cuts it.
      *

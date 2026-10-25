@@ -56,7 +56,18 @@ public final class ClientPhone {
 
     /** The Phone key's name as the player bound it. */
     public static String keyName() {
-        return key == null ? "N" : GameSettings.getKeyDisplayString(key.getKeyCode());
+        return keyName("phone");
+    }
+
+    /**
+     * The name of the key the player bound to {@code bind}, {@code "phone"} or {@code "sneak"}, as a key cap shows it
+     * (docs/app-api.md §8.6): in plain English, as everything on a phone is.
+     */
+    public static String keyName(String bind) {
+        int code = "phone".equals(bind) ? key == null ? DEFAULT_KEY : key.getKeyCode()
+            : Minecraft.getMinecraft().gameSettings.keyBindSneak.getKeyCode();
+        return code == Keyboard.KEY_LSHIFT || code == Keyboard.KEY_RSHIFT ? "Shift"
+            : GameSettings.getKeyDisplayString(code);
     }
 
     public static void ring(RingPacket packet) {

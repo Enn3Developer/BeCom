@@ -39,8 +39,8 @@ public record Tunables(
     // Apps
     int appsPerPhone, int appSourceKB, int javaAppKB, int appFiles, int appMessageKB, int appWakeSeconds,
     int appAwakeSeconds, int appOfferSeconds, int appAuthorReach, int appLogLines, int appAckSeconds, int appNotices,
-    int homeNotices, int appThreads, int appStateKB, int appSlowMillis, int appHangSeconds, int appMessageEU,
-    int storeApps, int storeAppsPerAuthor, int computerForgetDays, int mirrorPower,
+    int homeNotices, int hudPanels, int appThreads, int appStateKB, int appSlowMillis, int appHangSeconds,
+    int appMessageEU, int storeApps, int storeAppsPerAuthor, int computerForgetDays, int mirrorPower,
     // Video
     int videoPoseRate, int videoHeightMedium, int videoHeightHigh, int videoHeightMax, int videoFpsMedium,
     int videoFpsHigh, int videoFpsMax, int rearWidthHigh, int rearHeightHigh, int rearFpsHigh, int rearWidthMax,
@@ -191,6 +191,7 @@ public record Tunables(
         d.put("appAckSeconds", 10);
         d.put("appNotices", 20);
         d.put("homeNotices", 2);
+        d.put("hudPanels", 3);
         d.put("appThreads", 2);
         d.put("appStateKB", 64);
         d.put("appSlowMillis", 50);
@@ -393,6 +394,7 @@ public record Tunables(
         if (appAckSeconds < 1 || appAckSeconds > 120) throw invalid("appAckSeconds", appAckSeconds, "1 to 120");
         if (appNotices < 1 || appNotices > 100) throw invalid("appNotices", appNotices, "1 to 100");
         if (homeNotices < 0 || homeNotices > 8) throw invalid("homeNotices", homeNotices, "0 to 8");
+        if (hudPanels < 1 || hudPanels > 8) throw invalid("hudPanels", hudPanels, "1 to 8");
         if (appThreads < 1 || appThreads > 16) throw invalid("appThreads", appThreads, "1 to 16");
         if (appStateKB < 1 || appStateKB > 1024) throw invalid("appStateKB", appStateKB, "1 to 1024");
         if (appSlowMillis < 1 || appSlowMillis > 10_000) throw invalid("appSlowMillis", appSlowMillis, "1 to 10000");

@@ -20,6 +20,7 @@ import com.enn3developer.becom.client.AppIcon;
 import com.enn3developer.becom.client.CableGrid;
 import com.enn3developer.becom.client.ClientAudio;
 import com.enn3developer.becom.client.ClientConfig;
+import com.enn3developer.becom.client.ClientHud;
 import com.enn3developer.becom.client.ClientLevels;
 import com.enn3developer.becom.client.ClientPhone;
 import com.enn3developer.becom.client.ClientRadio;
@@ -41,6 +42,7 @@ import com.enn3developer.becom.logic.SignalLevel;
 import com.enn3developer.becom.packet.AnalyzerPacket;
 import com.enn3developer.becom.packet.CallBarsPacket;
 import com.enn3developer.becom.packet.ConfigSyncPacket;
+import com.enn3developer.becom.packet.HudPacket;
 import com.enn3developer.becom.packet.LevelPacket;
 import com.enn3developer.becom.packet.PhoneStatusPacket;
 import com.enn3developer.becom.packet.RearFramePacket;
@@ -92,6 +94,7 @@ public class ClientProxy extends CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(video);
+        MinecraftForge.EVENT_BUS.register(new ClientHud());
         ClientPhone phone = new ClientPhone();
         MinecraftForge.EVENT_BUS.register(phone);
         FMLCommonHandler.instance()
@@ -127,6 +130,7 @@ public class ClientProxy extends CommonProxy {
             MachineTooltips.forget();
             ClientRadio.reset();
             ClientPhone.reset();
+            ClientHud.reset();
             AnalyzerOverlay.clear();
             ClientVideo.reset();
         });
@@ -165,6 +169,11 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void onRing(RingPacket packet) {
         ClientPhone.ring(packet);
+    }
+
+    @Override
+    public void onHud(HudPacket packet) {
+        mainThread.add(() -> ClientHud.set(packet));
     }
 
     @Override
@@ -275,6 +284,11 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void onRearFrame(RearFramePacket packet) {
         ClientVideo.apply(packet, mainThread::add);
+    }
+
+    @Override
+    public String keyName(String bind) {
+        return ClientPhone.keyName(bind);
     }
 
     @Override

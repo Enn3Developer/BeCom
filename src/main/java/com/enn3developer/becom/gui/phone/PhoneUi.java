@@ -487,7 +487,7 @@ public final class PhoneUi extends CanvasScreen {
             paintNotice(
                 c,
                 bottom,
-                app == null ? LUA_CHIP : lighter(app.accent()),
+                app == null ? LUA_CHIP : Paint.lighter(app.accent()),
                 title,
                 text,
                 Paint.ORANGE,
@@ -757,8 +757,7 @@ public final class PhoneUi extends CanvasScreen {
             && v.video()
                 .capable();
         if (video) {
-            if (videoTiles == null) videoTiles = BeCom.proxy.videoView(() -> true);
-            c.drawable(videoTiles, SX + 4, y + 4, SW - 8, 150);
+            c.drawable(videoTiles(), SX + 4, y + 4, SW - 8, 150);
             y += 158;
         }
         // Everyone in it, in rows 22 tall and 2 apart: their bars, and their name in the middle of the row as the
@@ -861,6 +860,12 @@ public final class PhoneUi extends CanvasScreen {
 
     // region What several pages share
 
+    /** The call's video tiles, made once. */
+    com.cleanroommc.modularui.api.drawable.IDrawable videoTiles() {
+        if (videoTiles == null) videoTiles = BeCom.proxy.videoView(() -> true);
+        return videoTiles;
+    }
+
     static int newMissed(PhoneView v) {
         int count = 0;
         for (PhoneView.Recent recent : v.recent()) {
@@ -884,17 +889,6 @@ public final class PhoneUi extends CanvasScreen {
             if (a.id()
                 .equals(id)) return a;
         return null;
-    }
-
-    /** An app's accent made light enough to read on the dark screen, for its dot and its bar in Battery. */
-    static int lighter(int accent) {
-        int r = (accent >> 16) & 0xff;
-        int g = (accent >> 8) & 0xff;
-        int b = accent & 0xff;
-        int max = Math.max(r, Math.max(g, b));
-        if (max == 0) return 0x55ffaa;
-        float k = 255f / max;
-        return ((int) (r * k) << 16) | ((int) (g * k) << 8) | (int) (b * k);
     }
 
     /**
