@@ -114,8 +114,7 @@ final class SettingsUse {
                 return;
             }
             if (key.equals("call_app")) {
-                // An unrooted phone's call app is always BeCom's own Phone (docs/app-api.md §9.3).
-                e.fail("denied");
+                callApp(e, r, text);
                 return;
             }
             if (!r.setVideoCorner(text)) {
@@ -159,6 +158,25 @@ final class SettingsUse {
                 return;
             }
         }
+        changed();
+        e.ok(null);
+    }
+
+    /**
+     * A rooted phone's call app is the one a Settings app chose (docs/app-api.md §9.3): an installed app that may use
+     * {@code calls}, or none for "". One that's uninstalled or loses {@code calls} is none until it's back. An unrooted
+     * phone's is always BeCom's own Phone.
+     */
+    private void callApp(AppEffects.Effect e, PhoneRecord r, String id) {
+        if (!r.rooted()) {
+            e.fail("denied");
+            return;
+        }
+        if (!id.isEmpty() && !host.allows(e.number, id, Use.CALLS)) {
+            e.fail(host.app(e.number, id) == null ? "no_such_app" : "denied");
+            return;
+        }
+        r.setCallApp(id);
         changed();
         e.ok(null);
     }

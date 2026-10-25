@@ -8,6 +8,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.cleanroommc.modularui.api.IGuiHolder;
@@ -35,7 +36,8 @@ import gregtech.api.modularui2.GTGuiThemes;
 /**
  * A phone players carry: the Mobile Phone and the ME Phone. It works from the inventory or a bauble
  * slot while switched on and charged, and drains its charge on standby and more in a call. Its number,
- * given on first use, and whether it's on live in the stack; its owner and settings in the world's phone registry.
+ * given on first use, and whether it's on live in the stack; its owner and settings in the world's phone registry,
+ * and whether it's rooted there too, which the stack shows.
  */
 public abstract class ItemCarriedPhone extends Item implements IBaubleExpanded, IGuiHolder<PlayerInventoryGuiData> {
 
@@ -45,6 +47,7 @@ public abstract class ItemCarriedPhone extends Item implements IBaubleExpanded, 
     private static final String USE = "becomUse";
     private static final String SAVER = "becomSaver";
     private static final String WARN = "becomWarn";
+    private static final String ROOTED = "becomRooted";
 
     protected ItemCarriedPhone(String name) {
         setUnlocalizedName(BeCom.MODID + "." + name);
@@ -128,6 +131,26 @@ public abstract class ItemCarriedPhone extends Item implements IBaubleExpanded, 
 
     public static void setWarns(ItemStack stack, boolean on) {
         tag(stack).setBoolean(WARN, on);
+    }
+
+    /** Its settings back as a new phone's: the battery saver off, its warnings on (docs/app-api.md §7.1). */
+    public static void wipe(ItemStack stack) {
+        NBTTagCompound tag = stack.getTagCompound();
+        if (tag == null) return;
+        tag.removeTag(SAVER);
+        tag.removeTag(WARN);
+    }
+
+    /** Rooted, as the registry has it: the server keeps the stack showing it (docs/app-api.md §7.1). */
+    public static boolean rooted(ItemStack stack) {
+        NBTTagCompound tag = stack.getTagCompound();
+        return tag != null && tag.getBoolean(ROOTED);
+    }
+
+    public static void setRooted(ItemStack stack, boolean rooted) {
+        if (rooted) tag(stack).setBoolean(ROOTED, true);
+        else if (stack.getTagCompound() != null) stack.getTagCompound()
+            .removeTag(ROOTED);
     }
 
     /** Switched on and charged: it has service where its holder is, can be called, and drains its charge. */
@@ -225,6 +248,7 @@ public abstract class ItemCarriedPhone extends Item implements IBaubleExpanded, 
         int number = number(stack);
         if (number >= 0) lines.add(Tips.row("becom.tip.number", number));
         lines.add(Tips.state(on(stack), batteryLine(stack)));
+        if (rooted(stack)) lines.add("\u00a76" + StatCollector.translateToLocal("becom.tip.rooted"));
         moreInformation(stack, lines);
     }
 

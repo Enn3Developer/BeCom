@@ -15,7 +15,8 @@ import com.enn3developer.becom.api.Use;
 /**
  * Installs on one phone: docs/app-api.md §1.4 (an install or update is a cold start, with its reason; a Java app's
  * update is its mod's new version), §3.4 (declared uses are on by default, the holder switches them off), §3.5 (what
- * an app weighs on the phone's disk) and §1.2 (a woken OS drops an app installed again since).
+ * an app weighs on the phone's disk), §1.2 (a woken OS drops an app installed again since) and §7.1 (root uses wait
+ * for the owner's grant, but the system's apps hold theirs).
  */
 class PhoneAppsTest {
 
@@ -306,6 +307,50 @@ class PhoneAppsTest {
         apps.install(mod("1.0"), "examplemod", "Example Mod", PhoneApps.Origin.STORE, 0);
 
         assertEquals(chat.size() + JAVA_APP, apps.size());
+    }
+
+    @Test
+    void a_new_app_has_its_ordinary_uses_and_waits_for_a_grant_of_its_root_ones() {
+        PhoneApps apps = new PhoneApps();
+
+        apps.install(app("dialer", "\"net\", \"calls\""), "Alex", HERE, 0);
+
+        PhoneApps.App dialer = apps.get("dialer");
+        assertEquals(List.of(true, false), List.of(dialer.allows(Use.NET), dialer.allows(Use.CALLS)));
+    }
+
+    @Test
+    void an_update_keeps_the_root_uses_granted_and_waits_for_a_grant_of_a_new_one() {
+        PhoneApps apps = new PhoneApps();
+        apps.install(app("dialer", "\"calls\""), "Alex", HERE, 0);
+        apps.replace(
+            apps.get("dialer")
+                .granted(Use.CALLS.bit(), Use.CALLS.bit()));
+
+        apps.install(app("dialer", "\"calls\", \"settings\""), "Alex", HERE, 0);
+
+        PhoneApps.App dialer = apps.get("dialer");
+        assertEquals(List.of(true, false), List.of(dialer.allows(Use.CALLS), dialer.allows(Use.SETTINGS)));
+    }
+
+    @Test
+    void a_system_app_holds_a_root_use_its_new_version_adds() {
+        PhoneApps apps = phone(1 << 20);
+        apps.preinstall(List.of(system("becom_dialer")), "becom", "BeCom");
+
+        apps.registered(
+            new AppManifest(
+                "becom_dialer",
+                "becom_dialer",
+                "2.0",
+                AppManifest.DEFAULT_ACCENT,
+                "",
+                "",
+                Use.CALLS.bit()));
+
+        assertTrue(
+            apps.get("becom_dialer")
+                .allows(Use.CALLS));
     }
 
     /** BeCom's own app {@code id}, as the system preinstalls it. */

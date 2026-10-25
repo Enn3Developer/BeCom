@@ -53,9 +53,9 @@ public final class PhoneApps {
     /**
      * One installed app. {@code mod} is the id of the mod a Java app is from, and its {@code author} that mod's name;
      * a Lua app has no mod, and its {@code files} are its package, which a Java app's are empty of. {@code denied}
-     * holds the bits of the {@link Use}s its holder switched off in its settings: it says it uses them, but may not.
-     * {@code start} is why its next cold start happens, "install", "update" or "crash", until it has started; null
-     * after.
+     * holds the bits of the {@link Use}s it says it uses but may not: those its holder switched off in its settings,
+     * and the root uses its phone's owner hasn't granted it (docs/app-api.md §7.1). {@code start} is why its next
+     * cold start happens, "install", "update" or "crash", until it has started; null after.
      */
     public record App(AppManifest manifest, AppPackage files, String mod, String author, Origin origin, long seq,
         String start, long day, int woke, long euToday, int denied) {
@@ -77,6 +77,12 @@ public final class PhoneApps {
 
         public App withAllowed(Use use, boolean on) {
             int bits = on ? denied & ~use.bit() : denied | use.bit();
+            return new App(manifest, files, mod, author, origin, seq, start, day, woke, euToday, bits);
+        }
+
+        /** It with those of the uses {@code asked} that are in {@code granted} on, and the rest of them off. */
+        public App granted(int asked, int granted) {
+            int bits = denied & ~asked | asked & ~granted;
             return new App(manifest, files, mod, author, origin, seq, start, day, woke, euToday, bits);
         }
 
@@ -171,8 +177,18 @@ public final class PhoneApps {
             return Installed.UPDATED;
         }
         if (slotsTaken() >= limits.appsPerPhone()) return Installed.FULL;
-        apps.add(new App(manifest, files, mod, author, origin, ++seq, INSTALL, 0, 0, 0, 0));
+        // Its root uses wait for its phone's owner's grant.
+        apps.add(new App(manifest, files, mod, author, origin, ++seq, INSTALL, 0, 0, 0, rootUses(manifest)));
         return Installed.NEW;
+    }
+
+    /**
+     * The bits of the root uses {@code manifest} says it uses: what only a grant lets an app have (docs/app-api.md §7).
+     */
+    public static int rootUses(AppManifest manifest) {
+        int bits = 0;
+        for (Use use : Use.VALUES) if (use.root() && manifest.uses(use)) bits |= use.bit();
+        return bits;
     }
 
     /**
@@ -213,7 +229,17 @@ public final class PhoneApps {
             old.day(),
             old.woke(),
             old.euToday(),
-            old.denied());
+            deniedAfter(old, manifest));
+    }
+
+    /**
+     * What {@code old} may not use once {@code manifest} is its own: what it may not now, and a root use it didn't say
+     * it uses before, which waits for a grant as a new app's do. The system's hold all theirs (docs/app-api.md §9.1).
+     */
+    private static int deniedAfter(App old, AppManifest manifest) {
+        if (old.origin()
+            .system()) return old.denied();
+        return old.denied() | rootUses(manifest) & ~rootUses(old.manifest());
     }
 
     /**
@@ -242,7 +268,7 @@ public final class PhoneApps {
                         old.day(),
                         old.woke(),
                         old.euToday(),
-                        old.denied()));
+                        deniedAfter(old, manifest)));
             return update;
         }
         return false;

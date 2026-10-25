@@ -13,9 +13,9 @@ import com.enn3developer.becom.logic.app.AppTree;
 import com.enn3developer.becom.logic.app.Values;
 
 /**
- * The apps part of a carried phone's screen: its installed apps' tiles, what the open app shows, an install a computer
- * offers, the home cards, and the icons of the store's apps the phone's apps were last shown, which their pages name.
- * Built on the server, drawn on the client, which decides nothing from it.
+ * The apps part of a carried phone's screen: its installed apps' tiles, what the open app shows, what a computer asks
+ * of its holder, the home cards, and the icons of the store's apps the phone's apps were last shown, which their pages
+ * name. Built on the server, drawn on the client, which decides nothing from it.
  */
 public record AppsView(List<App> installed, Screen screen, Offer offer, List<Card> cards, List<Icon> icons) {
 
@@ -78,14 +78,35 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, List<Car
         }
     }
 
-    /** An app a computer offers this phone, to install or to publish as its holder, for them to accept or decline. */
-    public record Offer(long id, boolean publish, String name, String version, String author, String where, int size,
-        int uses, int accent, String icon) {
+    /**
+     * What a computer asks this phone's holder, to accept or decline (docs/app-api.md §11, §7.1): to install an app, to
+     * publish one as them, to root or unroot the phone, or to install a mod's app on it rooted. An app comes with its
+     * name, version, author, size, uses and looks; {@code roots} are the bits of the root uses the holder's answer
+     * grants it, and {@code granted} those of them it has now, which its switches start at.
+     */
+    public record Offer(long id, Kind kind, String name, String version, String author, String where, int size,
+        int uses, int accent, String icon, int roots, int granted) {
 
-        public static final Offer NONE = new Offer(0, false, "", "", "", "", 0, 0, 0, "");
+        public static final Offer NONE = new Offer(0, Kind.INSTALL, "", "", "", "", 0, 0, 0, "", 0, 0);
 
         public boolean any() {
-            return !name.isEmpty();
+            return id != 0;
+        }
+    }
+
+    /** Which question an {@link Offer} is. Ordinals go on the wire, so constants are only ever appended. */
+    public enum Kind {
+
+        INSTALL,
+        PUBLISH,
+        ROOT,
+        UNROOT,
+        ROOT_INSTALL;
+
+        private static final Kind[] VALUES = values();
+
+        static Kind byOrdinal(int ordinal) {
+            return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : INSTALL;
         }
     }
 
@@ -129,7 +150,9 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, List<Car
                 .text());
         buf.writeLong(screen.brought());
         buf.writeLong(offer.id());
-        buf.writeBoolean(offer.publish());
+        buf.writeByte(
+            offer.kind()
+                .ordinal());
         str(buf, offer.name());
         str(buf, offer.version());
         str(buf, offer.author());
@@ -138,6 +161,8 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, List<Car
         buf.writeInt(offer.uses());
         buf.writeInt(offer.accent());
         str(buf, offer.icon());
+        buf.writeInt(offer.roots());
+        buf.writeInt(offer.granted());
         List<Card> shownCards = cap(cards, MAX_CARDS);
         buf.writeByte(shownCards.size());
         for (Card card : shownCards) {
@@ -184,7 +209,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, List<Car
         long brought = buf.readLong();
         Offer offer = new Offer(
             buf.readLong(),
-            buf.readBoolean(),
+            Kind.byOrdinal(buf.readByte()),
             str(buf),
             str(buf),
             str(buf),
@@ -192,7 +217,9 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, List<Car
             buf.readInt(),
             buf.readInt(),
             buf.readInt(),
-            str(buf));
+            str(buf),
+            buf.readInt(),
+            buf.readInt());
         count = Math.min(buf.readUnsignedByte(), MAX_CARDS);
         List<Card> cards = new ArrayList<>(count);
         for (int i = 0; i < count; i++)

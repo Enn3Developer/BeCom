@@ -94,6 +94,8 @@ public final class CallService implements CallBook.Listener {
     private long publishedVersion = -1;
     // Told of each phone whose call changed: its state, who's in it, or how well they're heard.
     private java.util.function.IntConsumer callChanged = number -> {};
+    // Whether a carried phone has a call app to ring (docs/app-api.md §9.3).
+    private java.util.function.IntPredicate takesCalls = number -> true;
 
     public CallService(MinecraftServer server, NetworkService network, PhoneService phones, CarriedPhones carried,
         CallGroup group, Tunables tunables) {
@@ -284,6 +286,11 @@ public final class CallService implements CallBook.Listener {
     /** Who's told of each phone whose call changed, for the apps that show it (docs/app-api.md §4.2). */
     public void setCallChanged(java.util.function.IntConsumer changed) {
         callChanged = changed;
+    }
+
+    /** What says whether a carried phone has a call app, which a call to it rings (docs/app-api.md §9.3). */
+    public void setTakesCalls(java.util.function.IntPredicate takes) {
+        takesCalls = takes;
     }
 
     private void changed(Call call) {
@@ -552,6 +559,20 @@ public final class CallService implements CallBook.Listener {
         if (!hasRoom(book.callOf(caller.getUniqueID()), from, to)) {
             tell(caller, "becom.call.network_busy");
             return CallBook.Check.BUSY;
+        }
+        if (target.kind()
+            .carried() && !takesCalls.test(to)) {
+            // No call app, no ring: the caller hears it's unreachable, as for a phone switched off, and the call goes
+            // into its history as missed, for a call app installed later (docs/app-api.md §9.3).
+            target.addHistory(
+                new PhoneRecord.HistoryEntry(
+                    System.currentTimeMillis(),
+                    from,
+                    nameOf(caller.getUniqueID(), phones.name(from)),
+                    PhoneRecord.Direction.MISSED,
+                    caller.getUniqueID()));
+            registry.changed();
+            return CallBook.Check.UNREACHABLE;
         }
         return CallBook.Check.OK;
     }

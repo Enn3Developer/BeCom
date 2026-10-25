@@ -278,6 +278,15 @@ public final class BeComConfig {
             600,
             "Seconds after which a mod's app whose round hasn't come back is marked hung.");
         integer(config, v, APPS, "appMessageEU", "EU a phone pays for each message a mod's app handles.");
+        v.put(
+            "allowRoot",
+            config.getBoolean(
+                "allowRoot",
+                APPS,
+                (Boolean) Tunables.defaultOf("allowRoot"),
+                "Let a phone's owner root it from a computer (becom root), so that any app they trust may have the uses"
+                    + " only BeCom's own apps have. Switched off, rooted phones stay rooted and keep their apps, but"
+                    + " those uses are denied until their owners unroot them."));
         integer(config, v, APPS, "storeApps", 1, 8192, "Most apps the App Store holds.");
         integer(config, v, APPS, "storeAppsPerAuthor", 1, 1024, "Most apps one player may have in the App Store.");
         integer(config, v, APPS, "mirrorPower", "EU/t an App Store Mirror draws.");

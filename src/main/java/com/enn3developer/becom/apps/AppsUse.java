@@ -86,7 +86,7 @@ final class AppsUse {
             for (Use use : Use.VALUES) if (m.uses(use)) uses.add(use.word());
             a.put("uses", Values.sequence(uses));
             List<Object> allowed = new ArrayList<>();
-            for (Use use : Use.VALUES) if (host.allowed(app)
+            for (Use use : Use.VALUES) if (host.allowed(number, app)
                 .contains(use)) allowed.add(use.word());
             a.put("allowed", Values.sequence(allowed));
             a.put("background", app.background());
@@ -179,8 +179,8 @@ final class AppsUse {
                     return;
                 }
                 // A root use is the phone's owner's to grant, on a rooted phone (docs/app-api.md §7.1).
-                if (use.root() || !app.manifest()
-                    .uses(use)) {
+                if (!app.manifest()
+                    .uses(use) || use.root() && !(h.owns() && host.grants(e.number))) {
                     e.fail("denied");
                     return;
                 }
@@ -226,7 +226,7 @@ final class AppsUse {
                 app.manifest()
                     .version(),
                 app.seq(),
-                host.allowed(app)
+                host.allowed(number, app)
                     .toString(),
                 host.missing(app),
                 host.slow(app)));

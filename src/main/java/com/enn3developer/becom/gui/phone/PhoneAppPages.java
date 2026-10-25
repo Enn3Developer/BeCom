@@ -30,8 +30,8 @@ import com.enn3developer.becom.gui.phone.widget.Look;
 
 /**
  * The apps' pages, from the app boards: an app drawn from its widget tree (AppKit, Lua app), the phone's own states
- * around it, and the install or publish a computer offers (Install, Publish). Each box is where the board's layout
- * puts it, and each text where the board's font has its capitals.
+ * around it, and what a computer asks (Install, Publish): an install, a publish, a root or an unroot. Each box is
+ * where the board's layout puts it, and each text where the board's font has its capitals.
  */
 final class PhoneAppPages {
 
@@ -52,6 +52,9 @@ final class PhoneAppPages {
     private long brought = -1;
     // The publish offer's choice: everyone, or the publisher's team.
     private boolean team;
+    // The root uses the owner switched on for the install offered as grantsFor: they start as its app has them.
+    private long grantsFor;
+    private int grants;
 
     PhoneAppPages(PhoneUi ui) {
         this.ui = ui;
@@ -339,105 +342,231 @@ final class PhoneAppPages {
 
     // endregion
 
-    // region What a computer offers
+    // region What a computer asks
 
-    /** Install an app a computer offers, or publish one under this player's name: the Install and Publish boards. */
+    /**
+     * What a computer asks the holder (docs/app-api.md §11, §7.1), on the Install and Publish boards: an app to
+     * install, with the root uses its owner may grant it as switches; an app to publish under their name; or the phone
+     * to root or unroot, which wipes it.
+     */
     void paintOffer(Canvas c, PhoneView v) {
         ui.paintStatus(c, v);
         AppsView.Offer offer = v.apps()
             .offer();
-        boolean publish = offer.publish();
-        float cx = SX + SW / 2;
+        if (offer.id() != grantsFor) {
+            grantsFor = offer.id();
+            grants = offer.granted();
+        }
         float x = SX + 12;
         float w = SW - 24;
-        // The head: a column under 26 of padding, its parts 8 apart and the icon 6 more each side; the Publish board's
-        // 24 and 6. Then the table, 14 under it on the Install board and 12 on Publish.
-        float gap = publish ? 6 : 8;
-        float y = SY + STATUS + (publish ? 24 : 26);
+        switch (offer.kind()) {
+            case ROOT, UNROOT -> paintRoot(c, offer, x, w);
+            case PUBLISH -> paintPublish(c, offer, x, w);
+            case INSTALL, ROOT_INSTALL -> paintInstall(c, offer, x, w);
+        }
+    }
+
+    /**
+     * The boards' head: the question, the app's icon unless {@code icon} is off, its name, and a line under it, each
+     * part {@code gap} apart and the icon 6 more each side. Returns where it ends.
+     */
+    private float head(Canvas c, String question, AppsView.Offer offer, String name, String under, boolean icon,
+        float top, float gap, float w) {
+        float cx = SX + SW / 2;
+        float y = top;
+        Paint.centered(c, question, cx, capitals(y, lineOf(14), 14), 14, Paint.GREY);
+        y += lineOf(14) + gap;
+        if (icon) {
+            icon(c, offer.icon(), offer.accent(), cx - 28, y + 6, 56, 32);
+            y += 6 + 56 + 6 + gap;
+        }
+        Paint.centered(c, Paint.fit(c, name, 22, w), cx, capitals(y, lineOf(22), 22), 22, Paint.WHITE);
+        y += lineOf(22) + gap;
+        Paint.centered(c, Paint.fit(c, under, 13, w), cx, capitals(y, lineOf(13), 13), 13, Paint.GREY);
+        return y + lineOf(13);
+    }
+
+    /** Install an app a computer offers: a Lua app, or on a rooted phone any mod's app. */
+    private void paintInstall(Canvas c, AppsView.Offer offer, float x, float w) {
+        boolean switches = offer.roots() != 0;
+        float y = head(
+            c,
+            offer.kind() == AppsView.Kind.ROOT_INSTALL ? "Install a mod's app?" : "Install an app?",
+            offer,
+            offer.name(),
+            offer.version() + ", by " + offer.author(),
+            // The switches need the icon's room.
+            !switches,
+            SY + STATUS + 26,
+            8,
+            w);
+        y += 14;
+        y = tableRow(c, x, y, w, "From", offer.where());
+        y = tableRow(c, x, y, w, "Size", kb(offer.size()));
+        y += 12;
+        if (switches) y = grantRows(c, offer, x, y, w);
+        else if (offer.kind() == AppsView.Kind.INSTALL) notice(
+            c,
+            x,
+            y,
+            w,
+            "Not from the App Store. Install it only if you trust whoever runs that computer.",
+            0x6a5a1a,
+            0x2a2210,
+            Paint.ORANGE,
+            0xffcc66);
+        answers(c, offer, x, w, "Cancel", Paint.Style.GO, "Install");
+    }
+
+    /**
+     * The root uses an install asks for, as the switches its phone's owner sets (docs/app-api.md §7.1): each one's line
+     * of what it lets the app do, 12-pixel lines in 15, its pill on the right.
+     */
+    private float grantRows(Canvas c, AppsView.Offer offer, float x, float y, float w) {
+        c.text("Allow it to", x, capitals(y, lineOf(12), 12), 12, Paint.SECTION);
+        y += lineOf(12) + 4;
+        for (Use use : Use.VALUES) {
+            if ((offer.roots() & use.bit()) == 0) continue;
+            List<String> lines = Paint.wrap(c, use.does(), 12, w - 36 - 8);
+            float h = Math.max(18, lines.size() * 15) + 12;
+            if (ui.hover(x, y, w, h)) c.rect(x, y, w, h, 0x161b21);
+            float ly = y + (h - lines.size() * 15) / 2;
+            for (String line : lines) {
+                c.text(line, x, capitals(ly, 15, 12), 12, Paint.TEXT);
+                ly += 15;
+            }
+            int bit = use.bit();
+            Paint.pill(c, x + w - 36, y + (h - 18) / 2, (grants & bit) != 0);
+            ui.hit(x, y, w, h, () -> grants ^= bit);
+            y += h;
+            c.rect(x, y, w, 1, Paint.LINE);
+            y += 1;
+        }
+        return y;
+    }
+
+    /** Publish an app to the App Store under this player's name, to everyone or their team. */
+    private void paintPublish(Canvas c, AppsView.Offer offer, float x, float w) {
+        float y = head(
+            c,
+            "Publish to the App Store?",
+            offer,
+            offer.name() + " " + offer.version(),
+            "under your name, " + offer.author(),
+            true,
+            SY + STATUS + 24,
+            6,
+            w);
+        y += 12;
+        y = tableRow(c, x, y, w, "From", offer.where());
+        y = tableRow(c, x, y, w, "Uses", usesWords(offer.uses()));
+        // Who can find it, 12 under the table and 4 over the choice: two halves 26 tall, each in its own edge.
+        y += 12;
+        c.text("Who can find it", x, capitals(y, lineOf(12), 12), 12, Paint.GREY);
+        y += lineOf(12) + 4;
+        float half = w / 2;
+        for (int i = 0; i < 2; i++) {
+            boolean chosen = (i == 1) == team;
+            float sx = x + i * half;
+            c.rect(sx, y, half, 26, EDGE);
+            c.rect(
+                sx + 1,
+                y + 1,
+                half - 2,
+                24,
+                chosen ? Paint.TEXT : ui.hover(sx, y, half, 26) ? 0x2a323c : Paint.LINE);
+            Paint.centered(
+                c,
+                i == 0 ? "Everyone" : "My team",
+                sx + half / 2,
+                capitals(y + 1, 24, 13),
+                13,
+                chosen ? Paint.SCREEN : Paint.LIGHT);
+            boolean toTeam = i == 1;
+            ui.hit(sx, y, half, 26, () -> team = toTeam);
+        }
+        answers(c, offer, x, w, "Cancel", Paint.Style.STORE, "Publish");
+    }
+
+    /** Root or unroot the phone, for its owner: either one wipes it (docs/app-api.md §7.1). */
+    private void paintRoot(Canvas c, AppsView.Offer offer, float x, float w) {
+        boolean root = offer.kind() == AppsView.Kind.ROOT;
+        float cx = SX + SW / 2;
+        float y = SY + STATUS + 26;
         Paint.centered(
             c,
-            t(publish ? "becom.ui.offer.publish_title" : "becom.ui.offer.install_title"),
+            root ? "Root this phone?" : "Unroot this phone?",
             cx,
             capitals(y, lineOf(14), 14),
             14,
             Paint.GREY);
-        y += lineOf(14) + gap + 6;
-        icon(c, offer.icon(), offer.accent(), cx - 28, y, 56, 32);
-        y += 56 + 6 + gap;
-        String name = publish ? offer.name() + " " + offer.version() : offer.name();
-        Paint.centered(c, Paint.fit(c, name, 22, w), cx, capitals(y, lineOf(22), 22), 22, Paint.WHITE);
-        y += lineOf(22) + gap;
-        String byLine = publish ? t("becom.ui.offer.under_name", offer.author())
-            : t("becom.ui.offer.version_by", offer.version(), offer.author());
-        Paint.centered(c, byLine, cx, capitals(y, lineOf(13), 13), 13, Paint.GREY);
-        y += lineOf(13) + (publish ? 12 : 14);
-        y = tableRow(c, x, y, w, t("becom.ui.offer.from"), offer.where());
-        if (publish) {
-            y = tableRow(c, x, y, w, t("becom.ui.offer.uses"), usesWords(offer.uses()));
-            // Who can find it, 12 under the table and 4 over the choice: two halves 26 tall, each in its own edge.
-            y += 12;
-            c.text(t("becom.ui.offer.who"), x, capitals(y, lineOf(12), 12), 12, Paint.GREY);
-            y += lineOf(12) + 4;
-            float half = w / 2;
-            for (int i = 0; i < 2; i++) {
-                boolean chosen = (i == 1) == team;
-                float sx = x + i * half;
-                c.rect(sx, y, half, 26, EDGE);
-                c.rect(
-                    sx + 1,
-                    y + 1,
-                    half - 2,
-                    24,
-                    chosen ? Paint.TEXT : ui.hover(sx, y, half, 26) ? 0x2a323c : Paint.LINE);
-                Paint.centered(
-                    c,
-                    t(i == 0 ? "becom.ui.offer.everyone" : "becom.ui.offer.my_team"),
-                    sx + half / 2,
-                    capitals(y + 1, 24, 13),
-                    13,
-                    chosen ? Paint.SCREEN : Paint.LIGHT);
-                boolean toTeam = i == 1;
-                ui.hit(sx, y, half, 26, () -> team = toTeam);
-            }
-        } else {
-            y = tableRow(c, x, y, w, t("becom.ui.offer.size"), kb(offer.size()));
-            // The warning 12 under the table: amber 15-pixel lines in a dark amber box, 6 and 8 of padding, the
-            // square 3 down beside them.
-            y += 12;
-            List<String> lines = Paint.wrap(c, t("becom.ui.offer.not_store"), 12, w - 34);
-            float h = 1 + 6 + lines.size() * 15 + 6 + 1;
-            c.rect(x, y, w, h, 0x6a5a1a);
-            c.rect(x + 1, y + 1, w - 2, h - 2, 0x2a2210);
-            c.rect(x + 1 + 8, y + 1 + 6 + 3, 8, 8, Paint.ORANGE);
-            float ly = y + 1 + 6;
-            for (String line : lines) {
-                c.text(line, x + 1 + 8 + 8 + 8, capitals(ly, 15, 12), 12, 0xffcc66);
-                ly += 15;
-            }
-        }
-        float by = SY + SH - 14 - 34;
-        float bw = (w - 8) / 2;
-        button(c, x, by, bw, 34, Paint.Style.PLAIN, t("becom.ui.offer.cancel"), 15);
-        long id = offer.id();
-        ui.hit(x, by, bw, 34, () -> answer(id, false, false));
-        float ax = x + bw + 8;
-        button(
+        y += lineOf(14) + 8 + 6;
+        // The status bar's chip, as big as an app's icon.
+        c.rect(cx - 28, y, 56, 56, Paint.Style.DANGER.face);
+        Paint.centered(c, "#", cx, capitals(y, 56, 22), 22, Paint.WHITE);
+        y += 56 + 6 + 8;
+        Paint.centered(c, "It wipes the phone", cx, capitals(y, lineOf(22), 22), 22, Paint.WHITE);
+        y += lineOf(22) + 14;
+        y = tableRow(c, x, y, w, "From", offer.where());
+        y += 12;
+        y = notice(
             c,
-            ax,
-            by,
-            bw,
-            34,
-            publish ? Paint.Style.STORE : Paint.Style.GO,
-            t(publish ? "becom.ui.offer.publish" : "becom.ui.offer.install"),
-            15);
-        ui.hit(ax, by, bw, 34, () -> answer(id, true, publish && team));
+            x,
+            y,
+            w,
+            "Every app goes, with its files, and so do the call history, the blocked list and every setting.",
+            0x6a2a24,
+            0x2a1412,
+            Paint.RED,
+            0xff9a8a);
+        y += 12;
+        String after = root
+            ? "A rooted phone has no apps at all, not even Phone. You install each one from a computer, and choose"
+                + " which may do what only BeCom's own apps can."
+            : "BeCom's own apps come back, freshly installed, and no other app may do what only they can.";
+        for (String line : Paint.wrap(c, after, 12, w)) {
+            c.text(line, x, capitals(y, 15, 12), 12, Paint.DIM);
+            y += 15;
+        }
+        answers(c, offer, x, w, "Cancel", Paint.Style.DANGER, root ? "Root" : "Unroot");
     }
 
-    private void answer(long id, boolean accept, boolean toTeam) {
+    /** A notice box: 15-pixel lines of 12 in a box of {@code edge}, 6 and 8 of padding, a square 3 down beside them. */
+    private static float notice(Canvas c, float x, float y, float w, String text, int edge, int inside, int square,
+        int color) {
+        List<String> lines = Paint.wrap(c, text, 12, w - 34);
+        float h = 1 + 6 + lines.size() * 15 + 6 + 1;
+        c.rect(x, y, w, h, edge);
+        c.rect(x + 1, y + 1, w - 2, h - 2, inside);
+        c.rect(x + 1 + 8, y + 1 + 6 + 3, 8, 8, square);
+        float ly = y + 1 + 6;
+        for (String line : lines) {
+            c.text(line, x + 1 + 8 + 8 + 8, capitals(ly, 15, 12), 12, color);
+            ly += 15;
+        }
+        return y + h;
+    }
+
+    /** The boards' two answers at the foot, 34 tall and 8 apart: no on the left, yes in {@code style} on the right. */
+    private void answers(Canvas c, AppsView.Offer offer, float x, float w, String no, Paint.Style style, String yes) {
+        float by = SY + SH - 14 - 34;
+        float bw = (w - 8) / 2;
+        long id = offer.id();
+        button(c, x, by, bw, 34, Paint.Style.PLAIN, no, 15);
+        ui.hit(x, by, bw, 34, () -> answerOffer(id, false));
+        float ax = x + bw + 8;
+        button(c, ax, by, bw, 34, style, yes, 15);
+        ui.hit(ax, by, bw, 34, () -> answerOffer(id, true));
+    }
+
+    private void answerOffer(long id, boolean accept) {
+        boolean toTeam = team;
+        int granted = grants;
         ui.sender.send(PhoneActions.OFFER_ANSWER, buf -> {
             buf.writeLong(id);
             buf.writeBoolean(accept);
             buf.writeBoolean(toTeam);
+            buf.writeInt(granted);
         });
         team = false;
     }
@@ -452,11 +581,11 @@ final class PhoneAppPages {
         return foot + 1;
     }
 
-    /** "network, notifications", or "nothing", for an app's Use bits. */
+    /** "Network, Notifications", or "Nothing", for an app's Use bits. */
     static String usesWords(int bits) {
         List<String> words = new ArrayList<>();
-        for (Use use : Use.VALUES) if ((bits & use.bit()) != 0) words.add(t("becom.ui.use.word." + use.word()));
-        return words.isEmpty() ? t("becom.ui.use.word.nothing") : String.join(", ", words);
+        for (Use use : Use.VALUES) if ((bits & use.bit()) != 0) words.add(use.title());
+        return words.isEmpty() ? "Nothing" : String.join(", ", words);
     }
 
     // endregion

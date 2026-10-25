@@ -59,6 +59,7 @@ final class AppScreens {
             PhoneActions.OFFER_ANSWER,
             false,
             true,
-            buf -> PhoneScreenActions.answerOffer(player, tile, buf.readLong(), buf.readBoolean(), buf.readBoolean()));
+            buf -> PhoneScreenActions
+                .answerOffer(player, tile, buf.readLong(), buf.readBoolean(), buf.readBoolean(), buf.readInt()));
     }
 }

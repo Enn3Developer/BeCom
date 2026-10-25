@@ -302,7 +302,7 @@ final class AppStoreApp implements PhoneApp {
         if (!app.about()
             .isEmpty()) page.add(Ui.text(app.about()));
         Ui.Section can = Ui.section("It can");
-        for (Use use : app.uses()) can.add(Ui.text(Words.useInFull(use)));
+        for (Use use : app.uses()) can.add(Ui.text(use.does()));
         // What it can't, of what a holder would most want to know.
         List<String> cannot = new ArrayList<>();
         if (!app.uses()

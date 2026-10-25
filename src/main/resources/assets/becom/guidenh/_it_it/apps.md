@@ -91,6 +91,16 @@ con una chiave inglese, più volte, finché non diventa questo. Il suo programma
 | `becom publish <file>` | Chiede al giocatore più vicino, sul suo telefono, di pubblicare un'app a suo nome |
 | `becom send <numero> <app> <testo>` | Manda dati a un'app su un telefono, o a un computer |
 | `becom listen` | Stampa i dati man mano che arrivano |
+| `becom root <numero>` | Chiede al proprietario di un telefono, sul telefono, di fargli il root, che lo cancella |
+| `becom unroot <numero>` | Chiede al proprietario di un telefono, sul telefono, di togliergli il root, che lo cancella |
+| `becom root install <id app> <numero>` | Chiede al proprietario di un telefono con il root di installarci l'app di una mod |
+
+Un telefono con il root si fida delle scelte del suo proprietario. Arriva senza nessuna app, nemmeno Telefono, e ogni
+app può fare ciò che fanno solo le app di BeCom (ricevere chiamate, cambiare le impostazioni del telefono, gestire le
+altre app, usare l'App Store) quando il proprietario glielo permette, nella richiesta d'installazione o in un'app
+Impostazioni. Squilla per le chiamate quando un'app Impostazioni ha scelto la sua app per le chiamate. Togliere il root
+riporta le app di BeCom. Entrambi cancellano il telefono: le sue app e i loro file, le chiamate, i bloccati e le
+impostazioni. Un server può disattivare il root con `allowRoot`.
 
 ## Dati
 

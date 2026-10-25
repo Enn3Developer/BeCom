@@ -225,7 +225,10 @@ public final class CarriedPhones {
         if (ticks % TICKS_PER_SECOND == 0) drain(players);
     }
 
-    /** Looks at one player's phones again: numbers, copies, and the service each has where they stand. */
+    /**
+     * Looks at one player's phones again: numbers, copies, whether each is rooted, and the service each has where
+     * they stand.
+     */
     public void refresh(EntityPlayerMP player) {
         UUID id = player.getUniqueID();
         List<Integer> found = new ArrayList<>();
@@ -244,6 +247,7 @@ public final class CarriedPhones {
                 record = phones.registerCarriedCopy(record);
                 ItemCarriedPhone.setNumber(stack, record.number());
             }
+            if (ItemCarriedPhone.rooted(stack) != record.rooted()) ItemCarriedPhone.setRooted(stack, record.rooted());
             found.add(record.number());
             stacks.put(record.number(), stack);
             holders.put(record.number(), id);

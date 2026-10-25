@@ -22,9 +22,9 @@ import com.enn3developer.becom.api.Ui;
 import com.enn3developer.becom.api.Use;
 
 /**
- * Settings (docs/app-api.md §9.1): the phone's switches, its battery, where the video window stands, who's blocked,
- * and its apps: each one's switches, what it cost today, its log, and Uninstall. Whoever holds the phone sees its
- * switches and battery; only its owner and their team change anything, and only they see its apps.
+ * Settings (docs/app-api.md §9.1): the phone's switches, its battery, where the video window stands, a rooted phone's
+ * call app, who's blocked, and its apps: each one's switches, what it cost today, its log, and Uninstall. Whoever holds
+ * the phone sees its switches and battery; only its owner and their team change anything, and only they see its apps.
  */
 final class SettingsApp implements PhoneApp {
 
@@ -43,7 +43,8 @@ final class SettingsApp implements PhoneApp {
         Codec.field("from", Codec.STRING, Listed::from),
         Codec.field("system", Codec.BOOL, Listed::system));
 
-    // The page up: "" for Settings itself, "battery", "video", "blocked", "apps", or "app" and "log" of APP.
+    // The page up: "" for Settings itself, "battery", "video", "call_app", "blocked", "apps", or APP's "app" and
+    // "log".
     private static final Key<String> PAGE = Key.of("page", Codec.STRING, "");
     private static final Key<String> APP = Key.of("app", Codec.STRING, "");
     // What the pages show, as last read. The blocked list and the apps are null while the holder may not change the
@@ -54,6 +55,8 @@ final class SettingsApp implements PhoneApp {
     private static final Key<List<AppContext.Blocked>> BLOCKED = Key
         .of("blocked", Codec.list(AppContext.Blocked.CODEC), null);
     private static final Key<List<Listed>> LISTED = Key.of("listed", Codec.list(LISTED_APP), null);
+    // The apps that may take calls, which a rooted phone's call app is one of.
+    private static final Key<List<Listed>> CALLERS = Key.of("callers", Codec.list(LISTED_APP), List.of());
     private static final Key<AppContext.AppInfo> DETAIL = Key.of("detail", AppContext.AppInfo.CODEC, null);
     private static final Key<List<AppContext.LogLine>> LOG = Key
         .of("log", Codec.list(AppContext.LogLine.CODEC), List.of());
@@ -69,6 +72,7 @@ final class SettingsApp implements PhoneApp {
     private static final Msg<Void> OPEN_LOG = Msg.on(ID, "open_log");
     private static final Msg<Keyed<Boolean>> SWITCH = Msg.on(ID, "switch", Keyed.of(Codec.BOOL));
     private static final Msg<String> CORNER = Msg.on(ID, "corner", Codec.STRING);
+    private static final Msg<String> CALL_APP = Msg.on(ID, "call_app", Codec.STRING);
     private static final Msg<String> UNBLOCK = Msg.on(ID, "unblock", Codec.STRING);
     private static final Msg<Sys.Confirmed> UNBLOCK_SURE = Msg.on(ID, "unblock_sure", Sys.CONFIRMED);
     private static final Msg<Keyed<Boolean>> ALLOW = Msg.on(ID, "allow", Keyed.of(Codec.BOOL));
@@ -129,6 +133,10 @@ final class SettingsApp implements PhoneApp {
             CORNER,
             (ctx, state, msg) -> ctx.settings()
                 .set("video_corner", msg.data(), DONE));
+        h.handle(
+            CALL_APP,
+            (ctx, state, msg) -> ctx.settings()
+                .set("call_app", msg.data(), DONE));
         h.handle(UNBLOCK, (ctx, state, msg) -> {
             String name = "them";
             for (AppContext.Blocked b : listOrEmpty(state.get(BLOCKED))) if (b.player()
@@ -211,16 +219,21 @@ final class SettingsApp implements PhoneApp {
         Result<List<AppContext.AppInfo>> apps = ctx.apps()
             .list();
         List<Listed> listed = null;
+        List<Listed> callers = new ArrayList<>();
         AppContext.AppInfo detail = null;
         if (apps.isOk()) {
             listed = new ArrayList<>();
             for (AppContext.AppInfo a : apps.value()) {
-                listed.add(new Listed(a.id(), a.name(), a.version(), from(a, false), system(a)));
+                Listed one = new Listed(a.id(), a.name(), a.version(), from(a, false), system(a));
+                listed.add(one);
+                if (a.allowed()
+                    .contains(Use.CALLS)) callers.add(one);
                 if (a.id()
                     .equals(app) && (page.equals("app") || page.equals("log"))) detail = a;
             }
         }
         States.keep(state, LISTED, listed);
+        States.keep(state, CALLERS, callers);
         States.keep(state, DETAIL, detail);
         States.keep(
             state,
@@ -256,6 +269,7 @@ final class SettingsApp implements PhoneApp {
         return switch (state.get(PAGE)) {
             case "battery" -> battery(state);
             case "video" -> video(state);
+            case "call_app" -> callApp(state);
             case "blocked" -> blocked(state);
             case "apps" -> apps(state);
             case "app" -> app(state);
@@ -305,6 +319,12 @@ final class SettingsApp implements PhoneApp {
                 .sub(percent(b) + "% " + Words.duration(b.standby()) + " left")
                 .chevron(true)
                 .on(OPEN, "battery"));
+        // An unrooted phone's call app is always Phone; a rooted one's is the holder's choice (docs/app-api.md §9.3).
+        if (s != null && manages && state.get(ROOTED)) calls.add(
+            Ui.entry("Call app")
+                .sub(callAppName(state, s.callApp()))
+                .chevron(true)
+                .on(OPEN, "call_app"));
         if (manages) calls.add(
             Ui.entry("Blocked")
                 .chevron(true)
@@ -423,6 +443,32 @@ final class SettingsApp implements PhoneApp {
             choice);
     }
 
+    /** The call app's name, as the apps that may take calls have it: "None" for none. */
+    private static String callAppName(State state, String id) {
+        if (id.isEmpty()) return "None";
+        for (Listed app : state.get(CALLERS)) if (app.id()
+            .equals(id)) return app.name();
+        return id;
+    }
+
+    private static Page callApp(State state) {
+        AppContext.PhoneSettings s = state.get(SETTINGS);
+        List<Ui.Option> options = new ArrayList<>();
+        options.add(Ui.option("", "None"));
+        for (Listed app : state.get(CALLERS)) options.add(Ui.option(app.id(), app.name()));
+        Ui.Choice choice = Ui.choice(options.toArray(new Ui.Option[0]))
+            .on(CALL_APP)
+            .enabled(manages(state));
+        if (s != null) choice.value(s.callApp());
+        return Ui.page(
+            "Settings › Call app",
+            Ui.text(
+                "The app that rings for calls, takes them and shows them, of those allowed the call. With none, calls "
+                    + "to this phone don't ring: their callers hear it's unreachable, and they're missed calls.")
+                .tone(Tone.DIM),
+            choice);
+    }
+
     private static Page blocked(State state) {
         List<AppContext.Blocked> blocked = listOrEmpty(state.get(BLOCKED));
         if (blocked.isEmpty()) return Ui.page(
@@ -498,14 +544,15 @@ final class SettingsApp implements PhoneApp {
         for (Use use : app.uses()) {
             if (use == Use.STORAGE || use == Use.BACKGROUND) continue;
             // A root use is the phone's owner's to grant only on a rooted phone (docs/app-api.md §7.1).
-            can.add(
-                Ui.toggle(Words.use(use))
-                    .value(
-                        app.allowed()
-                            .contains(use))
-                    .on(ALLOW, use.word())
-                    .enabled(rooted || !use.root())
-                    .padded(true));
+            Ui.Toggle toggle = Ui.toggle(use.title())
+                .value(
+                    app.allowed()
+                        .contains(use))
+                .on(ALLOW, use.word())
+                .enabled(rooted || !use.root())
+                .padded(true);
+            if (use.root() && !rooted && !system(app)) toggle.sub("Needs a rooted phone");
+            can.add(toggle);
         }
         if (app.uses()
             .stream()

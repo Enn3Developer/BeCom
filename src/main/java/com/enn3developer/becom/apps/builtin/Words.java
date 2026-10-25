@@ -3,7 +3,6 @@ package com.enn3developer.becom.apps.builtin;
 import java.util.Locale;
 
 import com.enn3developer.becom.api.Tone;
-import com.enn3developer.becom.api.Use;
 
 /** How BeCom's own apps word what they show: in plain English, as everything on a phone is (docs/app-api.md §2). */
 final class Words {
@@ -106,46 +105,6 @@ final class Words {
             case "bottom_left" -> "Bottom left";
             case "bottom_right" -> "Bottom right";
             default -> "Top right";
-        };
-    }
-
-    /** What a use lets an app do, in a word or two: "Network", "Call history". */
-    static String use(Use use) {
-        return switch (use) {
-            case NET -> "Network";
-            case NOTIFY -> "Notifications";
-            case STORAGE -> "Storage";
-            case CALL -> "Calls";
-            case CAMERA -> "Camera";
-            case BACKGROUND -> "Background";
-            case ME -> "ME network";
-            case CONTACTS -> "Contacts";
-            case HISTORY -> "Call history";
-            case HUD -> "HUD";
-            case CALLS -> "The call";
-            case SETTINGS -> "Phone settings";
-            case APPS -> "Other apps";
-            case STORE -> "App Store";
-        };
-    }
-
-    /** What a use lets an app do, in full, as the App Store tells it before an install. */
-    static String useInFull(Use use) {
-        return switch (use) {
-            case NET -> "Send and receive data over the network";
-            case NOTIFY -> "Show notifications";
-            case STORAGE -> "Keep files on the phone";
-            case CALL -> "Place calls while it's on screen";
-            case CAMERA -> "See what you look at while it's on screen";
-            case BACKGROUND -> "Wake the phone for its data and timers";
-            case ME -> "Read and craft from the linked ME network";
-            case CONTACTS -> "Read your contacts";
-            case HISTORY -> "Read the call history and mark missed calls seen";
-            case HUD -> "Draw on your HUD";
-            case CALLS -> "Answer, decline and hang up calls, add people, switch cameras";
-            case SETTINGS -> "Change the phone's switches and blocked list";
-            case APPS -> "List, switch and uninstall other apps, and read their logs";
-            case STORE -> "Browse, install from and report to the App Store";
         };
     }
 }

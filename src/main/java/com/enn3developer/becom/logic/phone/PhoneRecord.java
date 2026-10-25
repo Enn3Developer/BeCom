@@ -2,6 +2,7 @@ package com.enn3developer.becom.logic.phone;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
@@ -10,7 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * One phone in the world's registry: its number, owner, where a block phone stands, its
+ * One phone in the world's registry: its number, owner, where a block phone stands, whether it's rooted, its
  * settings and its recent calls. Server-thread only.
  */
 public final class PhoneRecord {
@@ -28,6 +29,9 @@ public final class PhoneRecord {
     private String ownerName;
     private int dimension;
     private long pos;
+    // Its owner rooted it from a computer (docs/app-api.md §7.1).
+    private boolean rooted;
+    // The rest is what a wipe sets back: wipe() holds each one's default.
     private boolean doNotDisturb;
     private boolean hidden;
     private boolean silent;
@@ -36,16 +40,36 @@ public final class PhoneRecord {
     // The number each speed-dial key stores, 0 for none.
     private final int[] speedDial = new int[SPEED_DIAL_KEYS];
     // A Videophone's camera: on, its calls start as video calls.
-    private boolean camera = true;
-    private String videoCorner = DEFAULT_CORNER;
+    private boolean camera;
+    private String videoCorner;
     // When its owner last saw its missed calls, by the history's wall clock; a missed call after it is new.
     private long missedSeen;
+    // A rooted phone's call app, as a Settings app chose it; empty for none.
+    private String callApp;
 
     public PhoneRecord(int number, PhoneKind kind, UUID owner, String ownerName) {
         this.number = number;
         this.kind = kind;
         this.owner = owner;
         this.ownerName = ownerName == null ? "" : ownerName;
+        wipe();
+    }
+
+    /**
+     * Sets it back as a new phone is: its calls and blocked list gone, every setting at its default. What it is stays:
+     * its number, owner, kind, place, and whether it's rooted. A root or an unroot does this (docs/app-api.md §7.1).
+     */
+    public void wipe() {
+        doNotDisturb = false;
+        hidden = false;
+        silent = false;
+        blocked.clear();
+        history.clear();
+        Arrays.fill(speedDial, 0);
+        camera = true;
+        videoCorner = DEFAULT_CORNER;
+        missedSeen = 0;
+        callApp = "";
     }
 
     public int number() {
@@ -80,6 +104,24 @@ public final class PhoneRecord {
     public void setLocation(int dimension, long pos) {
         this.dimension = dimension;
         this.pos = pos;
+    }
+
+    /** Rooted by its owner: any app may have the root uses they grant it (docs/app-api.md §7.1). */
+    public boolean rooted() {
+        return rooted;
+    }
+
+    public void setRooted(boolean rooted) {
+        this.rooted = rooted;
+    }
+
+    /** A rooted phone's call app, as a Settings app chose it (docs/app-api.md §9.3); empty for none. */
+    public String callApp() {
+        return callApp;
+    }
+
+    public void setCallApp(String id) {
+        callApp = id == null ? "" : id;
     }
 
     public boolean doNotDisturb() {

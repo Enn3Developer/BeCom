@@ -116,6 +116,22 @@ public final class AppsSavedData extends WorldSavedData {
         return store;
     }
 
+    /**
+     * Starts phone {@code number}'s apps over (docs/app-api.md §7.1): nothing of them is kept but the count of its
+     * installs, which goes on, so nothing an app did before is taken for one installed since. Its data is made afresh,
+     * as any phone's is.
+     */
+    public void wipe(int number) {
+        PhoneAppData old = phones.remove(number);
+        PhoneAppData phone = fresh(number);
+        if (old != null) phone.apps()
+            .restoreSeq(
+                old.apps()
+                    .seq());
+        made.accept(number, phone);
+        markDirty();
+    }
+
     /** Forgets a phone's apps: its number is gone. */
     public void forget(int number) {
         if (phones.remove(number) != null | seen.remove(number) != null) markDirty();

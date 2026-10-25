@@ -88,6 +88,15 @@ again, until it turns into this one. Its `becom` program does the common jobs:
 | `becom publish <file>` | Asks the nearest player, on their phone, to publish an app under their name |
 | `becom send <number> <app> <text>` | Sends data to an app on a phone, or to a computer |
 | `becom listen` | Prints data as it arrives |
+| `becom root <number>` | Asks a phone's owner, on it, to root it, which wipes it |
+| `becom unroot <number>` | Asks a phone's owner, on it, to unroot it, which wipes it |
+| `becom root install <app id> <number>` | Asks a rooted phone's owner, on it, to install a mod's app |
+
+A rooted phone trusts its owner's choices. It comes with no apps at all, not even Phone, and any app on it may do what
+only BeCom's own apps can (take calls, change the phone's settings, manage other apps, use the App Store) once its owner
+allows it, in the install prompt or in a Settings app. It rings for calls once a Settings app has chosen its call app.
+Unrooting brings BeCom's own apps back. Both wipe the phone: its apps and their files, its calls, its blocked list and
+its settings. A server can switch rooting off with `allowRoot`.
 
 ## Data
 

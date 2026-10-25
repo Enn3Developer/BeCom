@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentText;
 
 import com.enn3developer.becom.BeCom;
@@ -184,7 +185,7 @@ public final class AppHost {
 
     /**
      * What's kept of phone {@code number}'s apps, null when nothing is: a carried phone's is made at the first look,
-     * with BeCom's own apps on it (docs/app-api.md §3.4).
+     * with BeCom's own apps on it unless it's rooted (docs/app-api.md §3.4).
      */
     private PhoneAppData appsOf(int number) {
         PhoneAppData kept = data.get()
@@ -444,11 +445,11 @@ public final class AppHost {
     // region Installs
 
     /**
-     * BeCom's own apps go on every carried phone (docs/app-api.md §3.4, §9.1): those it lacks, made now, as its data
-     * is made or the world loads. They're the system's, before every other app. Returns whether any was installed.
+     * BeCom's own apps go on every unrooted carried phone (docs/app-api.md §3.4, §9.1): those it lacks, made now, as
+     * its data is made or the world loads. They're the system's, before every other app. Returns whether any went on.
      */
     boolean preinstall(int number, PhoneAppData kept) {
-        if (!carried(number)) return false;
+        if (!carried(number) || rooted(number)) return false;
         List<AppManifest> own = new ArrayList<>();
         String modName = null;
         for (String id : BuiltIns.IDS) {
@@ -506,6 +507,69 @@ public final class AppHost {
             enqueue(number, phone.foreground, Inbox.ON, message("app.open"), 0, true, null);
         }
         return result;
+    }
+
+    /**
+     * The owner of rooted phone {@code number} chose which root uses of {@code asked} app {@code id} has: those in
+     * {@code granted} (docs/app-api.md §7.1). It's just installed or updated, so its next start reads them.
+     */
+    void grant(int number, String id, int asked, int granted) {
+        PhoneApps.App app = app(number, id);
+        if (app == null || asked == 0) return;
+        kept(number).apps()
+            .replace(app.granted(asked, granted));
+        markDirty();
+        clock.changed();
+    }
+
+    /**
+     * Roots or unroots phone {@code number} (docs/app-api.md §7.1), which wipes it: every app goes, with everything
+     * kept of it and the files it kept, and its senders hear so; the phone's calls, blocked list and settings go too.
+     * Unrooted, it has BeCom's own apps again, freshly installed; rooted, none at all.
+     */
+    void root(int number, boolean rooted) {
+        PhoneRecord record = phones.record(number);
+        if (record == null) return;
+        PhoneAppData kept = data.get()
+            .phoneIfAny(number);
+        if (kept != null) {
+            for (Inbox.Entry entry : kept.inbox()
+                .take(Integer.MAX_VALUE, id -> true)) if (entry.ack() != 0) verdict(number, entry.ack(), "no_such_app");
+            for (PhoneApps.App app : kept.apps()
+                .all()) {
+                data.get()
+                    .acks()
+                    .forget(number, app.id());
+                services.forget(number, app.id());
+            }
+        }
+        stop(number);
+        live.remove(number);
+        hudSent.values()
+            .removeIf(sent -> sent.number() == number);
+        uses.forget(number);
+        String key = Integer.toString(number);
+        lastData.keySet()
+            .removeIf(k -> k.startsWith(key + ":"));
+        storageUsed.keySet()
+            .removeIf(k -> k.equals(key) || k.startsWith(key + ":"));
+        PhoneMachine.forgetStorage(number);
+        record.setRooted(rooted);
+        record.wipe();
+        phones.registry()
+            .changed();
+        EntityPlayerMP holder = holderOf(number);
+        ItemStack stack = holder == null ? null : new PhoneHandle.CarriedPhone(number).stack(holder);
+        if (stack != null) {
+            ItemCarriedPhone.wipe(stack);
+            holder.inventory.markDirty();
+            // Its stack shows it's rooted now, not at the next second.
+            carried.refresh(holder);
+        }
+        // Made afresh as any phone's apps are: an unrooted phone's with BeCom's own on it.
+        data.get()
+            .wipe(number);
+        clock.changed();
     }
 
     /**
@@ -898,7 +962,7 @@ public final class AppHost {
                 tree,
                 app.manifest()
                     .name(),
-                allowed(app));
+                allowed(number, app));
         } catch (AppTree.Invalid e) {
             refuse(number, phone, id, "view: " + e.getMessage());
             return;
@@ -917,7 +981,7 @@ public final class AppHost {
         PhoneApps.App app = app(number, id);
         if (app == null || !app.allows(Use.HUD)) return;
         try {
-            List<AppTree.Node> checked = AppTree.hud(panels instanceof Map<?, ?> ? panels : null, allowed(app));
+            List<AppTree.Node> checked = AppTree.hud(panels instanceof Map<?, ?> ? panels : null, allowed(number, app));
             setHud(phone, id, checked);
         } catch (AppTree.Invalid e) {
             refuse(number, phone, id, "hud: " + e.getMessage());
@@ -979,7 +1043,7 @@ public final class AppHost {
         s.put("time", clock.worldTime());
         SignalLevel level = net.levelOf(number);
         s.put("signal", Map.of("level", (long) level.ordinal(), "name", LEVEL_NAMES[level.ordinal()]));
-        s.put("rooted", false);
+        s.put("rooted", rooted(number));
         if (phone.foreground != null) s.put("foreground", phone.foreground);
         s.put(
             "limits",
@@ -997,7 +1061,7 @@ public final class AppHost {
             a.put("seq", app.seq());
             if (app.start() != null) a.put("start", app.start());
             Map<Object, Object> uses = new LinkedHashMap<>();
-            for (Use use : allowed(app)) uses.put(use.word(), true);
+            for (Use use : allowed(number, app)) uses.put(use.word(), true);
             a.put("uses", uses);
             List<Notices.Notice> notices = new ArrayList<>();
             if (opened.contains(app.id())) {
@@ -1161,7 +1225,7 @@ public final class AppHost {
             net.verdict(to, from, m.ack(), "no_such_app");
             return;
         }
-        if (!allowed(app).contains(Use.NET)) {
+        if (!allowed(to, app).contains(Use.NET)) {
             net.verdict(to, from, m.ack(), "refused");
             return;
         }
@@ -1201,13 +1265,29 @@ public final class AppHost {
     // region What the apps may do
 
     /**
-     * What an app may use now: what it says it uses, less what its holder switched off. Root uses are the system's
-     * apps', BeCom's own on an unrooted phone, and a rooted phone's (docs/app-api.md §7).
+     * What app {@code app} on phone {@code number} may use now: what it says it uses, less what was switched off. A
+     * root use needs more: on an unrooted phone only BeCom's own apps have theirs; on a rooted one an app has those
+     * its owner granted, while the server allows root (docs/app-api.md §7).
      */
-    Set<Use> allowed(PhoneApps.App app) {
+    Set<Use> allowed(int number, PhoneApps.App app) {
+        boolean roots = system(app) || grants(number);
         Set<Use> uses = new HashSet<>();
-        for (Use use : Use.VALUES) if (app.allows(use) && (!use.root() || system(app))) uses.add(use);
+        for (Use use : Use.VALUES) if (app.allows(use) && (roots || !use.root())) uses.add(use);
         return uses;
+    }
+
+    /**
+     * Whether apps on phone {@code number} may be granted root uses, by its owner: it's rooted, and the server allows
+     * root (docs/app-api.md §7.1).
+     */
+    boolean grants(int number) {
+        return rooted(number) && t.allowRoot();
+    }
+
+    /** Whether phone {@code number} is rooted (docs/app-api.md §7.1). */
+    boolean rooted(int number) {
+        PhoneRecord record = phones.record(number);
+        return record != null && record.rooted();
     }
 
     /** Whether {@code app} is the system's: BeCom's own, preinstalled, which stays and weighs nothing. */
@@ -1218,7 +1298,7 @@ public final class AppHost {
 
     /** Whether any app on phone {@code number} may use {@code use}. */
     boolean anyAllowed(int number, Use use) {
-        for (PhoneApps.App app : installed(number)) if (allowed(app).contains(use)) return true;
+        for (PhoneApps.App app : installed(number)) if (allowed(number, app).contains(use)) return true;
         return false;
     }
 
@@ -1227,10 +1307,19 @@ public final class AppHost {
         return app.java() && java.slow(app.id());
     }
 
-    /** The phone's call app (docs/app-api.md §9.3), null for none: on an unrooted phone BeCom's Phone. */
+    /**
+     * The phone's call app (docs/app-api.md §9.3), null for none: BeCom's Phone on an unrooted phone, and on a rooted
+     * one what a Settings app chose; either only while it's installed and may use {@code calls}.
+     */
     String callApp(int number) {
-        PhoneApps.App app = app(number, BuiltIns.DIALER);
-        return app != null && allowed(app).contains(Use.CALLS) ? app.id() : null;
+        PhoneRecord record = phones.record(number);
+        PhoneApps.App app = app(number, record != null && record.rooted() ? record.callApp() : BuiltIns.DIALER);
+        return app != null && allowed(number, app).contains(Use.CALLS) ? app.id() : null;
+    }
+
+    /** Whether phone {@code number} rings for a call: it has a call app to take it (docs/app-api.md §9.3). */
+    public boolean takesCalls(int number) {
+        return callApp(number) != null;
     }
 
     /** Whether a call rings phone {@code number}, which has a call app to take it. */
@@ -1313,7 +1402,7 @@ public final class AppHost {
 
     boolean allows(int number, String id, Use use) {
         PhoneApps.App app = app(number, id);
-        return app != null && allowed(app).contains(use);
+        return app != null && allowed(number, app).contains(use);
     }
 
     /** The app on phone {@code number}'s screen, or null. */
@@ -1768,7 +1857,8 @@ public final class AppHost {
                 .all())) {
             boolean call = app.id()
                 .equals(callApp);
-            if (!allowed(app).contains(use) || !running.contains(app.id()) && !app.background() && !call) continue;
+            if (!allowed(number, app).contains(use) || !running.contains(app.id()) && !app.background() && !call)
+                continue;
             JavaApp code = java.code(app);
             if (app.java() && (code == null || !code.handles(type))) continue;
             kept.inbox()

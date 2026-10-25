@@ -193,12 +193,20 @@ public final class PhoneUi extends CanvasScreen {
             Paint.LIGHT);
         float barsX = batteryX - 6 - 18;
         Paint.bars(c, barsX, SY + 5, v.service());
+        float chipX = barsX;
         if (v.phone()
             .meInRange()) {
             // The board's chip, 20 by 13 around "ME".
-            float x = barsX - 6 - 20;
-            c.rect(x, SY + 5, 20, 13, Paint.CYAN);
-            Paint.centered(c, "ME", x + 10, SY + 5 + 3, 11, Paint.SCREEN);
+            chipX -= 6 + 20;
+            c.rect(chipX, SY + 5, 20, 13, Paint.CYAN);
+            Paint.centered(c, "ME", chipX + 10, SY + 5 + 3, 11, Paint.SCREEN);
+        }
+        if (v.phone()
+            .rooted()) {
+            // A rooted phone's chip, 13 square around "#" (docs/app-api.md §7.1).
+            chipX -= 6 + 13;
+            c.rect(chipX, SY + 5, 13, 13, Paint.Style.DANGER.face);
+            Paint.centered(c, "#", chipX + 6.5f, SY + 5 + 3, 11, Paint.WHITE);
         }
     }
 
@@ -271,6 +279,18 @@ public final class PhoneUi extends CanvasScreen {
         // longest name and 16 between rows.
         float rowY = line + 10 + 14;
         List<Tile> tiles = tiles(v);
+        if (tiles.isEmpty() && v.phone()
+            .rooted()) {
+            // A rooted phone comes with no apps at all (docs/app-api.md §7.1).
+            for (String hint : Paint.wrap(
+                c,
+                "No apps yet: a rooted phone gets each one from a computer, with becom root install or becom install.",
+                12,
+                SW - 28)) {
+                c.text(hint, x, rowY + 3, 12, Paint.DIM);
+                rowY += 15;
+            }
+        }
         float column = (SW - 20) / 4;
         for (int first = 0; first < tiles.size(); first += 4) {
             int lines = 1;

@@ -98,6 +98,8 @@ public final class GlobalSavedData extends WorldSavedData {
         PhoneKind kind = kindOf(tag.getString("kind"));
         PhoneRecord record = new PhoneRecord(number, kind, readUuid(tag, "owner"), tag.getString("ownerName"));
         record.setLocation(tag.getInteger("dim"), tag.getLong("pos"));
+        record.setRooted(tag.getBoolean("rooted"));
+        record.setCallApp(tag.getString("callApp"));
         record.setDoNotDisturb(tag.getBoolean("dnd"));
         record.setHidden(tag.getBoolean("hidden"));
         record.setSilent(tag.getBoolean("silent"));
@@ -143,6 +145,8 @@ public final class GlobalSavedData extends WorldSavedData {
         tag.setString("ownerName", record.ownerName());
         tag.setInteger("dim", record.dimension());
         tag.setLong("pos", record.pos());
+        tag.setBoolean("rooted", record.rooted());
+        tag.setString("callApp", record.callApp());
         tag.setBoolean("dnd", record.doNotDisturb());
         tag.setBoolean("hidden", record.hidden());
         tag.setBoolean("silent", record.silent());

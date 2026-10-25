@@ -47,6 +47,8 @@ public final class PhoneScreenActions {
         PhoneRecord record = becom.phones.record(number);
         if (record == null) return PhoneView.EMPTY;
         boolean manage = Ownership.mayManage(player, record.owner());
+        boolean owns = player.getUniqueID()
+            .equals(record.owner());
         Call call = becom.calls.book()
             .callOfPhone(number);
         Call.Leg own = call == null ? null : call.legOf(number);
@@ -152,7 +154,7 @@ public final class PhoneScreenActions {
                     (long) ((ItemCarriedPhone) stack.getItem()).charge(stack),
                     (long) ((ItemCarriedPhone) stack.getItem()).maxCharge(stack)),
             carried ? viaOf(becom, number) : PhoneView.Via.NONE,
-            carried ? appsOf(becom, number, manage) : AppsView.NONE,
+            carried ? appsOf(becom, number, manage, owns) : AppsView.NONE,
             new PhoneView.Phone(
                 record.kind()
                     .ordinal(),
@@ -161,7 +163,8 @@ public final class PhoneScreenActions {
                 manage && !carried ? record.missedSeen() : 0,
                 speedDialOf(record),
                 handle instanceof PhoneHandle.Videophone ? becom.calls.hereAt(number) : 0,
-                record.camera()));
+                record.camera(),
+                record.rooted()));
     }
 
     private static List<Integer> speedDialOf(PhoneRecord record) {
@@ -208,7 +211,7 @@ public final class PhoneScreenActions {
         return false;
     }
 
-    private record CachedApps(long version, boolean manage, AppsView view) {}
+    private record CachedApps(long version, boolean manage, boolean owns, AppsView view) {}
 
     // Each open phone's apps view, built again only when the apps' version moves: the view is asked for every tick,
     // and building it measures and searches every app's source.
@@ -221,18 +224,19 @@ public final class PhoneScreenActions {
     };
 
     /**
-     * A carried phone's apps: installed, the open one, an offer, the home cards and the store. Whoever holds it has the
-     * system's apps, which mind who holds the phone themselves; its owner and their team have the rest, and its
-     * notifications.
+     * A carried phone's apps: installed, the open one, a computer's question, the home cards and the store. Whoever
+     * holds it has the system's apps, which mind who holds the phone themselves; its owner and their team have the
+     * rest, and its notifications; its owner alone the questions that are theirs.
      */
-    private static AppsView appsOf(BeComServer becom, int number, boolean manage) {
+    private static AppsView appsOf(BeComServer becom, int number, boolean manage, boolean owns) {
         long version = becom.apps.version();
         CachedApps cached = APPS_VIEWS.get(number);
         AppsView view;
-        if (cached != null && cached.version() == version && cached.manage() == manage) view = cached.view();
+        if (cached != null && cached.version() == version && cached.manage() == manage && cached.owns() == owns)
+            view = cached.view();
         else {
-            view = buildApps(becom, number, manage);
-            APPS_VIEWS.put(number, new CachedApps(version, manage, view));
+            view = buildApps(becom, number, manage, owns);
+            APPS_VIEWS.put(number, new CachedApps(version, manage, owns, view));
         }
         // The store pages its apps were shown change with each query, not with the apps' version: put in each time.
         List<AppsView.Icon> icons = new ArrayList<>();
@@ -245,7 +249,7 @@ public final class PhoneScreenActions {
         return view.shown(icons);
     }
 
-    private static AppsView buildApps(BeComServer becom, int number, boolean manage) {
+    private static AppsView buildApps(BeComServer becom, int number, boolean manage, boolean owns) {
         AppHost apps = becom.apps.host;
         List<AppsView.App> installed = new ArrayList<>();
         for (PhoneApps.App app : apps.installed(number)) {
@@ -280,25 +284,25 @@ public final class PhoneScreenActions {
                 question == null ? AppsView.Question.NONE
                     : new AppsView.Question(question.id(), question.title(), question.text()),
                 apps.brought(number));
-        Offers.Offer offer = manage ? becom.apps.offers.offer(number) : null;
+        Offers offers = becom.apps.offers;
+        Offers.Offer offer = manage ? offers.shown(number, owns) : null;
+        AppManifest m = offer == null ? null : offer.manifest();
         AppsView.Offer offered = offer == null ? AppsView.Offer.NONE
             : new AppsView.Offer(
                 offer.id(),
-                offer.publish(),
-                offer.manifest()
-                    .name(),
-                offer.manifest()
-                    .version(),
+                AppsView.Kind.valueOf(
+                    offer.kind()
+                        .name()),
+                m == null ? "" : m.name(),
+                m == null ? "" : m.version(),
                 offer.author(),
                 offer.where(),
-                offer.files()
-                    .size(),
-                offer.manifest()
-                    .uses(),
-                offer.manifest()
-                    .accent(),
-                offer.manifest()
-                    .icon());
+                offers.size(offer),
+                m == null ? 0 : m.uses(),
+                m == null ? 0 : m.accent(),
+                m == null ? "" : m.icon(),
+                offers.grantable(number, offer, owns),
+                offers.granted(number, offer, owns));
         List<AppsView.Card> cards = new ArrayList<>();
         if (manage) for (com.enn3developer.becom.logic.app.Notices.Notice notice : apps.cards(number)) {
             PhoneApps.App app = apps.app(number, notice.app());
@@ -483,9 +487,11 @@ public final class PhoneScreenActions {
         if (number >= 0) BeComServer.get().apps.host.answer(number, id, yes);
     }
 
-    public static void answerOffer(EntityPlayer player, PhoneHandle handle, long id, boolean accept, boolean team) {
+    public static void answerOffer(EntityPlayer player, PhoneHandle handle, long id, boolean accept, boolean team,
+        int grants) {
         int number = appPhone(player, handle);
-        if (number >= 0) BeComServer.get().apps.offers.answer((EntityPlayerMP) player, number, id, accept, team);
+        if (number >= 0)
+            BeComServer.get().apps.offers.answer((EntityPlayerMP) player, number, id, accept, team, grants);
     }
 
     // endregion

@@ -1055,7 +1055,7 @@ store.install(id [, result])   store.report(id, why [, result])
   client with the HUD (§8.6). Nothing of it is a client setting any more.
 - **`call_app`** is the phone's call app (§9.3). It's set through `settings.set("call_app", id)`, so only an app
   with `settings` (a Settings app) can choose it.
-- **`apps.allow` on a root use** works only on a rooted phone (§7.1).
+- **`apps.allow` on a root use** works only on a rooted phone, for its owner (§7.1).
 
 ## 7. Uses and root
 
@@ -1110,13 +1110,19 @@ There is no admin list of trusted apps. Trust is a property of the *phone*, deci
     - `becom install` works for Lua apps as on any phone.
     - Once an App Store app is installed, the store works too.
 - **Granting root uses:**
+    - Every install starts with its root uses off, BeCom's own preinstalled ones aside, and an update turns off a root
+      use its old version didn't have.
     - The install prompt on a rooted phone lists the app's root uses as switches the owner sets there, each with a
-      line saying plainly what it lets the app do.
+      line saying plainly what it lets the app do. They start as the installed version has them.
+    - Only the owner's answer sets them: a teammate's accepted install leaves them as they were.
     - Later changes go through `apps.allow`, so they need an installed app holding `apps` (a Settings app).
 - **Unrooting** brings BeCom's own apps back, freshly installed. They cold start with `reason = "install"`.
 - A rooted phone shows it: a `#` chip in the status bar, a line in its tooltip, and `phone.rooted()`.
 - **If `allowRoot` is switched off** while phones are rooted, they stay rooted and keep their apps, but root uses
   are denied until the owner unroots. Nothing is wiped behind anyone's back.
+- **Who's asked:** root, unroot and root install go to the owner only, holding the phone; with someone else holding
+  it, the request is `denied`. Rooting a rooted phone, or unrooting an unrooted one, is `invalid`; a root install onto
+  an unrooted phone is `denied`.
 
 ## 8. Widgets
 
@@ -1420,7 +1426,8 @@ Calls, incoming ones included, belong to one app: the phone's **call app** (`cal
       apps with `calls` granted.
     - Until one is chosen there is none. So a rooted phone takes calls only once it has both a call app and a
       Settings app to choose it with.
-    - If the call app is uninstalled, or its `calls` grant is switched off, there is none again.
+    - If the call app is uninstalled, or its `calls` grant is switched off, there is none again, until it's back:
+      the choice stays.
 - **No call app, no ring.** A call to a phone with no call app doesn't ring there. The caller is told the phone is
   unreachable, as for a phone that's switched off. The call still goes into the phone's history as missed, so a
   call app installed later sees it.
@@ -1914,7 +1921,16 @@ Each step leaves the game working.
     - The App Store's pages name apps the phone hasn't installed: the server sends the icons of the store page a
       phone's apps were last shown (`AppsView.icons`).
     - `phone.limits()` has `digits`, how long a phone's number is, which the dialer stops typing at.
-7. **Root**: the flag, the wipe, the prompts, `call_app` and no-ring-without-one, the CLI commands.
+7. **Root**: the flag, the wipe, the prompts, `call_app` and no-ring-without-one, the CLI commands. *Done.*
+    - The flag is the phone's record's, saved with it; the stack mirrors it for its tooltip. A copy of a phone is a
+      new phone, unrooted.
+    - `AppHost.root` wipes: the phone's app data is made afresh, with its count of installs going on, so a round in
+      flight never lands on an app installed since; then its machine and files, the record's calls and settings
+      (`PhoneRecord.wipe`), and the stack's own settings.
+    - `PhoneApps` holds the grant rules: an app's denied uses are what was switched off and the root uses not granted.
+    - Settings has a Call app page on a rooted phone, and its apps' root uses say "Needs a rooted phone" on an
+      unrooted one.
+    - The prompts are painted in plain English, as the rest of the shell will be (step 9).
 8. **`me`**: `MeService`, then the app and card APIs on it.
 9. **Shell cleanup**: the leftover `PhoneView` and `PhoneActions`.
 

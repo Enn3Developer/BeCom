@@ -21,10 +21,11 @@ import com.enn3developer.becom.server.PhoneService;
 final class SystemUses {
 
     /**
-     * Who holds a phone now, null when nobody online does; its record; the stack they hold it as; and whether they may
-     * manage it, its owner or their team. The holder's rights still apply, whatever the app may (docs/app-api.md §7).
+     * Who holds a phone now, null when nobody online does; its record; the stack they hold it as; whether they may
+     * manage it, its owner or their team; and whether they own it. The holder's rights still apply, whatever the app
+     * may (docs/app-api.md §7).
      */
-    record Holding(EntityPlayerMP player, PhoneRecord record, ItemStack stack, boolean manages) {}
+    record Holding(EntityPlayerMP player, PhoneRecord record, ItemStack stack, boolean manages, boolean owns) {}
 
     private final AppHost host;
     private final PhoneService phones;
@@ -52,22 +53,24 @@ final class SystemUses {
         PhoneRecord record = phones.record(number);
         ItemStack stack = player == null ? null : new PhoneHandle.CarriedPhone(number).stack(player);
         boolean manages = player != null && record != null && Ownership.mayManage(player, record.owner());
-        return new Holding(player, record, stack, manages);
+        boolean owns = manages && player.getUniqueID()
+            .equals(record.owner());
+        return new Holding(player, record, stack, manages, owns);
     }
 
     /** Adds to a round's snapshot what the queries of {@code apps}, the round's, may read. */
     void snapshot(int number, Map<Object, Object> s, List<PhoneApps.App> apps) {
         Holding h = holding(number);
         radio.snapshot(number, s, h);
-        if (any(apps, Use.CONTACTS)) people.contacts(number, s, h);
-        if (any(apps, Use.HISTORY)) people.history(s, h);
-        if (any(apps, Use.CALLS)) calls.snapshot(number, s, h);
-        if (any(apps, Use.SETTINGS)) settings.snapshot(number, s, h);
-        if (any(apps, Use.APPS)) this.apps.snapshot(number, s, h);
+        if (any(number, apps, Use.CONTACTS)) people.contacts(number, s, h);
+        if (any(number, apps, Use.HISTORY)) people.history(s, h);
+        if (any(number, apps, Use.CALLS)) calls.snapshot(number, s, h);
+        if (any(number, apps, Use.SETTINGS)) settings.snapshot(number, s, h);
+        if (any(number, apps, Use.APPS)) this.apps.snapshot(number, s, h);
     }
 
-    private boolean any(List<PhoneApps.App> apps, Use use) {
-        for (PhoneApps.App app : apps) if (host.allowed(app)
+    private boolean any(int number, List<PhoneApps.App> apps, Use use) {
+        for (PhoneApps.App app : apps) if (host.allowed(number, app)
             .contains(use)) return true;
         return false;
     }

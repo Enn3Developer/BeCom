@@ -40,7 +40,7 @@ public record Tunables(
     int appsPerPhone, int appSourceKB, int javaAppKB, int appFiles, int appMessageKB, int appWakeSeconds,
     int appAwakeSeconds, int appOfferSeconds, int appAuthorReach, int appLogLines, int appAckSeconds, int appNotices,
     int homeNotices, int hudPanels, int appThreads, int appStateKB, int appSlowMillis, int appHangSeconds,
-    int appMessageEU, int storeApps, int storeAppsPerAuthor, int computerForgetDays, int mirrorPower,
+    int appMessageEU, int storeApps, int storeAppsPerAuthor, int computerForgetDays, int mirrorPower, boolean allowRoot,
     // Video
     int videoPoseRate, int videoHeightMedium, int videoHeightHigh, int videoHeightMax, int videoFpsMedium,
     int videoFpsHigh, int videoFpsMax, int rearWidthHigh, int rearHeightHigh, int rearFpsHigh, int rearWidthMax,
@@ -198,6 +198,7 @@ public record Tunables(
         d.put("appHangSeconds", 10);
         // One tick of phoneAppDrain.
         d.put("appMessageEU", 8);
+        d.put("allowRoot", true);
         d.put("storeApps", 1024);
         d.put("storeAppsPerAuthor", 32);
         d.put("mirrorPower", 64);

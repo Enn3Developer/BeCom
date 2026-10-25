@@ -44,7 +44,7 @@ public final class Apps {
         this.store = new StoreService(t, phones, calls, net, mirrors, clock, () -> data);
         store.setHost(host);
         host.setStore(store);
-        this.offers = new Offers(t, phones, carried, calls, computers, store, host, clock, () -> data);
+        this.offers = new Offers(t, phones, carried, calls, computers, store, host, registry, clock, () -> data);
     }
 
     public void attach(AppsSavedData data) {

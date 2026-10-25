@@ -30,9 +30,9 @@ import li.cil.oc.api.prefab.ManagedEnvironment;
 /**
  * A BeCom Card in a computer (docs/app-api.md §11): its number, kept on the card, and the {@code becom} component. A
  * message for it rings {@code becom_message} (from_number, from_app, type), and waits for {@code receive()}, which is
- * its sender's ok; a send's verdict comes as {@code becom_sent} (request, ok, reason), and an install or publish it
- * asked for ends with {@code becom_install} (request, number, result, detail) or {@code becom_publish} (request,
- * result, detail).
+ * its sender's ok; a send's verdict comes as {@code becom_sent} (request, ok, reason), and an install, publish, root or
+ * unroot it asked for ends with {@code becom_install} (request, number, result, detail), {@code becom_publish}
+ * (request, result, detail) or {@code becom_root} (request, number, result).
  */
 public final class BecomCard extends ManagedEnvironment {
 
@@ -282,6 +282,34 @@ public final class BecomCard extends ManagedEnvironment {
         Object files = files(args.checkAny(0));
         if (files instanceof String why) return new Object[] { null, "invalid", why };
         return asked(apps.offers.publish(this, (AppPackage) files));
+    }
+
+    @Callback(
+        doc = "function(to:number):number|nil, string[, string] -- Asks phone `to`'s owner, on it, to root it, which "
+            + "wipes it. Returns the request id its becom_root answer names, or nil and why not.")
+    public Object[] root(Context context, Arguments args) {
+        Apps apps = apps();
+        if (apps == null || number < 0) return new Object[] { null, "no_number" };
+        return asked(apps.offers.root(this, args.checkInteger(0), true));
+    }
+
+    @Callback(
+        doc = "function(to:number):number|nil, string[, string] -- Asks phone `to`'s owner, on it, to unroot it, which "
+            + "wipes it. Returns the request id its becom_root answer names, or nil and why not.")
+    public Object[] unroot(Context context, Arguments args) {
+        Apps apps = apps();
+        if (apps == null || number < 0) return new Object[] { null, "no_number" };
+        return asked(apps.offers.root(this, args.checkInteger(0), false));
+    }
+
+    @Callback(
+        doc = "function(to:number, app:string):number|nil, string[, string] -- Asks rooted phone `to`'s owner, on "
+            + "it, to install a mod's app, BeCom's own included. Returns the request id its becom_install answer "
+            + "names, or nil and why not.")
+    public Object[] rootInstall(Context context, Arguments args) {
+        Apps apps = apps();
+        if (apps == null || number < 0) return new Object[] { null, "no_number" };
+        return asked(apps.offers.rootInstall(this, args.checkInteger(0), args.checkString(1)));
     }
 
     private static Object[] asked(Offers.Asked asked) {

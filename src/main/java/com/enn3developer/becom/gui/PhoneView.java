@@ -72,13 +72,13 @@ public record PhoneView(int number, String owner, boolean mayManage, State state
     /**
      * The phone itself: its kind's ordinal (PhoneKind); an ME Phone's network name, empty for none, and whether it's in
      * its wireless range; when its owner last saw its missed calls, by the history's clock; a desk phone's speed-dial
-     * numbers (0 for an empty key), how many players stand in a Videophone's room, and whether a Videophone's camera is
-     * on.
+     * numbers (0 for an empty key), how many players stand in a Videophone's room, whether a Videophone's camera is
+     * on, and whether a carried phone is rooted (docs/app-api.md §7.1).
      */
     public record Phone(int kind, String meName, boolean meInRange, long missedSeen, List<Integer> speedDial, int here,
-        boolean camera) {
+        boolean camera, boolean rooted) {
 
-        public static final Phone NONE = new Phone(0, "", false, 0, List.of(), 0, true);
+        public static final Phone NONE = new Phone(0, "", false, 0, List.of(), 0, true, false);
     }
 
     /** A recent call; {@code time} names the row when the owner blocks from it. */
@@ -189,6 +189,7 @@ public record PhoneView(int number, String owner, boolean mayManage, State state
         for (int key : keys) buf.writeInt(key);
         buf.writeByte(Math.min(phone.here(), 255));
         buf.writeBoolean(phone.camera());
+        buf.writeBoolean(phone.rooted());
     }
 
     public static PhoneView read(PacketBuffer buf) {
@@ -245,6 +246,7 @@ public record PhoneView(int number, String owner, boolean mayManage, State state
             missedSeen,
             speedDial,
             buf.readUnsignedByte(),
+            buf.readBoolean(),
             buf.readBoolean());
         return new PhoneView(
             number,

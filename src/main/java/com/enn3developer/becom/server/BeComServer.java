@@ -120,6 +120,7 @@ public final class BeComServer {
             network,
             meGrids);
         calls.setCallChanged(apps.host::callChanged);
+        calls.setTakesCalls(apps.host::takesCalls);
         carried.setWatching(
             id -> video.plan()
                 .sees(id));

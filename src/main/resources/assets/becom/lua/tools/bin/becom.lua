@@ -4,6 +4,9 @@
 --   becom publish <dir|file>              publish a Lua app to the App Store; you confirm on your phone
 --   becom send <number> <app.path> <text> send to an app, or to a computer, and wait for its verdict
 --   becom listen                          print messages as they arrive, until Ctrl+C
+--   becom root <number>                   root a phone, which wipes it; its owner confirms on it
+--   becom unroot <number>                 unroot a phone, which wipes it; its owner confirms on it
+--   becom root install <app id> <number>  install a mod's app on a rooted phone; its owner confirms on it
 -- An app is a folder with a main.lua and the files it requires, or one .lua file.
 local component = require("component")
 local event = require("event")
@@ -106,6 +109,21 @@ elseif command == "publish" and args[2] then
   local result, why = answer("becom_publish", request)
   if not result then return end
   print("App Store: " .. result .. (why and (" (" .. tostring(why) .. ")") or ""))
+elseif command == "root" and args[2] == "install" and args[3] and tonumber(args[4]) then
+  local request, reason, detail = becom.rootInstall(tonumber(args[4]), args[3])
+  if not request then refused("Can't offer it", reason, detail) end
+  print("Asking the owner of phone " .. args[4] .. "...")
+  local number, result, why = answer("becom_install", request)
+  if not result then return end
+  print("Phone " .. tostring(number) .. ": " .. result .. (why and (" (" .. tostring(why) .. ")") or ""))
+elseif (command == "root" or command == "unroot") and tonumber(args[2]) then
+  local ask = command == "root" and becom.root or becom.unroot
+  local request, reason, detail = ask(tonumber(args[2]))
+  if not request then refused("Can't " .. command .. " it", reason, detail) end
+  print("This wipes phone " .. args[2] .. ". Asking its owner...")
+  local number, result = answer("becom_root", request)
+  if not result then return end
+  print("Phone " .. tostring(number) .. ": " .. result)
 elseif command == "send" and tonumber(args[2]) and args[3] and args[4] then
   local request, reason, detail = becom.send(tonumber(args[2]), args[3], table.concat(args, " ", 4))
   if not request then refused("Not sent", reason, detail) end
@@ -133,4 +151,7 @@ else
   print("  becom publish <folder|file>")
   print("  becom send <number> <app.path> <text>")
   print("  becom listen")
+  print("  becom root <phone number>")
+  print("  becom unroot <phone number>")
+  print("  becom root install <app id> <phone number>")
 end
