@@ -125,7 +125,7 @@ public final class AppHost {
 
     AppHost(Tunables t, PhoneService phones, CarriedPhones carried, CallService calls, RadioService radio,
         VideoService video, DataNet net, Computers computers, AppClock clock, Supplier<AppsSavedData> data,
-        JavaApps registry) {
+        JavaApps registry, MeService me) {
         this.t = t;
         this.phones = phones;
         this.carried = carried;
@@ -146,7 +146,8 @@ public final class AppHost {
             new CallsUse(calls, video, phones, this),
             new SettingsUse(phones, calls, carried, this),
             new AppsUse(t, carried, this),
-            new StoreUse(this));
+            new StoreUse(this),
+            new MeUse(me, this, clock));
         this.effects = new AppEffects(t, calls, net, clock, this, services, registry, uses);
         carried.setApps(lua::running, this::billed, java::owed);
     }
@@ -433,6 +434,7 @@ public final class AppHost {
             .acks()
             .forget(number, id);
         services.forget(number, id);
+        uses.me.forget(number, id);
         PhoneMachine.forgetFiles(number, id);
         data.get()
             .markDirty();
@@ -1433,6 +1435,12 @@ public final class AppHost {
             .phone(number);
     }
 
+    /** What the host keeps of phone {@code number}'s apps, or null while it keeps nothing. */
+    PhoneAppData keptIfAny(int number) {
+        return data.get()
+            .phoneIfAny(number);
+    }
+
     void markDirty() {
         data.get()
             .markDirty();
@@ -1866,6 +1874,18 @@ public final class AppHost {
             if (call) callNews(number);
             enqueue(number, app.id(), Inbox.ON, new LinkedHashMap<>(msg), 0, app.background(), null);
         }
+    }
+
+    /**
+     * The system's news for app {@code app} alone, while it may use {@code use}: it waits for the app wherever it is,
+     * waking the phone for one with background. A Java app that doesn't handle it isn't run for it.
+     */
+    void post(int number, String app, Use use, Map<Object, Object> msg) {
+        PhoneApps.App target = app(number, app);
+        if (target == null || !allowed(number, target).contains(use)) return;
+        JavaApp code = java.code(target);
+        if (target.java() && (code == null || !code.handles((String) msg.get("type")))) return;
+        enqueue(number, app, Inbox.ON, msg, 0, true, null);
     }
 
     /** Forgets the apps and the files of phones whose numbers are gone. */

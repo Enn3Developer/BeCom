@@ -43,12 +43,84 @@ class ConformanceTest {
         twin.round(twin.java.remote(ID + ".name", "Bo", 7), twin.java.remote(ID + ".nope", "Cy", 8));
         twin.round(twin.java.on(ID + ".boom"));
         twin.round(twin.java.on("app.open"));
+        twin.round(twin.java.on(ID + ".stock"));
+        Map<Object, Object> iron = entry("minecraft:iron_ingot", "Iron Ingot", 12);
+        twin.round(
+            twin.java.on(
+                ID + ".stocked",
+                "ok",
+                true,
+                "items",
+                Values.sequence(List.of(iron)),
+                "page",
+                0L,
+                "pages",
+                1L,
+                "total",
+                1L),
+            twin.java.on(ID + ".found", "ok", true, "entry", iron),
+            twin.java.on(
+                ID + ".status",
+                "ok",
+                true,
+                "network",
+                "Base",
+                "power",
+                Map.of("stored", 1000.5, "max", 2000.0, "usage", 3.25),
+                "storage",
+                Map.of("items", cells(), "fluids", cells()),
+                "cpus",
+                Values.sequence(List.of(Map.of("name", "Big", "busy", true, "bytes", 65536L, "co_processors", 4L)))),
+            twin.java.on(
+                ID + ".planned",
+                "ok",
+                true,
+                "plan",
+                Map.of(
+                    "id",
+                    "p1",
+                    "target",
+                    entry("minecraft:stick", "Stick", 0),
+                    "amount",
+                    4L,
+                    "bytes",
+                    1024L,
+                    "missing",
+                    Values.sequence(List.of(Map.of("entry", iron, "amount", 2L))),
+                    "uses",
+                    Values.sequence(List.of()))),
+            twin.java.on(ID + ".crafting", "ok", false, "reason", "no_cpu"),
+            twin.java.on(
+                ID + ".jobs",
+                "ok",
+                true,
+                "jobs",
+                Values.sequence(List.of(Map.of("job", "j1", "target", iron, "amount", 4L, "progress", 0.5)))),
+            twin.java.on(ID + ".low", "entry", iron));
+        twin.round(twin.java.on(ID + ".watches"));
 
         assertEquals(
             kept(),
             fresh(twin.lua()),
             "the Java twin's rounds changed: if build/conformance/rounds.lua is right, copy it over " + ROUNDS
                 + ", and BeCom OS's conformance_test.lua holds Lua to it");
+    }
+
+    /** An item's entry in an ME network, with no NBT. */
+    private static Map<Object, Object> entry(String id, String name, long amount) {
+        Map<Object, Object> e = new LinkedHashMap<>();
+        e.put("key", id + ":0");
+        e.put("kind", "item");
+        e.put("id", id);
+        e.put("meta", 0L);
+        e.put("name", name);
+        e.put("amount", amount);
+        e.put("craftable", false);
+        return e;
+    }
+
+    private static Map<Object, Object> cells() {
+        return Map.of("bytes_used", 100L, "bytes_total", 1000L, "types_used", 3L, "types_total", 63L);
     }
 
     /** The Java twin through the rounds, each one's inbox kept with what the app did. */

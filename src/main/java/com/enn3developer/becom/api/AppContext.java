@@ -175,11 +175,164 @@ public interface AppContext {
         void error(String format, Object... args);
     }
 
-    /** The AE2 network an ME Phone is linked to (docs/app-api.md §6.6). */
+    /**
+     * The AE2 network an ME Phone is linked to (docs/app-api.md §6.6), for reading and crafting; it needs {@code me}.
+     * A {@code what} is an entry's {@link Entry#key() key}, or an id: {@code "minecraft:iron_ingot"},
+     * {@code "gregtech:gt.metaitem.01:11305"}, {@code "fluid:water"}. Each app may have one plan in flight and two
+     * reads a second; past that they're {@link Reason#BUSY}.
+     */
     interface Me {
 
-        /** The network's name while it's in range; else why not. */
+        /**
+         * The network's name while the phone is in its range; else why not: {@link Reason#NO_ME} on a phone that
+         * isn't a linked ME Phone, {@link Reason#OUT_OF_RANGE}, {@link Reason#NO_POWER} or {@link Reason#DENIED}.
+         */
         Result<String> online();
+
+        /** A page of the network's stock. */
+        void items(Query query, Msg<Sys.MeItems> result);
+
+        /** The entry of {@code what}: its amount 0 when the network has none. */
+        void find(String what, Msg<Sys.MeFound> result);
+
+        /** The network's power, storage and crafting CPUs. */
+        void status(Msg<Sys.MeStatus> result);
+
+        /** Asks AE2 for a plan to craft {@code amount} of {@code what}; it comes once AE2 has worked it out. */
+        void plan(String what, long amount, Msg<Sys.MePlanned> result);
+
+        /** Starts plan {@code plan}, a {@link Plan#id()}, on a free CPU big enough for it. */
+        void craft(String plan, Msg<Sys.MeCrafting> result);
+
+        /** The jobs this app started that still run. */
+        void jobs(Msg<Sys.MeJobs> result);
+
+        /** Cancels job {@code job}, one this app started. */
+        void cancel(String job);
+
+        void cancel(String job, Msg<Sys.Done> result);
+
+        /**
+         * Sends {@code msg}, with the entry of {@code what}, once its amount is past {@code limit}, and again only
+         * after it was back: checked every {@code meWatchSeconds} while the phone is connected, through sleep and
+         * cold starts. Past {@code meWatches} watches it throws.
+         */
+        void watch(String what, Limit limit, Msg<Sys.MeWatched> msg);
+
+        /** The same, under {@code key}: setting a key again replaces its watch. */
+        void watch(String what, Limit limit, Msg<Sys.MeWatched> msg, String key);
+
+        void unwatch(String key);
+
+        /**
+         * A thing in the network: {@code kind} {@code "item"} or {@code "fluid"}; {@code id} {@code "modid:name"},
+         * or {@code "fluid:<name>"}; {@code amount} a count, or mB. {@code key} names it apart from the items that
+         * differ from it only by NBT.
+         */
+        record Entry(String key, String kind, String id, int meta, String name, long amount, boolean craftable) {
+
+            /** It as a Lua app has it: what keeps one in an app's state. */
+            public static final Codec<Entry> CODEC = Records.ME_ENTRY;
+        }
+
+        /**
+         * What {@link #items} asks for, every field null for its default: of {@code kind} {@code "item"} or
+         * {@code "fluid"}, or both; whose names have {@code search} in them, whatever case; craftable or not, or
+         * either; {@code sort} {@code "amount"}, the most first, or {@code "name"}; its {@code page}th page from 0,
+         * of {@code perPage} entries, at most 64.
+         */
+        record Query(String kind, String search, Boolean craftable, String sort, Integer page, Integer perPage) {
+
+            /** Everything, the most first. */
+            public static final Query ALL = new Query(null, null, null, null, null, null);
+
+            public Query kind(String kind) {
+                return new Query(kind, search, craftable, sort, page, perPage);
+            }
+
+            public Query search(String search) {
+                return new Query(kind, search, craftable, sort, page, perPage);
+            }
+
+            public Query craftable(Boolean craftable) {
+                return new Query(kind, search, craftable, sort, page, perPage);
+            }
+
+            public Query sort(String sort) {
+                return new Query(kind, search, craftable, sort, page, perPage);
+            }
+
+            public Query page(Integer page) {
+                return new Query(kind, search, craftable, sort, page, perPage);
+            }
+
+            public Query perPage(Integer perPage) {
+                return new Query(kind, search, craftable, sort, page, perPage);
+            }
+        }
+
+        /** Where a watch fires: {@code below} {@code amount}, or above it. */
+        record Limit(boolean below, long amount) {
+
+            public static Limit below(long amount) {
+                return new Limit(true, amount);
+            }
+
+            public static Limit above(long amount) {
+                return new Limit(false, amount);
+            }
+        }
+
+        /** So much of an entry: what a plan takes from the network, or misses. */
+        record Amount(Entry entry, long amount) {
+
+            /** It as a Lua app has it: what keeps one in an app's state. */
+            public static final Codec<Amount> CODEC = Records.ME_AMOUNT;
+        }
+
+        /**
+         * A crafting plan: {@code amount} of {@code target}, the CPU {@code bytes} it takes, what it takes from the
+         * network, and what's {@code missing} for it, without which it can't be started.
+         */
+        record Plan(String id, Entry target, long amount, long bytes, List<Amount> missing, List<Amount> uses) {
+
+            /** It as a Lua app has it: what keeps one in an app's state. */
+            public static final Codec<Plan> CODEC = Records.ME_PLAN;
+        }
+
+        /** A job the app started, still running: {@code progress} 0 to 1. */
+        record Job(String job, Entry target, long amount, double progress) {
+
+            /** It as a Lua app has it: what keeps one in an app's state. */
+            public static final Codec<Job> CODEC = Records.ME_JOB;
+        }
+
+        /** The network's power, in AE: what it holds, the most it holds, and what it draws a tick. */
+        record Power(double stored, double max, double usage) {
+
+            /** It as a Lua app has it: what keeps one in an app's state. */
+            public static final Codec<Power> CODEC = Records.ME_POWER;
+        }
+
+        /** The bytes and the types its storage cells hold, of the most they hold. */
+        record Cells(long bytesUsed, long bytesTotal, long typesUsed, long typesTotal) {
+
+            /** It as a Lua app has it: what keeps one in an app's state. */
+            public static final Codec<Cells> CODEC = Records.ME_CELLS;
+        }
+
+        record Storage(Cells items, Cells fluids) {
+
+            /** It as a Lua app has it: what keeps one in an app's state. */
+            public static final Codec<Storage> CODEC = Records.ME_STORAGE;
+        }
+
+        /** A crafting CPU: whether it's on a job, its bytes and its co-processors. */
+        record Cpu(String name, boolean busy, long bytes, int coProcessors) {
+
+            /** It as a Lua app has it: what keeps one in an app's state. */
+            public static final Codec<Cpu> CODEC = Records.ME_CPU;
+        }
     }
 
     /** Mods' services (docs/app-api.md §6.7). */

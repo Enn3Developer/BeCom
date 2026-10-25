@@ -421,41 +421,162 @@ function api.new(id, k)
 
   -- endregion
 
-  -- region me and mod: no phone is a linked ME Phone yet, so me is never online, and its effects fail with no_me.
+  -- region me (docs/app-api.md §6.6): online() answers from the snapshot, the rest are effects, whose results come back
+  -- as messages. The host checks them again.
 
   local me = {}
+  local MAX_WHAT, MAX_ID, MAX_SEARCH, MAX_PER_PAGE = 256, 64, 64, 64
+  local QUERY = { kind = true, search = true, craftable = true, sort = true, page = true, per_page = true }
 
-  function me.online() return false, "no_me" end
-
-  -- An me effect: its arguments by name, then its result message, or the message it fires for a watch.
-  local function me_effect(name, fields, last, required)
-    return function(...)
-      local what = "me." .. name
-      act(what)
-      local args = pack(...)
-      local record = { effect = what }
-      for i, field in ipairs(fields) do
-        if args[i] ~= nil then record[field] = serial.raw(encode(args[i], what)) end
-      end
-      local final = args[#fields + 1]
-      if last == "msg" then
-        record.msg = serial.raw(serial.encode(own(final, what)))
-        record.key = key(args[#fields + 2], what, true)
-      elseif last == "result" then
-        record.result = result(final, what, required)
-      end
-      effect(record)
-    end
+  function me.online()
+    local s, why = section("me", "me")
+    if s == nil then return false, why end
+    if s.network then return true, s.network end
+    return false, s.reason
   end
-  me.items = me_effect("items", { "query" }, "result", true)
-  me.find = me_effect("find", { "what" }, "result", true)
-  me.status = me_effect("status", {}, "result", true)
-  me.plan = me_effect("plan", { "what", "amount" }, "result", true)
-  me.craft = me_effect("craft", { "plan" }, "result", true)
-  me.jobs = me_effect("jobs", {}, "result", true)
-  me.cancel = me_effect("cancel", { "job" }, "result", false)
-  me.watch = me_effect("watch", { "what", "limit" }, "msg")
-  me.unwatch = me_effect("unwatch", { "key" })
+
+  local function what_(v, what)
+    if type(v) ~= "string" or #v == 0 or #v > MAX_WHAT then
+      blame(what .. ": what is an entry's key or an id, text of 1 to " .. MAX_WHAT .. " characters, not " .. kind_of(v))
+    end
+    return v
+  end
+
+  local function id_(v, what, name)
+    if type(v) ~= "string" or #v == 0 or #v > MAX_ID then
+      blame(what .. ": " .. name .. " is an id, text of 1 to " .. MAX_ID .. " characters, not " .. kind_of(v))
+    end
+    return v
+  end
+
+  local function whole(v, from)
+    local n = tointeger(v)
+    if n and n >= from then return n end
+  end
+
+  -- The query's fields, those given, as the host reads them.
+  local function query_(q)
+    if q == nil then return {} end
+    if type(q) ~= "table" then blame("me.items: a query is a table, not " .. kind_of(q)) end
+    local out = {}
+    for field in pairs(q) do
+      if not QUERY[field] then blame("me.items: a query has no field " .. tostring(field)) end
+    end
+    if q.kind ~= nil and q.kind ~= "item" and q.kind ~= "fluid" then
+      blame("me.items: kind is \"item\" or \"fluid\", not " .. kind_of(q.kind))
+    end
+    local search = text(q.search)
+    if search ~= nil and (type(search) ~= "string" or #search > MAX_SEARCH) then
+      blame("me.items: search is text of up to " .. MAX_SEARCH .. " characters, not " .. kind_of(q.search))
+    end
+    if q.craftable ~= nil and type(q.craftable) ~= "boolean" then
+      blame("me.items: craftable is true or false, not " .. kind_of(q.craftable))
+    end
+    if q.sort ~= nil and q.sort ~= "amount" and q.sort ~= "name" then
+      blame("me.items: sort is \"amount\" or \"name\", not " .. kind_of(q.sort))
+    end
+    local page = q.page ~= nil and whole(q.page, 0)
+    if q.page ~= nil and not page then blame("me.items: page is a whole number from 0, not " .. kind_of(q.page)) end
+    local per_page = q.per_page ~= nil and whole(q.per_page, 1)
+    if q.per_page ~= nil and not (per_page and per_page <= MAX_PER_PAGE) then
+      blame("me.items: per_page is 1 to " .. MAX_PER_PAGE .. ", not " .. kind_of(q.per_page))
+    end
+    out.kind, out.search, out.craftable, out.sort = q.kind, search, q.craftable, q.sort
+    if page then out.page = page end
+    if per_page then out.per_page = per_page end
+    return out
+  end
+
+  -- An effect with its arguments and its result message, required or not.
+  local function me_effect(what, record, result_, required)
+    act(what)
+    record.effect = what
+    record.result = result(result_, what, required)
+    effect(record)
+  end
+
+  function me.items(q, result_)
+    act("me.items")
+    me_effect("me.items", { query = query_(q) }, result_, true)
+  end
+
+  function me.find(v, result_)
+    act("me.find")
+    me_effect("me.find", { what = what_(v, "me.find") }, result_, true)
+  end
+
+  function me.status(result_) me_effect("me.status", {}, result_, true) end
+
+  function me.plan(v, amount, result_)
+    act("me.plan")
+    local n = whole(amount, 1)
+    if not n then blame("me.plan: the amount is a whole number from 1, not " .. kind_of(amount)) end
+    me_effect("me.plan", { what = what_(v, "me.plan"), amount = n }, result_, true)
+  end
+
+  function me.craft(plan, result_)
+    act("me.craft")
+    if type(plan) == "table" then plan = plan.id end
+    me_effect("me.craft", { plan = id_(plan, "me.craft", "the plan") }, result_, true)
+  end
+
+  function me.jobs(result_) me_effect("me.jobs", {}, result_, true) end
+
+  function me.cancel(job, result_)
+    act("me.cancel")
+    me_effect("me.cancel", { job = id_(job, "me.cancel", "the job") }, result_, false)
+  end
+
+  -- The app's watches as this round's handlers left them: the snapshot's, and what they did since. Nil while it may
+  -- not use me, which the host answers.
+  local watched = {}
+
+  local function watches()
+    local s = k.snapshot()
+    if not s.apps[id].uses.me or s.me == nil then return nil end
+    if watched.snapshot ~= s then
+      local w = s.apps[id].watches or {}
+      local keys = {}
+      for key in pairs(w.keys or {}) do keys[key] = true end
+      watched = { snapshot = s, count = w.count or 0, keys = keys, most = s.me.watches }
+    end
+    return watched
+  end
+
+  function me.watch(v, limit, msg, key_)
+    act("me.watch")
+    local record = { effect = "me.watch", what = what_(v, "me.watch") }
+    local below, above = type(limit) == "table" and whole(limit.below, 0), type(limit) == "table" and whole(limit.above, 0)
+    local fields = 0
+    if type(limit) == "table" then for _ in pairs(limit) do fields = fields + 1 end end
+    if fields ~= 1 or not (below or above) then
+      blame("me.watch: the limit is {below = n} or {above = n}, n a whole number from 0, not " .. kind_of(limit))
+    end
+    record.limit = below and { below = below } or { above = above }
+    record.msg = serial.raw(serial.encode(own(msg, "me.watch")))
+    record.key = key(key_, "me.watch", true)
+    local w = watches()
+    if w and not (record.key and w.keys[record.key]) then
+      if w.count >= w.most then
+        blame("me.watch: an app may have " .. w.most .. " watches, and this one is past them")
+      end
+      w.count = w.count + 1
+      if record.key then w.keys[record.key] = true end
+    end
+    effect(record)
+  end
+
+  function me.unwatch(key_)
+    act("me.unwatch")
+    key(key_, "me.unwatch")
+    local w = watches()
+    if w and w.keys[key_] then w.keys[key_], w.count = nil, w.count - 1 end
+    effect({ effect = "me.unwatch", key = key_ })
+  end
+
+  -- endregion
+
+  -- region mod
 
   local mod = {}
 

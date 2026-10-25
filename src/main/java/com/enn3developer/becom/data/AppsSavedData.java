@@ -29,6 +29,7 @@ import com.enn3developer.becom.logic.app.Notices;
 import com.enn3developer.becom.logic.app.PhoneAppData;
 import com.enn3developer.becom.logic.app.PhoneApps;
 import com.enn3developer.becom.logic.app.Values;
+import com.enn3developer.becom.logic.me.MeWatches;
 
 /**
  * Phone apps, kept with the Overworld: everything the app host keeps of every phone's apps (installed apps and their
@@ -460,6 +461,20 @@ public final class AppsSavedData extends WorldSavedData {
             timers.put((long) timers.size() + 1, tag);
         }
         phone.setByteArray("timers", Values.encode(timers));
+        Map<Object, Object> watches = new LinkedHashMap<>();
+        for (MeWatches.Watch watch : kept.watches()
+            .all()) {
+            Map<Object, Object> tag = new LinkedHashMap<>();
+            tag.put("app", watch.app());
+            tag.put("key", watch.key());
+            tag.put("what", watch.what());
+            tag.put("below", watch.below());
+            tag.put("limit", watch.limit());
+            tag.put("msg", watch.message());
+            tag.put("armed", watch.armed());
+            watches.put((long) watches.size() + 1, tag);
+        }
+        phone.setByteArray("watches", Values.encode(watches));
         Map<Object, Object> inbox = new LinkedHashMap<>();
         for (Inbox.Entry entry : kept.inbox()
             .all()) {
@@ -529,6 +544,17 @@ public final class AppsSavedData extends WorldSavedData {
                 && table(tm.get("msg")) != null)
                 kept.timers()
                     .restore(new AppTimers.Timer(app, key, due, table(tm.get("msg"))));
+        }
+        for (Object o : Values.list(decoded(phone, "watches"))) {
+            if (o instanceof Map<?, ?>w && w.get("app") instanceof String app
+                && w.get("key") instanceof String key
+                && w.get("what") instanceof String what
+                && w.get("below") instanceof Boolean below
+                && w.get("limit") instanceof Long limit
+                && table(w.get("msg")) != null
+                && w.get("armed") instanceof Boolean armed)
+                kept.watches()
+                    .restore(new MeWatches.Watch(app, key, what, below, limit, table(w.get("msg")), armed));
         }
         for (Object o : Values.list(decoded(phone, "inbox"))) {
             if (o instanceof Map<?, ?>e && e.get("app") instanceof String app

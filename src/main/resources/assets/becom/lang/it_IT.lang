@@ -662,6 +662,7 @@ becom.tip.battery=Batteria
 becom.tip.charge_it=, ricaricalo
 becom.tip.number=Numero
 becom.tip.me_linked=Collegato a una rete ME
+becom.tip.me_unclaimed=Non reclamata: il prossimo giocatore che la porta con sé è chi crafta con essa
 becom.tip.me_unlinked=Non collegato a una rete ME
 becom.tip.rooted=Con root
 becom.machine.antenna.budget=(%s dB)

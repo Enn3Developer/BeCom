@@ -4,15 +4,18 @@ import java.util.List;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
 
 import com.enn3developer.becom.BeCom;
 
+import appeng.api.AEApi;
 import appeng.api.features.INetworkEncodable;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -21,7 +24,8 @@ import cpw.mods.fml.relauncher.SideOnly;
  * The BeCom Card (joining a computer to BeCom): an OpenComputers card that gives its computer a number and the
  * {@code becom} component. The radio card has signal like a phone where the computer stands; the wired card joins
  * the line whose Phone Cable touches the computer, at the cable's rate; the ME card, linked to an ME network at a
- * Security Station like an ME Phone, joins that network at Max while the computer is in its wireless range.
+ * Security Station like an ME Phone, joins that network at Max while the computer is in its wireless range, and acts
+ * on it, for AE2 security, as the first player to hold it after the link (docs/app-api.md §11).
  */
 public class ItemBecomCard extends Item implements INetworkEncodable {
 
@@ -31,6 +35,7 @@ public class ItemBecomCard extends Item implements INetworkEncodable {
     private static final String[] NAMES = { "becom_card_radio", "becom_card_wired", "becom_card_me" };
     private static final String KEY = "becomMeKey";
     private static final String NETWORK_NAME = "becomMeName";
+    private static final String PLAYER = "becomMePlayer";
 
     @SideOnly(Side.CLIENT)
     private IIcon[] icons;
@@ -60,6 +65,20 @@ public class ItemBecomCard extends Item implements INetworkEncodable {
     public static String meKeyOf(ItemStack stack) {
         return kind(stack) == ME && stack.hasTagCompound() ? stack.getTagCompound()
             .getString(KEY) : "";
+    }
+
+    /** The name of the ME network the ME card is linked to, as its Security Station gave it; empty for none. */
+    public static String meNameOf(ItemStack stack) {
+        return kind(stack) == ME && stack.hasTagCompound() ? stack.getTagCompound()
+            .getString(NETWORK_NAME) : "";
+    }
+
+    /** The AE2 player the ME card acts as: the first to hold it after its link; null while nobody has. */
+    public static Integer mePlayerOf(ItemStack stack) {
+        return kind(stack) == ME && stack.hasTagCompound()
+            && stack.getTagCompound()
+                .hasKey(PLAYER) ? stack.getTagCompound()
+                    .getInteger(PLAYER) : null;
     }
 
     public static boolean is(ItemStack stack) {
@@ -94,6 +113,24 @@ public class ItemBecomCard extends Item implements INetworkEncodable {
             .setString(KEY, key == null ? "" : key);
         stack.getTagCompound()
             .setString(NETWORK_NAME, name == null ? "" : name);
+        // A new link is nobody's yet: AE2 doesn't say who made it.
+        stack.getTagCompound()
+            .removeTag(PLAYER);
+    }
+
+    /** The first player to hold a linked ME card claims it: AE2's Security Station links it without saying who. */
+    @Override
+    public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean held) {
+        if (world.isRemote || !(entity instanceof EntityPlayer player)
+            || meKeyOf(stack).isEmpty()
+            || mePlayerOf(stack) != null) return;
+        stack.getTagCompound()
+            .setInteger(
+                PLAYER,
+                AEApi.instance()
+                    .registries()
+                    .players()
+                    .getID(player));
     }
 
     // endregion
@@ -106,8 +143,13 @@ public class ItemBecomCard extends Item implements INetworkEncodable {
             StatCollector.translateToLocal(
                 kind == WIRED ? "becom.card.wired" : kind == ME ? "becom.card.me" : "becom.card.radio"));
         if (kind == ME) {
-            if (!meKeyOf(stack).isEmpty()) lines.add("\u00a7a" + StatCollector.translateToLocal("becom.tip.me_linked"));
-            else lines.add("\u00a76" + StatCollector.translateToLocal("becom.tip.me_unlinked"));
+            if (meKeyOf(stack).isEmpty())
+                lines.add("\u00a76" + StatCollector.translateToLocal("becom.tip.me_unlinked"));
+            else {
+                lines.add("\u00a7a" + StatCollector.translateToLocal("becom.tip.me_linked"));
+                if (mePlayerOf(stack) == null)
+                    lines.add("\u00a76" + StatCollector.translateToLocal("becom.tip.me_unclaimed"));
+            }
         }
         if (stack.hasTagCompound() && stack.getTagCompound()
             .hasKey("oc:data")) {

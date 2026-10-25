@@ -35,9 +35,10 @@ final class SystemUses {
     final SettingsUse settings;
     final AppsUse apps;
     final StoreUse store;
+    final MeUse me;
 
     SystemUses(AppHost host, PhoneService phones, RadioUse radio, PeopleUse people, CallsUse calls,
-        SettingsUse settings, AppsUse apps, StoreUse store) {
+        SettingsUse settings, AppsUse apps, StoreUse store, MeUse me) {
         this.host = host;
         this.phones = phones;
         this.radio = radio;
@@ -46,6 +47,7 @@ final class SystemUses {
         this.settings = settings;
         this.apps = apps;
         this.store = store;
+        this.me = me;
     }
 
     Holding holding(int number) {
@@ -67,6 +69,7 @@ final class SystemUses {
         if (any(number, apps, Use.CALLS)) calls.snapshot(number, s, h);
         if (any(number, apps, Use.SETTINGS)) settings.snapshot(number, s, h);
         if (any(number, apps, Use.APPS)) this.apps.snapshot(number, s, h);
+        if (any(number, apps, Use.ME)) me.snapshot(number, s, h, apps);
     }
 
     private boolean any(int number, List<PhoneApps.App> apps, Use use) {
@@ -84,6 +87,7 @@ final class SystemUses {
             case "settings" -> settings.apply(e, holding(e.number));
             case "apps" -> apps.apply(e, holding(e.number));
             case "store" -> store.apply(e, holding(e.number));
+            case "me" -> me.apply(e, holding(e.number));
             default -> {
                 return false;
             }
@@ -98,6 +102,7 @@ final class SystemUses {
         settings.everySecond(number, h);
         apps.everySecond(number, h);
         store.everySecond(number);
+        me.everySecond(number, h);
     }
 
     /** Forgets what it kept of a phone that's gone. */
@@ -108,5 +113,6 @@ final class SystemUses {
         settings.forget(number);
         apps.forget(number);
         store.forget(number);
+        me.forget(number);
     }
 }

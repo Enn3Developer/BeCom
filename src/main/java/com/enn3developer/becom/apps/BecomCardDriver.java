@@ -20,7 +20,12 @@ final class BecomCardDriver implements Item {
     @Override
     public ManagedEnvironment createEnvironment(ItemStack stack, EnvironmentHost host) {
         if (host == null || host.world() == null || host.world().isRemote) return null;
-        return new BecomCard(host, ItemBecomCard.kind(stack), ItemBecomCard.meKeyOf(stack));
+        return new BecomCard(
+            host,
+            ItemBecomCard.kind(stack),
+            ItemBecomCard.meKeyOf(stack),
+            ItemBecomCard.meNameOf(stack),
+            ItemBecomCard.mePlayerOf(stack));
     }
 
     @Override

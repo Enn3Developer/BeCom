@@ -81,6 +81,9 @@ at an ME Security Terminal, like a Wireless Terminal: it has service at Max wher
 points reach. Out of that range it is a Mobile Phone: antennas and satellites serve it, at a Mobile Phone's signal, up
 to High. ME Phones on one ME network call each other with no antenna. It charges in an ME charger.
 
+Its apps can read the network's stock and craft on it while it's in range, as you could from a Wireless Terminal: AE2's
+security applies to you as the phone's holder, and crafting needs its Craft permission.
+
 To call any other phone, the ME network needs an
 <ItemLink id="becom:machine:25008" showIcon="left">ME Bridge</ItemLink>: put it on ME cable, where it takes
 one channel, and cable it, on any face, to a Router or an Exchange: the cable's tier sets its rate. It runs on

@@ -5,6 +5,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
@@ -32,7 +33,8 @@ import li.cil.oc.api.prefab.ManagedEnvironment;
  * message for it rings {@code becom_message} (from_number, from_app, type), and waits for {@code receive()}, which is
  * its sender's ok; a send's verdict comes as {@code becom_sent} (request, ok, reason), and an install, publish, root or
  * unroot it asked for ends with {@code becom_install} (request, number, result, detail), {@code becom_publish}
- * (request, result, detail) or {@code becom_root} (request, number, result).
+ * (request, result, detail) or {@code becom_root} (request, number, result). The ME card reads and crafts on its
+ * network as an ME Phone's apps do (CardMe).
  */
 public final class BecomCard extends ManagedEnvironment {
 
@@ -48,14 +50,19 @@ public final class BecomCard extends ManagedEnvironment {
     // Which card it is, ItemBecomCard's RADIO, WIRED or ME, and the ME card's link to its ME network.
     private final int kind;
     private final String meKey;
+    private final String meName;
+    private final Integer mePlayer;
+    private final CardMe me = new CardMe(this);
     private int number = -1;
     private int ticks;
     private final Deque<Received> inbox = new ArrayDeque<>();
 
-    BecomCard(EnvironmentHost host, int kind, String meKey) {
+    BecomCard(EnvironmentHost host, int kind, String meKey, String meName, Integer mePlayer) {
         this.host = host;
         this.kind = kind;
         this.meKey = meKey == null ? "" : meKey;
+        this.meName = meName == null ? "" : meName;
+        this.mePlayer = mePlayer;
         setNode(
             Network.newNode(this, Visibility.Neighbors)
                 .withComponent("becom")
@@ -74,6 +81,16 @@ public final class BecomCard extends ManagedEnvironment {
     /** The ME card's link, as its Security Station set it; empty for none. */
     public String meKey() {
         return meKey;
+    }
+
+    /** The name of the ME card's network, as its Security Station gave it. */
+    String meName() {
+        return meName;
+    }
+
+    /** The AE2 player the ME card acts as, the first to hold it after its link; null while nobody has. */
+    Integer mePlayer() {
+        return mePlayer;
     }
 
     public int number() {
@@ -139,7 +156,9 @@ public final class BecomCard extends ManagedEnvironment {
     public void update() {
         if (ticks++ % TICKS_PER_SECOND != 0) return;
         Apps apps = apps();
-        if (apps != null) apps.computers.here(this);
+        if (apps == null) return;
+        apps.computers.here(this);
+        if (number > 0) me.everySecond(apps.me);
     }
 
     @Override
@@ -147,7 +166,9 @@ public final class BecomCard extends ManagedEnvironment {
         super.onDisconnect(node);
         if (node == node()) {
             Apps apps = apps();
-            if (apps != null) apps.computers.gone(this);
+            if (apps == null) return;
+            apps.computers.gone(this);
+            me.gone(apps.me);
         }
     }
 
@@ -311,6 +332,82 @@ public final class BecomCard extends ManagedEnvironment {
         if (apps == null || number < 0) return new Object[] { null, "no_number" };
         return asked(apps.offers.rootInstall(this, args.checkInteger(0), args.checkString(1)));
     }
+
+    // region me: the ME card's network
+
+    /** The ME access a callback runs with: none, and nil and why not, without a server or a number. */
+    private Object[] withMe(Function<MeService, Object[]> call) {
+        Apps apps = apps();
+        if (apps == null || number < 0) return new Object[] { null, "no_number" };
+        return call.apply(apps.me);
+    }
+
+    @Callback(
+        doc = "function():boolean, string -- Whether the ME card's network is in range: true and its name, or false "
+            + "and why not.")
+    public Object[] meOnline(Context context, Arguments args) {
+        return withMe(me::online);
+    }
+
+    @Callback(
+        doc = "function([query:table]):table|nil, string -- A page of the network's stock: {items, page, pages, "
+            + "total}. The query has kind, search, craftable, sort, page and per_page, each left out for its default.")
+    public Object[] meItems(Context context, Arguments args) {
+        return withMe(m -> me.items(m, args.count() > 0 ? args.checkAny(0) : null));
+    }
+
+    @Callback(
+        doc = "function(what:string):table|nil, string -- The entry of an entry's key or an id: amount 0 for none.")
+    public Object[] meFind(Context context, Arguments args) {
+        return withMe(m -> me.find(m, args.checkString(0)));
+    }
+
+    @Callback(doc = "function():table|nil, string -- The network's power, storage and crafting CPUs.")
+    public Object[] meStatus(Context context, Arguments args) {
+        return withMe(me::status);
+    }
+
+    @Callback(
+        doc = "function(what:string, amount:number):number|nil, string -- Asks for a plan to craft amount of what. "
+            + "Returns the request id its becom_me_plan names, or nil and why not.")
+    public Object[] mePlan(Context context, Arguments args) {
+        return withMe(m -> me.plan(m, args.checkString(0), args.checkLong(1)));
+    }
+
+    @Callback(doc = "function(request:number):table|nil, string -- The plan a mePlan asked for, once it's ready.")
+    public Object[] mePlanResult(Context context, Arguments args) {
+        return withMe(m -> me.planResult(args.checkLong(0)));
+    }
+
+    @Callback(
+        doc = "function(plan:string):string|nil, string -- Starts a plan on a free CPU: its job, or nil and why not.")
+    public Object[] meCraft(Context context, Arguments args) {
+        return withMe(m -> me.craft(m, args.checkString(0)));
+    }
+
+    @Callback(doc = "function():table|nil, string -- The jobs this computer started that still run.")
+    public Object[] meJobs(Context context, Arguments args) {
+        return withMe(me::jobs);
+    }
+
+    @Callback(doc = "function(job:string):boolean|nil, string -- Cancels a job this computer started.")
+    public Object[] meCancel(Context context, Arguments args) {
+        return withMe(m -> me.cancel(m, args.checkString(0)));
+    }
+
+    @Callback(
+        doc = "function(what:string, limit:table, key:string):boolean|nil, string -- Fires becom_me_watch(key, amount) "
+            + "once the amount of what is past limit, {below = n} or {above = n}, and again after it was back.")
+    public Object[] meWatch(Context context, Arguments args) {
+        return withMe(m -> me.watch(m, args.checkString(0), args.checkTable(1), args.checkString(2)));
+    }
+
+    @Callback(doc = "function(key:string):boolean -- Takes away the watch with this key: whether there was one.")
+    public Object[] meUnwatch(Context context, Arguments args) {
+        return withMe(m -> me.unwatch(args.checkString(0)));
+    }
+
+    // endregion
 
     private static Object[] asked(Offers.Asked asked) {
         if (asked.reason() == null) return new Object[] { asked.id() };

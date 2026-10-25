@@ -347,6 +347,15 @@ public final class BeComConfig {
         integer(config, v, ME, "meBridgeCalls", "Calls an ME Bridge carries at once.");
         integer(config, v, ME, "meMirrorPower", "EU/t an ME App Store Mirror draws before overclocks.");
         integer(config, v, ME, "meMirrorRate", "KB/s an ME App Store Mirror serves at before overclocks.");
+        integer(
+            config,
+            v,
+            ME,
+            "meWatchSeconds",
+            1,
+            3600,
+            "Seconds between the checks of the watches apps set on their ME network's stock (me.watch).");
+        integer(config, v, ME, "meWatches", 1, 256, "Watches on its ME network's stock each app may set.");
         integer(config, v, SPACE, "satellitesLow", "Satellites over a dimension for its sky hops to reach Low.");
         integer(config, v, SPACE, "satellitesMax", "Satellites over a dimension for its sky hops to reach Max.");
         dbl(config, v, SPACE, "satelliteLifetimeDays", "Minecraft days a satellite stays in orbit.");

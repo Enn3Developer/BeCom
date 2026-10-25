@@ -79,7 +79,9 @@ squadra del suo proprietario, come l'altro mirror.
 computer un numero e il componente `becom`. La scheda radio ha il segnale di un Telefono cellulare tenuto dove sta il
 computer. Quella cablata si unisce al bus il cui cavo è collegato al computer, a Massimo e alla velocità del suo cavo.
 La scheda ME, collegata a una rete ME nella sua Security Station come un Telefono ME, si unisce a quella rete a Massimo
-finché il computer sta nella portata dei suoi Punti d'accesso wireless.
+finché il computer sta nella portata dei suoi Punti d'accesso wireless. Legge e crafta su quella rete come le app di un
+Telefono ME. Per la sicurezza di AE2 agisce come il primo giocatore che la porta con sé dopo il collegamento; finché
+nessuno l'ha fatto, non può craftare.
 
 Il disco degli strumenti, **becom**, è un disco loot di OpenComputers: combina un qualsiasi disco loot, come OpenOS,
 con una chiave inglese, più volte, finché non diventa questo. Il suo programma `becom` fa i lavori comuni:

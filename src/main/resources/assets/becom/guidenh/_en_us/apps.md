@@ -76,7 +76,8 @@ network, the rest of BeCom reaches it too. A screwdriver locks it to its owner's
 computer a number and the `becom` component. The radio card has signal like a Mobile Phone held where the computer
 stands. The wired card joins the bus whose cable is joined to the computer, at Max and at its cable's rate. The ME card,
 linked to an ME network in its Security Station like an ME Phone, joins that network at Max while the computer stands
-in its Wireless Access Points' reach.
+in its Wireless Access Points' reach. It reads and crafts on that network as an ME Phone's apps do. For AE2's security
+it acts as the first player to carry it after it's linked; until someone has, it can't craft.
 
 The tools disk, **becom**, is an OpenComputers loot disk: craft any loot disk, such as OpenOS, with a wrench, and
 again, until it turns into this one. Its `becom` program does the common jobs:

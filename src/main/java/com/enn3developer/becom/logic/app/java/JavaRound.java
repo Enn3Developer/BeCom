@@ -1,6 +1,7 @@
 package com.enn3developer.becom.logic.app.java;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,9 @@ public final class JavaRound {
     private final List<Object> verdicts = new ArrayList<>();
     private final List<Object> started = new ArrayList<>();
     boolean consumed;
+    // The keys of the app's me.watches and how many it has, as this round's handlers left them; null until one asks.
+    private Set<String> watchKeys;
+    private int watches;
     private StateTable state;
     private boolean crashed;
     private boolean shown;
@@ -383,6 +387,42 @@ public final class JavaRound {
 
     Map<?, ?> entry() {
         return entry;
+    }
+
+    /** The most watches the app may have. */
+    int mostWatches() {
+        return in.snapshot()
+            .get("me") instanceof Map<?, ?>me && me.get("watches") instanceof Long most ? (int) (long) most : 0;
+    }
+
+    /**
+     * Counts a watch the app sets, under {@code key} or none: a key it has replaces its watch. False when it would be
+     * one past {@link #mostWatches()}. One the app may not set at all the host answers.
+     */
+    boolean watch(String key) {
+        if (!uses("me")) return true;
+        watched();
+        if (key != null && watchKeys.contains(key)) return true;
+        if (watches >= mostWatches()) return false;
+        watches++;
+        if (key != null) watchKeys.add(key);
+        return true;
+    }
+
+    void unwatch(String key) {
+        watched();
+        if (watchKeys.remove(key)) watches--;
+    }
+
+    /** The app's watches as the snapshot has them, the first time a handler asks. */
+    private void watched() {
+        if (watchKeys != null) return;
+        watchKeys = new HashSet<>();
+        if (entry != null && entry.get("watches") instanceof Map<?, ?>w) {
+            if (w.get("count") instanceof Long count) watches = (int) (long) count;
+            if (w.get("keys") instanceof Map<?, ?>keys)
+                for (Object key : keys.keySet()) if (key instanceof String k) watchKeys.add(k);
+        }
     }
 
     /** An effect, as BeCom OS records it: what it left out isn't in it. */

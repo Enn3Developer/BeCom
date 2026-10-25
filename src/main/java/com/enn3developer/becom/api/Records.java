@@ -304,6 +304,84 @@ final class Records {
 
     // endregion
 
+    // region me
+
+    static final Codec<AppContext.Me.Entry> ME_ENTRY;
+
+    static {
+        var key = Codec.field("key", Codec.STRING, AppContext.Me.Entry::key);
+        var kind = Codec.field("kind", Codec.STRING, AppContext.Me.Entry::kind);
+        var id = Codec.field("id", Codec.STRING, AppContext.Me.Entry::id);
+        var meta = Codec.field("meta", INT, AppContext.Me.Entry::meta);
+        var name = Codec.field("name", Codec.STRING, AppContext.Me.Entry::name);
+        var amount = Codec.field("amount", Codec.LONG, AppContext.Me.Entry::amount);
+        var craftable = Codec.field("craftable", Codec.BOOL, AppContext.Me.Entry::craftable);
+        ME_ENTRY = ObjectCodec.of(
+            t -> new AppContext.Me.Entry(
+                key.read(t),
+                kind.read(t),
+                id.read(t),
+                meta.read(t),
+                name.read(t),
+                amount.read(t),
+                craftable.read(t)),
+            key,
+            kind,
+            id,
+            meta,
+            name,
+            amount,
+            craftable);
+    }
+
+    static final Codec<AppContext.Me.Amount> ME_AMOUNT = Codec.object(
+        AppContext.Me.Amount::new,
+        Codec.field("entry", ME_ENTRY, AppContext.Me.Amount::entry),
+        Codec.field("amount", Codec.LONG, AppContext.Me.Amount::amount));
+
+    static final Codec<AppContext.Me.Plan> ME_PLAN = Codec.object(
+        AppContext.Me.Plan::new,
+        Codec.field("id", Codec.STRING, AppContext.Me.Plan::id),
+        Codec.field("target", ME_ENTRY, AppContext.Me.Plan::target),
+        Codec.field("amount", Codec.LONG, AppContext.Me.Plan::amount),
+        Codec.field("bytes", Codec.LONG, AppContext.Me.Plan::bytes),
+        Codec.field("missing", Codec.list(ME_AMOUNT), AppContext.Me.Plan::missing),
+        Codec.field("uses", Codec.list(ME_AMOUNT), AppContext.Me.Plan::uses));
+
+    static final Codec<AppContext.Me.Job> ME_JOB = Codec.object(
+        AppContext.Me.Job::new,
+        Codec.field("job", Codec.STRING, AppContext.Me.Job::job),
+        Codec.field("target", ME_ENTRY, AppContext.Me.Job::target),
+        Codec.field("amount", Codec.LONG, AppContext.Me.Job::amount),
+        Codec.field("progress", Codec.DOUBLE, AppContext.Me.Job::progress));
+
+    static final Codec<AppContext.Me.Power> ME_POWER = Codec.object(
+        AppContext.Me.Power::new,
+        Codec.field("stored", Codec.DOUBLE, AppContext.Me.Power::stored),
+        Codec.field("max", Codec.DOUBLE, AppContext.Me.Power::max),
+        Codec.field("usage", Codec.DOUBLE, AppContext.Me.Power::usage));
+
+    static final Codec<AppContext.Me.Cells> ME_CELLS = Codec.object(
+        AppContext.Me.Cells::new,
+        Codec.field("bytes_used", Codec.LONG, AppContext.Me.Cells::bytesUsed),
+        Codec.field("bytes_total", Codec.LONG, AppContext.Me.Cells::bytesTotal),
+        Codec.field("types_used", Codec.LONG, AppContext.Me.Cells::typesUsed),
+        Codec.field("types_total", Codec.LONG, AppContext.Me.Cells::typesTotal));
+
+    static final Codec<AppContext.Me.Storage> ME_STORAGE = Codec.object(
+        AppContext.Me.Storage::new,
+        Codec.field("items", ME_CELLS, AppContext.Me.Storage::items),
+        Codec.field("fluids", ME_CELLS, AppContext.Me.Storage::fluids));
+
+    static final Codec<AppContext.Me.Cpu> ME_CPU = Codec.object(
+        AppContext.Me.Cpu::new,
+        Codec.field("name", Codec.STRING, AppContext.Me.Cpu::name),
+        Codec.field("busy", Codec.BOOL, AppContext.Me.Cpu::busy),
+        Codec.field("bytes", Codec.LONG, AppContext.Me.Cpu::bytes),
+        Codec.field("co_processors", INT, AppContext.Me.Cpu::coProcessors));
+
+    // endregion
+
     // region The store
 
     static final Codec<Sys.StorePage.StoreApp> STORE_APP;

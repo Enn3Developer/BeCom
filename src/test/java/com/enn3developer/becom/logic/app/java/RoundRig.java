@@ -108,6 +108,7 @@ final class RoundRig {
         if (start != null) entry.put("start", start);
         entry.put("uses", new LinkedHashMap<>(uses));
         entry.put("notices", new LinkedHashMap<>());
+        entry.put("watches", Map.of("count", 0L, "keys", Map.of()));
         Map<Object, Object> s = new LinkedHashMap<>();
         s.put("number", 1234L);
         s.put("time", 6000L);
@@ -116,6 +117,7 @@ final class RoundRig {
         if (foreground != null) s.put("foreground", foreground);
         s.put("limits", Map.of("message", 4096L, "text", 256L, "digits", 6L));
         s.put("storage", Map.of("capacity", 4096L, "apps", 0L));
+        s.put("me", Map.of("network", "Base", "watches", 2L));
         s.put("apps", installed ? Map.of(app.id(), entry) : Map.of());
         return s;
     }

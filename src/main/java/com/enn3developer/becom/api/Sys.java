@@ -41,8 +41,8 @@ public final class Sys {
     /** {@code reason}: {@link Reason#OUT_OF_RANGE} or {@link Reason#NO_POWER}. */
     public record MeDisconnected(Reason reason) {}
 
-    /** {@code state}: {@code "done"} or {@code "cancelled"}. */
-    public record MeJob(String job, String state, String target, long amount) {}
+    /** A job the app started is {@code state} {@code "done"} or {@code "cancelled"}: {@code amount} of its target. */
+    public record MeJob(String job, String state, AppContext.Me.Entry target, long amount) {}
 
     public record CallsIncoming(int number, String name) {}
 
@@ -81,7 +81,7 @@ public final class Sys {
         m -> new MeDisconnected(reason(m)));
     public static final Msg<MeJob> ME_JOB = system(
         "me.job",
-        m -> new MeJob(m.getString("job"), m.getString("state"), m.getString("target"), m.getLong("amount")));
+        m -> new MeJob(m.getString("job"), m.getString("state"), entry(m, "target"), m.getLong("amount")));
     public static final Msg<CallsIncoming> CALLS_INCOMING = system(
         "calls.incoming",
         m -> new CallsIncoming(integer(m, "number"), m.getString("name")));
@@ -149,6 +149,28 @@ public final class Sys {
         }
     }
 
+    /** {@code me.items}': the page's entries, which page it is from 0 of how many, and how many match in all. */
+    public record MeItems(boolean ok, Reason reason, List<AppContext.Me.Entry> items, int page, int pages, int total) {}
+
+    /** {@code me.find}'s: the entry, its amount 0 when the network has none. */
+    public record MeFound(boolean ok, Reason reason, AppContext.Me.Entry entry) {}
+
+    /** {@code me.status}': the network's name, power, storage and crafting CPUs. */
+    public record MeStatus(boolean ok, Reason reason, String network, AppContext.Me.Power power,
+        AppContext.Me.Storage storage, List<AppContext.Me.Cpu> cpus) {}
+
+    /** {@code me.plan}'s: the plan, once AE2 has worked it out. */
+    public record MePlanned(boolean ok, Reason reason, AppContext.Me.Plan plan) {}
+
+    /** {@code me.craft}'s: the job it started. */
+    public record MeCrafting(boolean ok, Reason reason, String job) {}
+
+    /** {@code me.jobs}': the jobs the app started that still run. */
+    public record MeJobs(boolean ok, Reason reason, List<AppContext.Me.Job> jobs) {}
+
+    /** What a {@code me.watch} fires: the entry of what it watches, past its limit. */
+    public record MeWatched(AppContext.Me.Entry entry) {}
+
     public static final Codec<Done> DONE = whole(m -> new Done(ok(m), reason(m)));
     public static final Codec<Sent> SENT = whole(m -> new Sent(ok(m), reason(m)));
     public static final Codec<Confirmed> CONFIRMED = whole(
@@ -185,23 +207,47 @@ public final class Sys {
     public static final Codec<Answer> ANSWER = whole(m -> new Answer(ok(m), reason(m), m.get("data")));
     public static final Codec<StorePage> STORE_PAGE = whole(m -> {
         if (!ok(m)) return new StorePage(false, reason(m), List.of(), 0, 0, 0, null, 0);
-        List<StorePage.StoreApp> apps;
-        try {
-            apps = Codec.list(Records.STORE_APP)
-                .decode(m.get("apps"));
-        } catch (Value.Mismatch e) {
-            throw e.at("apps");
-        }
         return new StorePage(
             true,
             null,
-            apps,
+            list(m, "apps", Records.STORE_APP),
             integer(m, "page"),
             integer(m, "pages"),
             integer(m, "total"),
             text(m, "downloading"),
             m.getDouble("progress"));
     });
+
+    public static final Codec<MeItems> ME_ITEMS = whole(m -> {
+        if (!ok(m)) return new MeItems(false, reason(m), List.of(), 0, 0, 0);
+        return new MeItems(
+            true,
+            null,
+            list(m, "items", Records.ME_ENTRY),
+            integer(m, "page"),
+            integer(m, "pages"),
+            integer(m, "total"));
+    });
+    public static final Codec<MeFound> ME_FOUND = whole(
+        m -> ok(m) ? new MeFound(true, null, entry(m, "entry")) : new MeFound(false, reason(m), null));
+    public static final Codec<MeStatus> ME_STATUS = whole(m -> {
+        if (!ok(m)) return new MeStatus(false, reason(m), null, null, null, List.of());
+        return new MeStatus(
+            true,
+            null,
+            m.getString("network"),
+            field(m, "power", Records.ME_POWER),
+            field(m, "storage", Records.ME_STORAGE),
+            list(m, "cpus", Records.ME_CPU));
+    });
+    public static final Codec<MePlanned> ME_PLANNED = whole(
+        m -> ok(m) ? new MePlanned(true, null, field(m, "plan", Records.ME_PLAN))
+            : new MePlanned(false, reason(m), null));
+    public static final Codec<MeCrafting> ME_CRAFTING = whole(
+        m -> ok(m) ? new MeCrafting(true, null, m.getString("job")) : new MeCrafting(false, reason(m), null));
+    public static final Codec<MeJobs> ME_JOBS = whole(
+        m -> ok(m) ? new MeJobs(true, null, list(m, "jobs", Records.ME_JOB)) : new MeJobs(false, reason(m), List.of()));
+    public static final Codec<MeWatched> ME_WATCHED = whole(m -> new MeWatched(entry(m, "entry")));
 
     // endregion
 
@@ -237,6 +283,23 @@ public final class Sys {
             uses.add(use);
         }
         return uses;
+    }
+
+    private static AppContext.Me.Entry entry(Value m, String name) {
+        return field(m, name, Records.ME_ENTRY);
+    }
+
+    /** The table's {@code name}, read by {@code codec}: a mismatch says where. */
+    private static <T> T field(Value m, String name, Codec<T> codec) {
+        try {
+            return codec.decode(m.get(name));
+        } catch (Value.Mismatch e) {
+            throw e.at(name);
+        }
+    }
+
+    private static <T> List<T> list(Value m, String name, Codec<T> codec) {
+        return field(m, name, Codec.list(codec));
     }
 
     private static boolean ok(Value m) {

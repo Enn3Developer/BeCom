@@ -40,7 +40,7 @@ final class RoundContext implements AppContext {
     private final Timer timer = new TimerImpl();
     private final Storage storage = new StorageImpl();
     private final Log log = new LogImpl();
-    private final Me me = () -> Result.fail(Reason.NO_ME);
+    private final Me me = new MeCalls(this);
     private final Mod mod = new ModImpl();
     private final SystemCalls system = new SystemCalls(this);
 
@@ -189,7 +189,7 @@ final class RoundContext implements AppContext {
         return msg.type();
     }
 
-    private static String key(String key, String what, boolean optional) {
+    static String key(String key, String what, boolean optional) {
         if (key == null && optional) return null;
         if (key == null || key.isEmpty() || key.length() > MAX_KEY) throw new IllegalArgumentException(
             what + ": a key is text of 1 to "

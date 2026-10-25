@@ -68,8 +68,13 @@ return {
             seq = 1,
             start = "install",
             uses = {
+              me = true,
               net = true,
               notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
             },
           },
         },
@@ -78,6 +83,10 @@ return {
           digits = 6,
           message = 4096,
           text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
         },
         number = 1234,
         rooted = false,
@@ -190,8 +199,13 @@ return {
             notices = {},
             seq = 1,
             uses = {
+              me = true,
               net = true,
               notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
             },
           },
         },
@@ -200,6 +214,10 @@ return {
           digits = 6,
           message = 4096,
           text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
         },
         number = 1234,
         rooted = false,
@@ -248,8 +266,13 @@ return {
             notices = {},
             seq = 1,
             uses = {
+              me = true,
               net = true,
               notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
             },
           },
         },
@@ -258,6 +281,10 @@ return {
           digits = 6,
           message = 4096,
           text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
         },
         number = 1234,
         rooted = false,
@@ -298,8 +325,13 @@ return {
             notices = {},
             seq = 1,
             uses = {
+              me = true,
               net = true,
               notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
             },
           },
         },
@@ -308,6 +340,10 @@ return {
           digits = 6,
           message = 4096,
           text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
         },
         number = 1234,
         rooted = false,
@@ -389,8 +425,13 @@ return {
             notices = {},
             seq = 1,
             uses = {
+              me = true,
               net = true,
               notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
             },
           },
         },
@@ -399,6 +440,10 @@ return {
           digits = 6,
           message = 4096,
           text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
         },
         number = 1234,
         rooted = false,
@@ -479,8 +524,13 @@ return {
             notices = {},
             seq = 1,
             uses = {
+              me = true,
               net = true,
               notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
             },
           },
         },
@@ -489,6 +539,10 @@ return {
           digits = 6,
           message = 4096,
           text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
         },
         number = 1234,
         rooted = false,
@@ -598,8 +652,13 @@ return {
             notices = {},
             seq = 1,
             uses = {
+              me = true,
               net = true,
               notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
             },
           },
         },
@@ -608,6 +667,10 @@ return {
           digits = 6,
           message = 4096,
           text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
         },
         number = 1234,
         rooted = false,
@@ -650,8 +713,13 @@ return {
             notices = {},
             seq = 1,
             uses = {
+              me = true,
               net = true,
               notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
             },
           },
         },
@@ -660,6 +728,10 @@ return {
           digits = 6,
           message = 4096,
           text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
         },
         number = 1234,
         rooted = false,
@@ -740,8 +812,13 @@ return {
             seq = 1,
             start = "crash",
             uses = {
+              me = true,
               net = true,
               notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
             },
           },
         },
@@ -750,6 +827,492 @@ return {
           digits = 6,
           message = 4096,
           text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
+        },
+        number = 1234,
+        rooted = false,
+        signal = {
+          level = 4,
+          name = "max",
+        },
+        storage = {
+          apps = 0,
+          capacity = 4096,
+        },
+        time = 6000,
+      },
+    },
+    [10] = {
+      did = {
+        crashes = {},
+        effects = {
+          [1] = {
+            app = "examplemod_parity",
+            effect = "me.items",
+            query = {
+              kind = "item",
+              per_page = 8,
+              search = "iron",
+              sort = "name",
+            },
+            result = {
+              type = "examplemod_parity.stocked",
+            },
+          },
+          [2] = {
+            app = "examplemod_parity",
+            effect = "me.find",
+            result = {
+              type = "examplemod_parity.found",
+            },
+            what = "minecraft:iron_ingot",
+          },
+          [3] = {
+            app = "examplemod_parity",
+            effect = "me.status",
+            result = {
+              type = "examplemod_parity.status",
+            },
+          },
+          [4] = {
+            amount = 4,
+            app = "examplemod_parity",
+            effect = "me.plan",
+            result = {
+              type = "examplemod_parity.planned",
+            },
+            what = "minecraft:stick",
+          },
+          [5] = {
+            app = "examplemod_parity",
+            effect = "me.craft",
+            plan = "p1",
+            result = {
+              type = "examplemod_parity.crafting",
+            },
+          },
+          [6] = {
+            app = "examplemod_parity",
+            effect = "me.jobs",
+            result = {
+              type = "examplemod_parity.jobs",
+            },
+          },
+          [7] = {
+            app = "examplemod_parity",
+            effect = "me.cancel",
+            job = "j1",
+          },
+          [8] = {
+            app = "examplemod_parity",
+            effect = "me.watch",
+            key = "iron",
+            limit = {
+              below = 64,
+            },
+            msg = {
+              type = "examplemod_parity.low",
+            },
+            what = "minecraft:iron_ingot",
+          },
+          [9] = {
+            app = "examplemod_parity",
+            effect = "me.unwatch",
+            key = "iron",
+          },
+        },
+        huds = {},
+        logs = {
+          [1] = {
+            app = "examplemod_parity",
+            level = "info",
+            text = "me true Base",
+          },
+        },
+        verdicts = {},
+        views = {},
+      },
+      messages = {
+        [1] = {
+          app = "examplemod_parity",
+          msg = {
+            type = "examplemod_parity.stock",
+          },
+          tree = "on",
+        },
+      },
+      snapshot = {
+        apps = {
+          examplemod_parity = {
+            notices = {},
+            seq = 1,
+            uses = {
+              me = true,
+              net = true,
+              notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
+            },
+          },
+        },
+        foreground = "examplemod_parity",
+        limits = {
+          digits = 6,
+          message = 4096,
+          text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
+        },
+        number = 1234,
+        rooted = false,
+        signal = {
+          level = 4,
+          name = "max",
+        },
+        storage = {
+          apps = 0,
+          capacity = 4096,
+        },
+        time = 6000,
+      },
+    },
+    [11] = {
+      did = {
+        crashes = {},
+        effects = {},
+        huds = {},
+        logs = {
+          [1] = {
+            app = "examplemod_parity",
+            level = "info",
+            text = "stocked 1 Iron Ingot 12",
+          },
+          [2] = {
+            app = "examplemod_parity",
+            level = "info",
+            text = "found minecraft:iron_ingot:0 12",
+          },
+          [3] = {
+            app = "examplemod_parity",
+            level = "info",
+            text = "status Base 1000.5 100 4",
+          },
+          [4] = {
+            app = "examplemod_parity",
+            level = "info",
+            text = "planned p1 1024 Iron Ingot 2",
+          },
+          [5] = {
+            app = "examplemod_parity",
+            level = "info",
+            text = "crafting false no_cpu",
+          },
+          [6] = {
+            app = "examplemod_parity",
+            level = "info",
+            text = "jobs 1 0.5",
+          },
+          [7] = {
+            app = "examplemod_parity",
+            level = "info",
+            text = "low Iron Ingot 12",
+          },
+        },
+        verdicts = {},
+        views = {},
+      },
+      messages = {
+        [1] = {
+          app = "examplemod_parity",
+          msg = {
+            items = {
+              [1] = {
+                amount = 12,
+                craftable = false,
+                id = "minecraft:iron_ingot",
+                key = "minecraft:iron_ingot:0",
+                kind = "item",
+                meta = 0,
+                name = "Iron Ingot",
+              },
+            },
+            ok = true,
+            page = 0,
+            pages = 1,
+            total = 1,
+            type = "examplemod_parity.stocked",
+          },
+          tree = "on",
+        },
+        [2] = {
+          app = "examplemod_parity",
+          msg = {
+            entry = {
+              amount = 12,
+              craftable = false,
+              id = "minecraft:iron_ingot",
+              key = "minecraft:iron_ingot:0",
+              kind = "item",
+              meta = 0,
+              name = "Iron Ingot",
+            },
+            ok = true,
+            type = "examplemod_parity.found",
+          },
+          tree = "on",
+        },
+        [3] = {
+          app = "examplemod_parity",
+          msg = {
+            cpus = {
+              [1] = {
+                busy = true,
+                bytes = 65536,
+                co_processors = 4,
+                name = "Big",
+              },
+            },
+            network = "Base",
+            ok = true,
+            power = {
+              max = 2000.0,
+              stored = 1000.5,
+              usage = 3.25,
+            },
+            storage = {
+              fluids = {
+                bytes_total = 1000,
+                bytes_used = 100,
+                types_total = 63,
+                types_used = 3,
+              },
+              items = {
+                bytes_total = 1000,
+                bytes_used = 100,
+                types_total = 63,
+                types_used = 3,
+              },
+            },
+            type = "examplemod_parity.status",
+          },
+          tree = "on",
+        },
+        [4] = {
+          app = "examplemod_parity",
+          msg = {
+            ok = true,
+            plan = {
+              amount = 4,
+              bytes = 1024,
+              id = "p1",
+              missing = {
+                [1] = {
+                  amount = 2,
+                  entry = {
+                    amount = 12,
+                    craftable = false,
+                    id = "minecraft:iron_ingot",
+                    key = "minecraft:iron_ingot:0",
+                    kind = "item",
+                    meta = 0,
+                    name = "Iron Ingot",
+                  },
+                },
+              },
+              target = {
+                amount = 0,
+                craftable = false,
+                id = "minecraft:stick",
+                key = "minecraft:stick:0",
+                kind = "item",
+                meta = 0,
+                name = "Stick",
+              },
+              uses = {},
+            },
+            type = "examplemod_parity.planned",
+          },
+          tree = "on",
+        },
+        [5] = {
+          app = "examplemod_parity",
+          msg = {
+            ok = false,
+            reason = "no_cpu",
+            type = "examplemod_parity.crafting",
+          },
+          tree = "on",
+        },
+        [6] = {
+          app = "examplemod_parity",
+          msg = {
+            jobs = {
+              [1] = {
+                amount = 4,
+                job = "j1",
+                progress = 0.5,
+                target = {
+                  amount = 12,
+                  craftable = false,
+                  id = "minecraft:iron_ingot",
+                  key = "minecraft:iron_ingot:0",
+                  kind = "item",
+                  meta = 0,
+                  name = "Iron Ingot",
+                },
+              },
+            },
+            ok = true,
+            type = "examplemod_parity.jobs",
+          },
+          tree = "on",
+        },
+        [7] = {
+          app = "examplemod_parity",
+          msg = {
+            entry = {
+              amount = 12,
+              craftable = false,
+              id = "minecraft:iron_ingot",
+              key = "minecraft:iron_ingot:0",
+              kind = "item",
+              meta = 0,
+              name = "Iron Ingot",
+            },
+            type = "examplemod_parity.low",
+          },
+          tree = "on",
+        },
+      },
+      snapshot = {
+        apps = {
+          examplemod_parity = {
+            notices = {},
+            seq = 1,
+            uses = {
+              me = true,
+              net = true,
+              notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
+            },
+          },
+        },
+        foreground = "examplemod_parity",
+        limits = {
+          digits = 6,
+          message = 4096,
+          text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
+        },
+        number = 1234,
+        rooted = false,
+        signal = {
+          level = 4,
+          name = "max",
+        },
+        storage = {
+          apps = 0,
+          capacity = 4096,
+        },
+        time = 6000,
+      },
+    },
+    [12] = {
+      did = {
+        crashes = {
+          [1] = {
+            app = "examplemod_parity",
+          },
+        },
+        effects = {
+          [1] = {
+            app = "examplemod_parity",
+            effect = "me.watch",
+            key = "iron",
+            limit = {
+              below = 64,
+            },
+            msg = {
+              type = "examplemod_parity.low",
+            },
+            what = "minecraft:iron_ingot",
+          },
+          [2] = {
+            app = "examplemod_parity",
+            effect = "me.watch",
+            key = "iron",
+            limit = {
+              above = 999,
+            },
+            msg = {
+              type = "examplemod_parity.low",
+            },
+            what = "minecraft:iron_ingot",
+          },
+          [3] = {
+            app = "examplemod_parity",
+            effect = "me.watch",
+            limit = {
+              below = 1000,
+            },
+            msg = {
+              type = "examplemod_parity.low",
+            },
+            what = "fluid:water",
+          },
+        },
+        huds = {},
+        logs = {},
+        verdicts = {},
+        views = {},
+      },
+      messages = {
+        [1] = {
+          app = "examplemod_parity",
+          msg = {
+            type = "examplemod_parity.watches",
+          },
+          tree = "on",
+        },
+      },
+      snapshot = {
+        apps = {
+          examplemod_parity = {
+            notices = {},
+            seq = 1,
+            uses = {
+              me = true,
+              net = true,
+              notify = true,
+            },
+            watches = {
+              count = 0,
+              keys = {},
+            },
+          },
+        },
+        foreground = "examplemod_parity",
+        limits = {
+          digits = 6,
+          message = 4096,
+          text = 256,
+        },
+        me = {
+          network = "Base",
+          watches = 2,
         },
         number = 1234,
         rooted = false,

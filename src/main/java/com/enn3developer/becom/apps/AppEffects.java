@@ -86,9 +86,7 @@ final class AppEffects {
             }
             case "mod.call" -> modCall(effect);
             default -> {
-                // No phone is a linked ME Phone until ME's step: me is never online.
-                if (name.startsWith("me.")) effect.fail("no_me");
-                else if (!system.apply(effect)) effect.unknown();
+                if (!system.apply(effect)) effect.unknown();
             }
         }
     }

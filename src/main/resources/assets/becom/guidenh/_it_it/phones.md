@@ -85,6 +85,9 @@ Punti d'accesso wireless ME di quella rete. Fuori da quella portata è un Telefo
 satelliti, con il segnale di un Telefono cellulare, fino all'Alto. I Telefoni ME della stessa rete ME si chiamano senza
 antenne. Si carica in un Caricatore.
 
+Le sue app possono leggere le scorte della rete e craftare su di essa finché è nella portata, come faresti da un
+Terminale wireless: la sicurezza di AE2 vale per te che tieni il telefono, e per craftare serve il suo permesso Craft.
+
 Per chiamare qualsiasi altro telefono, la rete ME vuole un
 <ItemLink id="becom:machine:25008" showIcon="left">Ponte ME</ItemLink>: mettilo su un cavo ME, dove prende
 un canale, e collegalo con il cavo, su qualsiasi faccia, a un Router o a una Centrale: il livello del cavo ne decide la velocità. Va con l'energia della sua rete ME, 64 AE/t e 16 in più per chiamata, unisce le due reti al livello Massimo e porta 8 chiamate insieme. Una rete ME porta le chiamate in ogni dimensione che raggiunge, attraverso un Quantum

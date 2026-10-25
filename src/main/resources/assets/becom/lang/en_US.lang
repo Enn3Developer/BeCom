@@ -662,6 +662,7 @@ becom.tip.battery=Battery
 becom.tip.charge_it=, charge it
 becom.tip.number=Number
 becom.tip.me_linked=Linked to an ME network
+becom.tip.me_unclaimed=Unclaimed: the next player to carry it is who it crafts as
 becom.tip.me_unlinked=Not linked to an ME network
 becom.tip.rooted=Rooted
 becom.machine.antenna.budget=(%s dB)

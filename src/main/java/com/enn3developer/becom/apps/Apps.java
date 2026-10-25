@@ -26,6 +26,7 @@ public final class Apps {
     public final StoreService store;
     public final Computers computers;
     public final Offers offers;
+    final MeService me;
 
     private final AppClock clock;
     private final JavaApps registry = JavaApps.registry();
@@ -38,9 +39,22 @@ public final class Apps {
         this.t = t;
         this.clock = new AppClock(server);
         Mirrors mirrors = new Mirrors(clock);
+        this.me = new MeService(t, clock);
         this.computers = new Computers(t, phones, carried, calls, network, meGrids, clock, () -> data);
         this.net = new DataNet(t, phones, carried, calls, network, computers, mirrors, clock);
-        this.host = new AppHost(t, phones, carried, calls, radio, video, net, computers, clock, () -> data, registry);
+        this.host = new AppHost(
+            t,
+            phones,
+            carried,
+            calls,
+            radio,
+            video,
+            net,
+            computers,
+            clock,
+            () -> data,
+            registry,
+            me);
         this.store = new StoreService(t, phones, calls, net, mirrors, clock, () -> data);
         store.setHost(host);
         host.setStore(store);
@@ -65,6 +79,7 @@ public final class Apps {
         clock.tick();
         net.deliverDue(host::deliver);
         host.updateMachines();
+        me.tick();
         if (clock.ticks() % AppClock.TICKS_PER_SECOND == 0) everySecond();
     }
 

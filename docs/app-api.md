@@ -896,7 +896,7 @@ isn't a linked ME Phone it is simply never online:
 An app checks `me.online()` and draws accordingly. It never needs to know the phone's kind.
 
 ```lua
-me.online()                         -- query: true, network name | false, reason ("no_me", "out_of_range", "no_power")
+me.online()                         -- query: true, network name | false, reason ("no_me", "out_of_range", "no_power", "denied")
 
 me.items(query, result)             -- a page of the network's stock
 me.find(what, result)               -- one entry; amount 0 when there is none
@@ -929,7 +929,8 @@ round's snapshot. So reads go out as effects and come back as result messages, l
 - `query` is `{kind, search, craftable, sort, page, per_page}`. Every field is optional:
     - `search` matches the item's name, case-insensitively;
     - `sort` is `"amount"` (the default) or `"name"`;
-    - `per_page` is at most 64.
+    - `per_page` is at most 64, and 16 when it's left out;
+    - `page` past the last is the last, and a field a query has none of throws.
 
   The result message carries `items` (a list of entries), `page`, `pages` and `total`.
 - `status`'s result carries:
@@ -959,16 +960,24 @@ round's snapshot. So reads go out as effects and come back as result messages, l
     - With `background`, a watch firing wakes a sleeping phone, under the same throttle as data.
     - Without it, the watch fires on the next wake.
 - An app may have `meWatches` watches (config, default 16). One past that throws.
+- A watch starts armed: one set past its limit fires at the first check. It's set while the phone is out of range
+  too, and its `key` replaces a watch the app set under it. Watches go with their app, and with a wipe.
+- A `what` that names nothing the game has is `invalid`, for `find`, `plan` and `watch`. A plan AE2 can't work out
+  at all is `missing`; one it hasn't worked out in 60 s is `timeout`.
+- `cancel` of a job that isn't the app's, or has ended, is `nothing`. Jobs are followed while the server runs: after a
+  restart they still craft, but no app hears of them.
 
 **Rights:**
 
 - `me` is an ordinary use (§7).
 - **AE2 security applies on top.** The phone acts as its holder. Reading follows the same check AE2 makes before
-  it opens a wireless terminal for that player (to verify against AE2's code). `plan` and `craft` need `CRAFT`.
+  it opens a wireless terminal for that player: the link, the range and the power, and no permission
+  (`WirelessRegistry.performCheck`). `plan`, `craft` and `cancel` need `CRAFT`, as AE2's crafting screens do.
   Where AE2 says no, the result is `denied`.
 
-**Load:** each app may have one `plan` in flight and two reads per second; past that, `busy`. Every read hits the
-network's live stock, with no snapshots to go stale, and the limits are what keeps that affordable.
+**Load:** each app may have one `plan` in flight and two reads (`items`, `find`, `status`) per second; past that,
+`busy`. Every read hits the network's live stock, with no snapshots to go stale, and the limits are what keeps that
+affordable.
 
 ### 6.7 `mod`: services
 
@@ -1592,6 +1601,9 @@ Signals, all flat:
 - `becom_me_job(job, state)`: a job the card started is `done` or `cancelled`.
 - `becom_me_watch(key, amount)`: a watch crossed its limit.
 - `becom_me(connected, reason)`: the card came into or left its network's range.
+- `mePlanResult` is `nil, "busy"` while AE2 works the plan out, and `nil, "nothing"` once it was taken, or for a
+  request that never was. `meUnwatch` returns whether there was such a watch. A computer's watches and plans last
+  while it runs.
 
 A computer has no `inbox` tree. It gets every message and filters on `type` itself.
 
@@ -1931,7 +1943,17 @@ Each step leaves the game working.
     - Settings has a Call app page on a rooted phone, and its apps' root uses say "Needs a rooted phone" on an
       unrooted one.
     - The prompts are painted in plain English, as the rest of the shell will be (step 9).
-8. **`me`**: `MeService`, then the app and card APIs on it.
+8. **`me`**: `MeService`, then the app and card APIs on it. *Done.*
+    - `MeService` is AE2's side, shared by `MeUse` (the apps') and `CardMe` (the card's): online, the reads, plans
+      through `beginCraftingJob`, jobs through `submitJob` and their links, AE2 security, and the load limits.
+      `MeAccess.reach` says `no_me`, `no_power` or `out_of_range`.
+    - The pure rules are `logic/me`'s, tested: entries, `what` keys, queries and pages, and watches.
+    - A phone's watches are kept with its timers (`PhoneAppData`), saved and wiped with them.
+    - The snapshot's `me` is `{network}` or `{reason}`, with `watches`, the most an app may have; each app with `me`
+      has its own `watches = {count, keys}` in `apps`, which the runtimes count against it to throw.
+    - The conformance suite's twins run every `me` effect, read its results and hit the watch limit, so both runtimes
+      are held to the same records.
+    - An ME card records its claim in its NBT, and a new link clears it; its tooltip says when it's unclaimed.
 9. **Shell cleanup**: the leftover `PhoneView` and `PhoneActions`.
 
 ## 15. Open questions

@@ -456,11 +456,6 @@ function tests.print_is_log_info()
   eq({ app = "notes", level = "info", text = "a 1 nil" }, out.logs[1])
 end
 
-function tests.me_is_never_online_yet()
-  local out = effects_of('function on.notes.go() log.info(me.online()) end')
-  eq("false no_me", out.logs[1].text)
-end
-
 -- endregion
 
 -- region timer.every (§6.4)
