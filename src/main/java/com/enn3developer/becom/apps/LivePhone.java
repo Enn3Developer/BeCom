@@ -45,6 +45,10 @@ final class LivePhone {
     boolean awake;
     /** Until when, in server ticks, a wake keeps it awake, and when it last woke. */
     long activeUntil;
+    /**
+     * Counts the times the shell brought an app on screen by itself, which its screen follows (docs/app-api.md §9.3).
+     */
+    long brought;
     long lastWake = Long.MIN_VALUE / 2;
     /** Until when its machine stays up after BeCom OS last took messages, while the phone's awake for Java apps. */
     long luaUntil;

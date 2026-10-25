@@ -42,7 +42,6 @@ import com.enn3developer.becom.logic.phone.PhoneRegistry;
 import com.enn3developer.becom.packet.BeComPackets;
 import com.enn3developer.becom.packet.CallBarsPacket;
 import com.enn3developer.becom.packet.LevelPacket;
-import com.enn3developer.becom.packet.RingPacket;
 import com.enn3developer.becom.packet.TonePacket;
 import com.enn3developer.becom.quest.BeComQuests;
 import com.enn3developer.becom.quest.QuestTask;
@@ -83,12 +82,6 @@ public final class CallService implements CallBook.Listener {
     private final Map<Long, Set<Pair>> recorded = new HashMap<>();
     // Carried phones ringing now, and the tick each started.
     private final Map<Integer, Long> ringingCarried = new HashMap<>();
-    // Each ringing carried phone's notice and whose phone it is: it goes from their screen however the phone left them.
-    // A client shows one notice: the latest ringing for its player, while they're free to answer it.
-    private final Map<Integer, Notice> notices = new HashMap<>();
-    private long noticesShown;
-    // The phone whose notice each player's screen shows now.
-    private final Map<UUID, Integer> shownNotices = new HashMap<>();
     // Working Videophones, where they stand, and the tick each last reported in.
     private final Map<Integer, Videophone> videophones = new HashMap<>();
     // The level each player around a Videophone's loudspeaker was last told they hear each speaker at.
@@ -99,6 +92,8 @@ public final class CallService implements CallBook.Listener {
     private final Map<UUID, Long> toneStops = new HashMap<>();
     private long ticks;
     private long publishedVersion = -1;
+    // Told of each phone whose call changed: its state, who's in it, or how well they're heard.
+    private java.util.function.IntConsumer callChanged = number -> {};
 
     public CallService(MinecraftServer server, NetworkService network, PhoneService phones, CarriedPhones carried,
         CallGroup group, Tunables tunables) {
@@ -210,7 +205,6 @@ public final class CallService implements CallBook.Listener {
         handsetOf.put(id, phone);
         names.put(id, player.getCommandSenderName());
         telephone.setOffHook(true);
-        showNotice(id);
         if (ringingHere) {
             book.answer(id, phone, now());
             return Pickup.ANSWERED;
@@ -227,7 +221,6 @@ public final class CallService implements CallBook.Listener {
         if (telephone != null) telephone.setOffHook(false);
         // Leaving a call clicks as they leave it; with no call, the click is here.
         if (!book.hangUp(player)) tone(player, TonePacket.Tone.HANG_UP);
-        showNotice(player);
         // After the call ends, so its history still has the name.
         names.remove(player);
     }
@@ -242,7 +235,6 @@ public final class CallService implements CallBook.Listener {
         if (holder != null) {
             // Leaving the call clicked already.
             if (!inCall) tone(holder, TonePacket.Tone.HANG_UP);
-            showNotice(holder);
             // After the call ends, so its history still has the name.
             names.remove(holder);
         }
@@ -287,6 +279,22 @@ public final class CallService implements CallBook.Listener {
     /** Where computers' BeCom Cards come into the network, by number. */
     public void setComputerEntries(java.util.function.IntFunction<List<CallGraph.Entry>> entries) {
         computerEntries = entries;
+    }
+
+    /** Who's told of each phone whose call changed, for the apps that show it (docs/app-api.md §4.2). */
+    public void setCallChanged(java.util.function.IntConsumer changed) {
+        callChanged = changed;
+    }
+
+    private void changed(Call call) {
+        for (Call.Leg leg : call.legs()) callChanged.accept(leg.phone());
+    }
+
+    /** Whether {@code player} sees anyone in their call changed: the phone they're on in it hears. */
+    public void videoChanged(UUID player) {
+        Call call = book.callOf(player);
+        Call.Leg leg = call == null ? null : call.legOf(player);
+        if (leg != null) callChanged.accept(leg.phone());
     }
 
     /** The weakest hop on the best path from one phone to another, whatever kind each is, capacity aside. */
@@ -634,28 +642,12 @@ public final class CallService implements CallBook.Listener {
         }
     }
 
-    /** The carried phone ringing for {@code player}: the one their notice names, or the first they carry; or -1. */
-    public int ringingFor(EntityPlayer player) {
-        Notice shown = latestNotice(player.getUniqueID());
-        if (shown != null && carries(player, shown.phone()) && isRinging(shown.phone())) return shown.phone();
+    /** The first phone {@code player} carries that rings, or -1. */
+    private int ringingFor(EntityPlayer player) {
         for (int number : carried.carriedBy(player.getUniqueID())) {
             if (isRinging(number) && carries(player, number)) return number;
         }
         return -1;
-    }
-
-    /** A ringing carried phone's notice: whose screen shows it, what it says, and in which order it came. */
-    private record Notice(int phone, UUID holder, RingPacket packet, long order) {}
-
-    /** The latest notice of a phone ringing for {@code holder} that they still carry, or null. */
-    private Notice latestNotice(UUID holder) {
-        Notice latest = null;
-        for (Notice notice : notices.values()) {
-            if (notice.holder()
-                .equals(holder) && holder.equals(carried.holderOf(notice.phone()))
-                && (latest == null || notice.order() > latest.order())) latest = notice;
-        }
-        return latest;
     }
 
     /** {@code player} answers phone {@code number}, which they carry and which rings. */
@@ -695,24 +687,31 @@ public final class CallService implements CallBook.Listener {
     }
 
     /**
-     * The Phone key: with sneak, turns down the player's ringing phone; hangs up during a call,
-     * or puts a handset down; answers the ringing phone; otherwise opens the screen of the first phone they carry. A
-     * ringing phone is one they carry, or a Telephone or Videophone close enough to answer: within its cord, or in its
-     * room. Hanging up comes before answering: a call they're in has to end before another can be answered.
+     * The carried phone the Phone key is for, whose call app decides what it does (docs/app-api.md §9.3), or -1: with
+     * sneak, the first of theirs that rings; otherwise the one their call is on, else the first that rings. A call on a
+     * handset or in a Videophone's room is none, and neither is a ring while they hold a handset: {@link #phoneKey}
+     * puts it down first.
+     */
+    public int keyedPhone(EntityPlayer player, boolean sneaking) {
+        int ringing = ringingFor(player);
+        if (ringing >= 0 && sneaking) return ringing;
+        UUID id = player.getUniqueID();
+        if (handsetOf.containsKey(id)) return -1;
+        Call call = book.callOf(id);
+        if (call == null) return ringing;
+        Call.Leg own = call.legOf(id);
+        return own != null && carries(player, own.phone()) ? own.phone() : -1;
+    }
+
+    /**
+     * The Phone key, when it's no carried phone's ({@link #keyedPhone}): hangs up a call on a handset or in a
+     * Videophone's room, or puts a handset down; answers, or with sneak turns down, a Telephone or Videophone close
+     * enough to answer, within its cord or in its room; otherwise opens the screen of the first phone they carry.
      */
     public void phoneKey(EntityPlayerMP player, boolean sneaking) {
-        int ringing = ringingFor(player);
-        if (ringing >= 0 && sneaking) {
-            rejectCarried(player, ringing);
-            return;
-        }
         UUID id = player.getUniqueID();
         if (book.callOf(id) != null || handsetOf.containsKey(id)) {
             hangUp(player);
-            return;
-        }
-        if (ringing >= 0) {
-            answerCarried(player, ringing);
             return;
         }
         if (answerNear(player, sneaking)) return;
@@ -773,24 +772,6 @@ public final class CallService implements CallBook.Listener {
 
     private void stopRinging(int number) {
         ringingCarried.remove(number);
-        Notice gone = notices.remove(number);
-        // Another phone still ringing for them shows instead.
-        if (gone != null) showNotice(gone.holder());
-    }
-
-    /**
-     * Puts on {@code holder}'s screen the notice they should see: the latest of their phones ringing, unless they're in
-     * a call or hold a handset, where the Phone key hangs up instead of answering. The phone rings on.
-     */
-    private void showNotice(UUID holder) {
-        boolean busy = book.callOf(holder) != null || handsetOf.containsKey(holder);
-        Notice wanted = busy ? null : latestNotice(holder);
-        Integer shown = shownNotices.get(holder);
-        if (wanted == null ? shown == null : shown != null && shown == wanted.phone()) return;
-        if (wanted == null) shownNotices.remove(holder);
-        else shownNotices.put(holder, wanted.phone());
-        EntityPlayerMP mp = player(holder);
-        if (mp != null) BeComPackets.send(wanted != null ? wanted.packet() : RingPacket.stop(), mp);
     }
 
     // endregion
@@ -1027,27 +1008,20 @@ public final class CallService implements CallBook.Listener {
 
     @Override
     public void ringing(Call call, Call.Leg leg) {
+        changed(call);
         TileTelephone telephone = phones.telephone(leg.phone());
         if (telephone != null) telephone.setRinging(true);
         PhoneRecord record = phones.record(leg.phone());
         if (record == null || !record.kind()
             .carried()) return;
+        // Its notice is its call app's, on the HUD (docs/app-api.md §9.3).
         ringingCarried.put(leg.phone(), ticks);
         ringCarried(leg.phone());
-        // The notice in the corner: who calls, and from which number.
-        UUID holder = carried.holderOf(leg.phone());
-        Call.Leg ringer = call.legOf(leg.invitedBy());
-        if (holder != null && ringer != null) {
-            String name = ringer.player() != null ? nameOf(ringer.player(), phones.name(ringer.phone()))
-                : phones.name(ringer.phone());
-            RingPacket packet = RingPacket.ringing(name, ringer.phone());
-            notices.put(leg.phone(), new Notice(leg.phone(), holder, packet, ++noticesShown));
-            showNotice(holder);
-        }
     }
 
     @Override
     public void connected(Call call, Call.Leg answered) {
+        changed(call);
         TileTelephone telephone = phones.telephone(answered.phone());
         if (telephone != null) telephone.setRinging(false);
         stopRinging(answered.phone());
@@ -1060,7 +1034,6 @@ public final class CallService implements CallBook.Listener {
             GtnhVoiceApi.groupManager()
                 .join(player, group);
             tone(player, TonePacket.Tone.NONE);
-            showNotice(player);
         }
         completeQuests(call);
         // Levels now, not at the next whole second: until a direction has a level it gets no route, and "hello?" is
@@ -1071,6 +1044,7 @@ public final class CallService implements CallBook.Listener {
 
     @Override
     public void legLeft(Call call, Call.Leg leg, Set<UUID> players, CallBook.EndReason reason) {
+        changed(call);
         TileTelephone telephone = phones.telephone(leg.phone());
         if (telephone != null) telephone.setRinging(false);
         stopRinging(leg.phone());
@@ -1091,6 +1065,7 @@ public final class CallService implements CallBook.Listener {
 
     @Override
     public void ended(Call call, CallBook.EndReason reason) {
+        changed(call);
         for (Call.Leg leg : call.legs()) {
             TileTelephone telephone = phones.telephone(leg.phone());
             if (telephone != null) telephone.setRinging(false);
@@ -1160,8 +1135,6 @@ public final class CallService implements CallBook.Listener {
         tone(player, tone);
         if (reason == CallBook.EndReason.NO_ANSWER) tell(player, "becom.call.no_answer");
         if (reason == CallBook.EndReason.DROPPED) tell(player, "becom.call.dropped");
-        // A phone of theirs that kept ringing through the call shows its notice again.
-        showNotice(player);
         EntityPlayerMP mp = player(player);
         if (mp == null) return;
         for (UUID other : others) {
@@ -1207,18 +1180,19 @@ public final class CallService implements CallBook.Listener {
 
     @Override
     public void levelChanged(Call call, UUID speaker, UUID listener, SignalLevel level) {
+        changed(call);
         EntityPlayerMP mp = player(listener);
         if (mp != null) BeComPackets.send(new LevelPacket(speaker, CallGroup.NAME, level), mp);
     }
 
     @Override
     public void roomChanged(Call call, Call.Leg leg, Set<UUID> joined, Set<UUID> left) {
+        changed(call);
         List<UUID> players = call.participants();
         for (UUID player : left) leaveCall(player, players, null);
         for (UUID player : joined) {
             GtnhVoiceApi.groupManager()
                 .join(player, group);
-            showNotice(player);
         }
         if (call.state() == Call.State.CONNECTED) {
             BeComQuests.complete(QuestTask.FIRST_CALL, new ArrayList<>(joined));
@@ -1264,21 +1238,6 @@ public final class CallService implements CallBook.Listener {
             }
         }
         for (int number : new ArrayList<>(ringingCarried.keySet())) ringCarried(number);
-        // A ringing phone that changed hands takes its notice along, and whoever got busy or free some other way,
-        // dialling out say, sees the right notice by the next tick.
-        if (!notices.isEmpty() || !shownNotices.isEmpty()) {
-            Set<UUID> holders = new HashSet<>(shownNotices.keySet());
-            for (Map.Entry<Integer, Notice> entry : notices.entrySet()) {
-                Notice notice = entry.getValue();
-                UUID carrier = carried.holderOf(notice.phone());
-                if (carrier != null && !carrier.equals(notice.holder())) {
-                    notice = new Notice(notice.phone(), carrier, notice.packet(), notice.order());
-                    entry.setValue(notice);
-                }
-                holders.add(notice.holder());
-            }
-            for (UUID holder : holders) showNotice(holder);
-        }
         if (ticks % CORD_CHECK_TICKS == 0) checkCords();
         if (ticks % TICKS_PER_SECOND == 0) {
             reachable.values()
@@ -1360,8 +1319,6 @@ public final class CallService implements CallBook.Listener {
         handsetOf.clear();
         names.clear();
         ringingCarried.clear();
-        notices.clear();
-        shownNotices.clear();
         reachable.clear();
         toneStops.clear();
         videophones.clear();

@@ -27,6 +27,18 @@ public interface AppContext {
 
     Mod mod();
 
+    Contacts contacts();
+
+    History history();
+
+    Calls calls();
+
+    Settings settings();
+
+    Apps apps();
+
+    Store store();
+
     /** Over the network (docs/app-api.md §6.1); it needs {@code net}. */
     interface Net {
 
@@ -86,6 +98,11 @@ public interface AppContext {
         int number();
 
         Signal signal();
+
+        /**
+         * The Signal Analyzer's reading for the phone's band where its holder is, and what its service comes through.
+         */
+        Radio radio();
 
         /** The world's time in ticks, as of this round. */
         long time();
@@ -174,11 +191,288 @@ public interface AppContext {
         void call(String service, Value data, Msg<Sys.Answer> result);
     }
 
-    /** The phone's signal: {@code level} 0 to 4, {@code name} {@code "none"} to {@code "max"}. */
-    record Signal(int level, String name) {}
+    /** The holder's contacts (docs/app-api.md §6.8): the phones in reach; it needs {@code contacts}. */
+    interface Contacts {
 
-    /** How big a message's data may be, in bytes, and how much text a widget shows. */
-    record Limits(int message, int text) {}
+        /** They're {@link Reason#DENIED} while the holder may not see this phone's own. */
+        Result<List<Contact>> list();
+    }
+
+    /** The phone's calls (docs/app-api.md §6.8), for its owner and their team; it needs {@code history}. */
+    interface History {
+
+        /** The newest first. */
+        Result<List<CallRecord>> list();
+
+        /** Marks its missed calls seen. */
+        void seen();
+
+        void seen(Msg<Sys.Done> result);
+    }
+
+    /** The phone's call (docs/app-api.md §6.8, §9.3); it needs {@code calls}, a root use. */
+    interface Calls {
+
+        /** The call, null while there's none. */
+        Result<CurrentCall> current();
+
+        /** Answers the call ringing. */
+        void answer();
+
+        void answer(Msg<Sys.Done> result);
+
+        /** Turns down the call ringing. */
+        void decline();
+
+        void decline(Msg<Sys.Done> result);
+
+        void hangUp();
+
+        void hangUp(Msg<Sys.Done> result);
+
+        /** Calls {@code number}, on screen or not, unlike {@code phone.call}; a video call on a phone with a camera. */
+        void dial(int number, boolean video);
+
+        void dial(int number, boolean video, Msg<Sys.Done> result);
+
+        /** Calls {@code number} into the call. */
+        void add(int number);
+
+        void add(int number, Msg<Sys.Done> result);
+
+        /** Switches the holder's cameras in the call. */
+        void cameras(boolean front, boolean rear);
+
+        void cameras(boolean front, boolean rear, Msg<Sys.Done> result);
+    }
+
+    /** The phone's switches and its blocked list (docs/app-api.md §6.8); it needs {@code settings}, a root use. */
+    interface Settings {
+
+        Result<PhoneSettings> get();
+
+        /**
+         * Sets one of {@link PhoneSettings}' switches by its Lua name: {@code "on"}, {@code "silent"}, {@code "dnd"},
+         * {@code "hidden"}, {@code "saver"}, {@code "warns"} or {@code "camera_key"}.
+         */
+        void set(String key, boolean on);
+
+        void set(String key, boolean on, Msg<Sys.Done> result);
+
+        /** Sets {@code "video_corner"} or {@code "call_app"}. */
+        void set(String key, String value);
+
+        void set(String key, String value, Msg<Sys.Done> result);
+
+        /** {@link Reason#DENIED} while the holder isn't the phone's owner or of their team, who alone change it. */
+        Result<List<Blocked>> blocked();
+
+        /** Blocks the owner of phone {@code number}, a contact. */
+        void block(int number);
+
+        void block(int number, Msg<Sys.Done> result);
+
+        /** Blocks a player by their UUID, as a call's {@link CallRecord#player()} names them. */
+        void block(String player);
+
+        void block(String player, Msg<Sys.Done> result);
+
+        void unblock(String player);
+
+        void unblock(String player, Msg<Sys.Done> result);
+    }
+
+    /** The phone's other apps (docs/app-api.md §6.8); it needs {@code apps}, a root use. */
+    interface Apps {
+
+        /** In install order; {@link Reason#DENIED} while the holder isn't the phone's owner or of their team. */
+        Result<List<AppInfo>> list();
+
+        /** Switches app {@code id}'s {@code use} on or off, as its holder would. */
+        void allow(String id, Use use, boolean on);
+
+        void allow(String id, Use use, boolean on, Msg<Sys.Done> result);
+
+        void background(String id, boolean on);
+
+        void background(String id, boolean on, Msg<Sys.Done> result);
+
+        void uninstall(String id);
+
+        void uninstall(String id, Msg<Sys.Done> result);
+
+        /** App {@code id}'s log, oldest first; {@link Reason#DENIED} as {@link #list()} is. */
+        Result<List<LogLine>> log(String id);
+
+        Result<Battery> battery();
+    }
+
+    /** The App Store (docs/app-api.md §6.8); it needs {@code store}, a root use. */
+    interface Store {
+
+        /**
+         * A page of the store: {@code tab} {@code "popular"}, {@code "new"} or {@code "installed"}, the apps whose
+         * name,
+         * author or description has {@code text}, its {@code page}th page from 0.
+         */
+        void query(String tab, String text, int page, Msg<Sys.StorePage> result);
+
+        /** Downloads and installs app {@code id}, or its update, through the holder's prompt. */
+        void install(String id);
+
+        void install(String id, Msg<Sys.Done> result);
+
+        /** Reports app {@code id} to the server's operators: {@code why} in a line. */
+        void report(String id, String why);
+
+        void report(String id, String why, Msg<Sys.Done> result);
+    }
+
+    /** The phone's signal: {@code level} 0 to 4, {@code name} {@code "none"} to {@code "max"}. */
+    record Signal(int level, String name) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<Signal> CODEC = Records.SIGNAL;
+    }
+
+    /**
+     * The Signal Analyzer's reading for the phone's band (docs/app-api.md §6.2). {@code served}: something serves the
+     * band where the holder is, satellites when {@code sky}, else an antenna of {@code tier}; {@code budget} is what
+     * the
+     * link starts with, {@code losses} what it loses, and {@code snr} what's left, in dB, at {@code level} 0 to 4,
+     * {@code name}. {@code via} is what the phone's service comes through, {@code "antenna"} (of {@code viaTier}),
+     * {@code "satellites"}, {@code "me"} or {@code "none"}; {@code network} an ME Phone's network, empty for none, and
+     * {@code inRange} whether the phone is in its wireless range.
+     */
+    record Radio(boolean served, boolean sky, int tier, double budget, double snr, int level, String name,
+        Losses losses, String via, int viaTier, String network, boolean inRange) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<Radio> CODEC = Records.RADIO;
+    }
+
+    /** What a link loses on its way, in dB. */
+    record Losses(double distance, double terrain, double cover, double weather, double noise) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<Losses> CODEC = Records.LOSSES;
+    }
+
+    /**
+     * A phone in reach: {@code kind} {@code "mobile"}, {@code "me_phone"}, {@code "telephone"} or {@code "videophone"}.
+     */
+    record Contact(int number, String name, String kind) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<Contact> CODEC = Records.CONTACT;
+    }
+
+    /**
+     * A call the phone made, took or missed: {@code time} in milliseconds since the epoch, the other phone, who was on
+     * it, and {@code direction} {@code "outgoing"}, {@code "incoming"} or {@code "missed"}. {@code unseen}: a missed
+     * call nobody has seen yet. {@code player} is the UUID of who was on the other end, null when nobody was.
+     */
+    record CallRecord(long time, int number, String name, String direction, boolean unseen, String player) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<CallRecord> CODEC = Records.CALL_RECORD;
+    }
+
+    /**
+     * The call: {@code state} {@code "ringing_in"}, {@code "ringing_out"} or {@code "connected"}, the other phone (the
+     * caller, while it rings), and everyone else in it.
+     */
+    record CurrentCall(String state, Party other, List<Member> members, Video video) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<CurrentCall> CODEC = Records.CURRENT_CALL;
+    }
+
+    record Party(int number, String name) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<Party> CODEC = Records.PARTY;
+    }
+
+    /** One in the call: the level the phone hears them at, 0 to 4, and whether their phone still rings. */
+    record Member(int number, String name, int level, boolean ringing) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<Member> CODEC = Records.MEMBER;
+    }
+
+    /**
+     * The call's video, on a phone with a camera ({@code capable}): whether it's a video {@code call}, the holder's
+     * cameras, whether a rear camera means anything in it, and whether the holder sees anyone now ({@code active}).
+     */
+    record Video(boolean capable, boolean call, boolean front, boolean rear, boolean rearPossible, boolean active) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<Video> CODEC = Records.VIDEO;
+    }
+
+    /**
+     * The phone's switches: {@code on}, {@code silent} (it buzzes), {@code dnd}, {@code hidden} (unlisted),
+     * {@code saver} and {@code warns} (the battery's), {@code cameraKey} (a Videophone's), {@code videoCorner}
+     * ({@code "top_left"} to {@code "bottom_right"}) and {@code callApp}, empty for none.
+     */
+    record PhoneSettings(boolean on, boolean silent, boolean dnd, boolean hidden, boolean saver, boolean warns,
+        boolean cameraKey, String videoCorner, String callApp) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<PhoneSettings> CODEC = Records.PHONE_SETTINGS;
+    }
+
+    /** A blocked player, by UUID. */
+    record Blocked(String player, String name) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<Blocked> CODEC = Records.BLOCKED;
+    }
+
+    /**
+     * An installed app: {@code runtime} {@code "lua"} or {@code "java"}; {@code origin} {@code "store"},
+     * {@code "computer"} (at {@code where}) or {@code "system"}, BeCom's own, which can't be uninstalled; what it
+     * {@code uses}, and what of that its holder {@code allowed}; {@code missing}, a mod app whose mod is gone;
+     * {@code slow}, one whose rounds keep running long; how often it {@code woke} the phone today and the EU that
+     * cost; its {@code size}, its {@code files}' bytes and the {@code room} they may grow to.
+     */
+    record AppInfo(String id, String name, String version, String author, String about, int accent, String icon,
+        String runtime, String origin, String where, List<Use> uses, List<Use> allowed, boolean background,
+        boolean missing, boolean slow, int woke, long eu, long size, long files, long room) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<AppInfo> CODEC = Records.APP_INFO;
+    }
+
+    /** A line of an app's log: {@code time} in world ticks, {@code level} {@code "debug"} to {@code "error"}. */
+    record LogLine(long time, String level, String text) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<LogLine> CODEC = Records.LOG_LINE;
+    }
+
+    /**
+     * The phone's battery: its {@code charge} of {@code max} EU, how many minutes that lasts on {@code standby} and in
+     * a {@code call} (-1 for ever), whether it's {@code charging} and the saver {@code saving}; today's drain by use,
+     * most first, the apps' as each app's.
+     */
+    record Battery(long charge, long max, long standby, long call, boolean charging, boolean saving, List<Share> uses,
+        List<Share> apps) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<Battery> CODEC = Records.BATTERY;
+    }
+
+    /** A part of today's drain, in whole percent: a use ({@code "standby"}, {@code "calls"}...) or an app's name. */
+    record Share(String name, int share) {
+
+        /** It as the snapshot and a Lua app have it: what keeps one in an app's state. */
+        public static final Codec<Share> CODEC = Records.SHARE;
+    }
+
+    /** How big a message's data may be, in bytes, how much text a widget shows, and how many digits a number has. */
+    record Limits(int message, int text, int digits) {}
 
     /** One of the app's unread notifications; {@code time} in milliseconds since the epoch. */
     record Notice(String key, String title, String text, long time) {}

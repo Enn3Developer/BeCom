@@ -8,7 +8,8 @@ final class VideoPainter implements WidgetPainter {
 
     @Override
     public Size measure(AppTree.Node node, float max, Layout.Measure m) {
-        return new Size(max, Math.round(max * 3 / 4));
+        float w = Math.min(max, m.style().videoWidth);
+        return new Size(w, Math.round(w * 3 / 4));
     }
 
     @Override

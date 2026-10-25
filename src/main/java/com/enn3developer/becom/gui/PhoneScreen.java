@@ -13,8 +13,6 @@ import com.enn3developer.becom.gui.paint.CanvasWidget;
 import com.enn3developer.becom.gui.phone.DeskPhoneUi;
 import com.enn3developer.becom.gui.phone.PhoneActions;
 import com.enn3developer.becom.gui.phone.PhoneUi;
-import com.enn3developer.becom.packet.AnalyzerPacket;
-import com.enn3developer.becom.server.BeComServer;
 import com.enn3developer.becom.server.PhoneHandle;
 import com.enn3developer.becom.server.PhoneScreenActions;
 
@@ -36,11 +34,6 @@ public final class PhoneScreen {
             false,
             true,
             buf -> PhoneScreenActions.dial(player, tile, buf.readInt()));
-        sync.registerSyncedAction(
-            PhoneActions.DIAL_VIDEO,
-            false,
-            true,
-            buf -> PhoneScreenActions.dial(player, tile, buf.readInt(), true));
         sync.registerSyncedAction(PhoneActions.PICK_UP, false, true, buf -> PhoneScreenActions.pickUp(player, tile));
         sync.registerSyncedAction(PhoneActions.HANG_UP, false, true, buf -> PhoneScreenActions.hangUp(player, tile));
         sync.registerSyncedAction(
@@ -49,20 +42,10 @@ public final class PhoneScreen {
             true,
             buf -> PhoneScreenActions.setPower(player, tile, buf.readBoolean()));
         sync.registerSyncedAction(
-            PhoneActions.SILENT,
-            false,
-            true,
-            buf -> PhoneScreenActions.setSilent(player, tile, buf.readBoolean()));
-        sync.registerSyncedAction(
             PhoneActions.FRONT,
             false,
             true,
-            buf -> PhoneScreenActions.setCamera(player, tile, false, buf.readBoolean()));
-        sync.registerSyncedAction(
-            PhoneActions.REAR,
-            false,
-            true,
-            buf -> PhoneScreenActions.setCamera(player, tile, true, buf.readBoolean()));
+            buf -> PhoneScreenActions.setFront(player, tile, buf.readBoolean()));
         sync.registerSyncedAction(
             PhoneActions.DND,
             false,
@@ -74,11 +57,6 @@ public final class PhoneScreen {
             true,
             buf -> PhoneScreenActions.setHidden(player, tile, buf.readBoolean()));
         sync.registerSyncedAction(
-            PhoneActions.BLOCK_CONTACT,
-            false,
-            true,
-            buf -> PhoneScreenActions.blockContact(player, tile, buf.readInt()));
-        sync.registerSyncedAction(
             PhoneActions.BLOCK_RECENT,
             false,
             true,
@@ -88,17 +66,6 @@ public final class PhoneScreen {
             false,
             true,
             buf -> PhoneScreenActions.unblock(player, tile, new UUID(buf.readLong(), buf.readLong())));
-
-        sync.registerSyncedAction(
-            PhoneActions.SAVER,
-            false,
-            true,
-            buf -> PhoneScreenActions.setSaver(player, tile, buf.readBoolean()));
-        sync.registerSyncedAction(
-            PhoneActions.WARN,
-            false,
-            true,
-            buf -> PhoneScreenActions.setWarns(player, tile, buf.readBoolean()));
 
         sync.registerSyncedAction(
             PhoneActions.MISSED_SEEN,
@@ -121,17 +88,7 @@ public final class PhoneScreen {
         int guiHeight = BeCom.proxy.guiHeight();
         CanvasWidget screen;
         if (tile instanceof PhoneHandle.CarriedPhone) {
-            // What a Signal Analyzer would read on the phone's band where its holder stands, for the Signal app.
-            SignalSync signal = new SignalSync(() -> {
-                BeComServer becom = BeComServer.get();
-                return becom == null ? AnalyzerPacket.Reading.NONE
-                    : becom.radio.reading(player)
-                        .phone();
-            });
-            sync.syncValue("signal", signal);
-            screen = new CanvasWidget(
-                new PhoneUi(view, signal::reading, sync::callSyncedAction),
-                PhoneUi.scaleFor(guiHeight));
+            screen = new CanvasWidget(new PhoneUi(view, sync::callSyncedAction), PhoneUi.scaleFor(guiHeight));
         } else {
             boolean videophone = tile instanceof PhoneHandle.Videophone;
             screen = new CanvasWidget(

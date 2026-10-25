@@ -195,8 +195,11 @@ public abstract class ItemCarriedPhone extends Item implements IBaubleExpanded, 
         int number;
         if (becom != null && player instanceof EntityPlayerMP mp) {
             number = becom.carried.numberFor(mp, stack);
-            // An open screen costs charge.
-            sync.addOpenListener(p -> becom.carried.screenOpen(number, true));
+            // An open screen costs charge; during a call it opens on the call app.
+            sync.addOpenListener(p -> {
+                becom.carried.screenOpen(number, true);
+                becom.apps.host.screenOpened(number);
+            });
             sync.addCloseListener(p -> {
                 becom.carried.screenOpen(number, false);
                 // Its app leaves the screen too: the machine stops unless something runs in the background.

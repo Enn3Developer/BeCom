@@ -106,6 +106,26 @@ class InboxTest {
     }
 
     @Test
+    void dropping_news_takes_out_only_that_apps_messages_of_that_type() {
+        Inbox inbox = new Inbox();
+        inbox.add(entry("recent", "history.changed", true));
+        inbox.add(entry("recent", "recent.tap", true));
+        inbox.add(entry("dialer", "history.changed", true));
+
+        inbox.drop("recent", "history.changed");
+
+        assertEquals(List.of("recent.tap", "history.changed"), types(inbox.all()));
+    }
+
+    @Test
+    void dropping_news_leaves_a_message_whose_sender_waits_on_it() {
+        Inbox inbox = new Inbox();
+        inbox.add(new Inbox.Entry("recent", Inbox.REMOTE, Map.of("type", "recent.ping"), 7, true, null));
+
+        assertFalse(inbox.drop("recent", "recent.ping"));
+    }
+
+    @Test
     void forgetting_an_app_takes_out_its_messages_and_hands_them_back() {
         Inbox inbox = new Inbox();
         inbox.add(entry("chat", "chat.say", true));

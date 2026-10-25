@@ -11,6 +11,8 @@ import com.enn3developer.becom.server.CarriedPhones;
 import com.enn3developer.becom.server.MeGrids;
 import com.enn3developer.becom.server.NetworkService;
 import com.enn3developer.becom.server.PhoneService;
+import com.enn3developer.becom.server.RadioService;
+import com.enn3developer.becom.server.VideoService;
 
 /**
  * Phone apps on the server (how phone apps work): the app host and its runtimes, the data apps and computers send each
@@ -32,13 +34,13 @@ public final class Apps {
     private long prunedOn = -1;
 
     public Apps(MinecraftServer server, Tunables t, PhoneService phones, CarriedPhones carried, CallService calls,
-        NetworkService network, MeGrids meGrids) {
+        RadioService radio, VideoService video, NetworkService network, MeGrids meGrids) {
         this.t = t;
         this.clock = new AppClock(server);
         Mirrors mirrors = new Mirrors(clock);
         this.computers = new Computers(t, phones, carried, calls, network, meGrids, clock, () -> data);
         this.net = new DataNet(t, phones, carried, calls, network, computers, mirrors, clock);
-        this.host = new AppHost(t, phones, carried, calls, net, computers, clock, () -> data, registry);
+        this.host = new AppHost(t, phones, carried, calls, radio, video, net, computers, clock, () -> data, registry);
         this.store = new StoreService(t, phones, calls, net, mirrors, clock, () -> data);
         store.setHost(host);
         host.setStore(store);
@@ -48,6 +50,7 @@ public final class Apps {
     public void attach(AppsSavedData data) {
         this.data = data;
         data.setLimits(AppLimits.of(t));
+        data.onMade(host::preinstall);
         host.loaded();
         store.listMods(registry.all());
     }

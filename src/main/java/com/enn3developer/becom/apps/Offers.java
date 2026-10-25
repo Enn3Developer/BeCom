@@ -127,7 +127,7 @@ public final class Offers {
             return;
         }
         PhoneApps.Installed result = host
-            .install(number, offer.files(), offer.author(), new PhoneApps.Origin(false, offer.where()));
+            .install(number, offer.files(), offer.author(), PhoneApps.Origin.computer(offer.where()));
         Chat.tell(
             player,
             "becom.apps.installed." + result.name()

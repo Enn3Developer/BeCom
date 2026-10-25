@@ -109,7 +109,17 @@ public final class BeComServer {
         });
         this.calls = new CallService(server, network, phones, carried, callGroup, tunables);
         this.video = new VideoService(calls, tunables);
-        this.apps = new com.enn3developer.becom.apps.Apps(server, tunables, phones, carried, calls, network, meGrids);
+        this.apps = new com.enn3developer.becom.apps.Apps(
+            server,
+            tunables,
+            phones,
+            carried,
+            calls,
+            radio,
+            video,
+            network,
+            meGrids);
+        calls.setCallChanged(apps.host::callChanged);
         carried.setWatching(
             id -> video.plan()
                 .sees(id));

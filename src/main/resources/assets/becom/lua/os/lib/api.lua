@@ -4,8 +4,8 @@
 local blame, serial, handlers = ...
 local api = {}
 
-local type, select, tostring, ipairs, concat, pack, tointeger, max = type, select, tostring, ipairs, table.concat,
-  table.pack, math.tointeger, math.max
+local type, select, tostring, ipairs, pairs, concat, pack, tointeger, max = type, select, tostring, ipairs, pairs,
+  table.concat, table.pack, math.tointeger, math.max
 
 local MAX_KEY = 64
 -- A log line the OS sends at most: the host keeps 128 characters of it.
@@ -31,6 +31,17 @@ local function text(v)
   if type(v) == "number" then return tostring(v) end
   return v
 end
+
+-- What a query hands an app: a copy of the snapshot's, which the round's other apps read too.
+local function copy(v)
+  if type(v) ~= "table" then return v end
+  local out = {}
+  for key, value in pairs(v) do out[key] = copy(value) end
+  return out
+end
+
+local UUID = "^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$"
+local TABS = { popular = true, new = true, installed = true }
 
 --- App id's globals. k is what the OS tells its API: snapshot(), phase() ("load", "handler", "view", "hud"),
 --- effect(record), log(level, text), handles(name), shown(), backing(), consume(), every(key, seconds, msg),
@@ -182,6 +193,8 @@ function api.new(id, k)
     return signal.level, signal.name
   end
 
+  function phone.radio() return copy(k.snapshot().radio) end
+
   function phone.time() return k.snapshot().time end
 
   function phone.foreground() return k.shown() end
@@ -190,7 +203,7 @@ function api.new(id, k)
 
   function phone.limits()
     local limits = k.snapshot().limits
-    return { message = limits.message, text = limits.text }
+    return { message = limits.message, text = limits.text, digits = limits.digits }
   end
 
   function phone.notices()
@@ -260,6 +273,154 @@ function api.new(id, k)
 
   -- endregion
 
+  -- region The system uses' services (docs/app-api.md §6.8). A query answers from the snapshot's section for its use,
+  -- which is there while any of the round's apps may have it, so each checks its own app may; the host checks every
+  -- effect again.
+
+  local function section(name, use)
+    local s = k.snapshot()
+    if not s.apps[id].uses[use] or s[name] == nil then return nil, "denied" end
+    return s[name]
+  end
+
+  local function query(name, use)
+    return function()
+      local s, why = section(name, use)
+      if s == nil then return nil, why end
+      return copy(s)
+    end
+  end
+
+  -- An effect that answers with ok or a reason: its arguments, then its result message.
+  local function done(what, record, result_)
+    act(what)
+    record.effect = what
+    record.result = result(result_, what)
+    effect(record)
+  end
+
+  local function to(v, what)
+    local n = number(v)
+    if not n then blame(what .. ": the number is a number, not " .. kind_of(v)) end
+    return n
+  end
+
+  local function flag(v, what)
+    if type(v) ~= "boolean" then blame(what .. ": on or off is true or false, not " .. kind_of(v)) end
+    return v
+  end
+
+  local function app_id(v, what)
+    if type(v) ~= "string" or not v:find("^[a-z0-9_]+$") or #v > 32 then
+      blame(what .. ": '" .. tostring(v) .. "' isn't an app's id")
+    end
+    return v
+  end
+
+  local function player(v, what)
+    if type(v) ~= "string" or not v:find(UUID) then blame(what .. ": '" .. tostring(v) .. "' isn't a player's UUID") end
+    return v
+  end
+
+  local contacts = { list = query("contacts", "contacts") }
+
+  local history = { list = query("history", "history") }
+
+  function history.seen(result_) done("history.seen", {}, result_) end
+
+  local calls = {}
+
+  function calls.current()
+    local s, why = section("calls", "calls")
+    if s == nil then return nil, why end
+    return copy(s.current)
+  end
+
+  function calls.answer(result_) done("calls.answer", {}, result_) end
+
+  function calls.decline(result_) done("calls.decline", {}, result_) end
+
+  function calls.hang_up(result_) done("calls.hang_up", {}, result_) end
+
+  function calls.dial(n, options, result_)
+    if options ~= nil and type(options) ~= "table" then
+      blame("calls.dial: its options are a table, {video = true}, not " .. kind_of(options))
+    end
+    done("calls.dial", { number = to(n, "calls.dial"), video = options ~= nil and options.video == true }, result_)
+  end
+
+  function calls.add(n, result_) done("calls.add", { number = to(n, "calls.add") }, result_) end
+
+  function calls.cameras(front, rear, result_)
+    done("calls.cameras", { front = flag(front, "calls.cameras"), rear = flag(rear, "calls.cameras") }, result_)
+  end
+
+  local settings = { get = query("settings", "settings"), blocked = query("blocked", "settings") }
+
+  function settings.set(key_, value, result_)
+    if type(key_) ~= "string" then blame("settings.set: the key is text, not " .. kind_of(key_)) end
+    if type(value) ~= "boolean" and type(value) ~= "string" then
+      blame("settings.set: the value is true, false or text, not " .. kind_of(value))
+    end
+    done("settings.set", { key = key_, value = value }, result_)
+  end
+
+  function settings.block(who, result_)
+    if type(who) == "string" then
+      done("settings.block", { player = player(who, "settings.block") }, result_)
+    else
+      done("settings.block", { number = to(who, "settings.block") }, result_)
+    end
+  end
+
+  function settings.unblock(who, result_)
+    done("settings.unblock", { player = player(who, "settings.unblock") }, result_)
+  end
+
+  local apps = { list = query("installed", "apps"), battery = query("battery", "apps") }
+
+  function apps.allow(app, use, on, result_)
+    if type(use) ~= "string" then blame("apps.allow: the use is text, not " .. kind_of(use)) end
+    done("apps.allow", { id = app_id(app, "apps.allow"), use = use, on = flag(on, "apps.allow") }, result_)
+  end
+
+  function apps.background(app, on, result_)
+    done("apps.background", { id = app_id(app, "apps.background"), on = flag(on, "apps.background") }, result_)
+  end
+
+  function apps.uninstall(app, result_) done("apps.uninstall", { id = app_id(app, "apps.uninstall") }, result_) end
+
+  function apps.log(app)
+    app_id(app, "apps.log")
+    local logs, why = section("logs", "apps")
+    if logs == nil then return nil, why end
+    if logs[app] == nil then return nil, "no_such_app" end
+    return copy(logs[app])
+  end
+
+  local store = {}
+
+  function store.query(tab, find, page, result_)
+    act("store.query")
+    if not TABS[tab] then blame("store.query: the tab is \"popular\", \"new\" or \"installed\", not " .. kind_of(tab)) end
+    local n = tointeger(page)
+    if not n or n < 0 then blame("store.query: the page is a whole number from 0, not " .. kind_of(page)) end
+    find = text(find)
+    if find ~= nil and type(find) ~= "string" then blame("store.query: the text is text, not " .. kind_of(find)) end
+    effect({ effect = "store.query", tab = tab, text = find or "", page = n,
+      result = result(result_, "store.query", true) })
+  end
+
+  function store.install(app, result_) done("store.install", { id = app_id(app, "store.install") }, result_) end
+
+  function store.report(app, why, result_)
+    why = text(why)
+    if why ~= nil and type(why) ~= "string" then blame("store.report: why is text, not " .. kind_of(why)) end
+    done("store.report", { id = app_id(app, "store.report"), why = (why or ""):sub(1, 256) }, result_)
+  end
+
+  -- endregion
+
   -- region me and mod: no phone is a linked ME Phone yet, so me is never online, and its effects fail with no_me.
 
   local me = {}
@@ -308,7 +469,8 @@ function api.new(id, k)
 
   -- endregion
 
-  return { net = net, phone = phone, timer = timer, log = log, print = log.info, me = me, mod = mod }
+  return { net = net, phone = phone, timer = timer, log = log, print = log.info, me = me, mod = mod,
+    contacts = contacts, history = history, calls = calls, settings = settings, apps = apps, store = store }
 end
 
 return api

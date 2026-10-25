@@ -13,7 +13,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityOtherPlayerMP;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
@@ -40,7 +39,6 @@ import com.enn3developer.becom.packet.VideoEquipmentPacket;
 import com.enn3developer.becom.packet.VideoPosePacket;
 import com.enn3developer.becom.packet.VideoStatePacket;
 
-import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
@@ -49,8 +47,9 @@ import cpw.mods.fml.common.gameevent.TickEvent;
  * <p>
  * The front camera: each person is drawn the way the inventory screen draws the player, from the poses the server
  * sends, into a small picture of the height their level allows, as often as it allows; Medium and High add noise,
- * frames lost on the way show a few frames of blocky glitches, and at Low the picture freezes. The pictures show in a
- * corner window, full size in the phone screen, and on the screen of the Videophone this player stands at.
+ * frames lost on the way show a few frames of blocky glitches, and at Low the picture freezes. The pictures show
+ * wherever an app's {@code ui.video} stands, on the phone screen or the HUD, and on the screen of the Videophone this
+ * player stands at.
  * <p>
  * The rear camera: this player's own view, copied just before the HUD is drawn, shrunk on the GPU, compressed to JPEG
  * on a worker and sent to the server, when the server says it goes somewhere.
@@ -83,11 +82,6 @@ public final class VideoRenderer {
     // What's wrong with a picture, over it: yellow, as on the call boards.
     private static final int LABEL = 0xFFFFFF55;
     private static final int TALK_BORDER = 0xFF40E060;
-    private static final int WINDOW_BACKGROUND = 0xC0000000;
-    // The corner window, in scaled GUI pixels, and at most this share of the screen's width.
-    private static final int WINDOW_WIDTH = 96;
-    private static final int WINDOW_SHARE = 4;
-    private static final int WINDOW_MARGIN = 4;
     private static final float SMALL_TEXT = 0.5f;
     private static final int SMALL_TILE = 48;
     // Between the tiles of a call filling a screen.
@@ -312,45 +306,6 @@ public final class VideoRenderer {
 
     // region Drawing the call
 
-    /**
-     * The call in a box, in GUI pixels: the rear picture over the people when one comes in, the people in a grid
-     * otherwise. Used by the corner window and the phone screen.
-     */
-    static void drawCall(int x, int y, int width, int height) {
-        List<VideoStatePacket.Tile> tiles = ClientVideo.tiles();
-        if (tiles.isEmpty()) return;
-        ClientVideo.Feed rear = freshRear();
-        int gridTop = y;
-        int gridHeight = height;
-        if (rear != null) {
-            int rearHeight = Math.round(Math.min(width / REAR_ASPECT, height * REAR_SHARE));
-            int rearWidth = Math.round(rearHeight * REAR_ASPECT);
-            drawRear(rear, x + (width - rearWidth) / 2, y, rearWidth, rearHeight);
-            gridTop = y + rearHeight + 1;
-            gridHeight = height - rearHeight - 1;
-        }
-        int n = tiles.size();
-        int cols = (int) Math.ceil(Math.sqrt(n));
-        int rows = (n + cols - 1) / cols;
-        int cell = Math.max(1, Math.min(width / cols, gridHeight / rows));
-        int left = x + (width - cell * cols) / 2;
-        for (int i = 0; i < n; i++) {
-            drawTile(tiles.get(i), left + i % cols * cell, gridTop + i / cols * cell, cell);
-        }
-    }
-
-    /** The height {@link #drawCall} needs at {@code width} for this many people. */
-    private static int callHeight(int width) {
-        int n = ClientVideo.tiles()
-            .size();
-        if (n == 0) return 0;
-        int cols = (int) Math.ceil(Math.sqrt(n));
-        int rows = (n + cols - 1) / cols;
-        int height = rows * (width / cols);
-        if (freshRear() != null) height += Math.round(width / REAR_ASPECT) + 1;
-        return height;
-    }
-
     private static ClientVideo.Feed freshRear() {
         long now = System.currentTimeMillis();
         for (VideoStatePacket.Tile tile : ClientVideo.tiles()) {
@@ -392,11 +347,6 @@ public final class VideoRenderer {
             && feed.drawn
             && !tile.level()
                 .atLeast(SignalLevel.MEDIUM);
-    }
-
-    /** One person: their picture, frozen with "weak signal" at Low, their name, and a border while they talk. */
-    private static void drawTile(VideoStatePacket.Tile tile, int x, int y, int size) {
-        drawTile(tile, x, y, size, size);
     }
 
     /**
@@ -469,63 +419,6 @@ public final class VideoRenderer {
         pose(body, feed, feed.frameAt);
         drawBody(body, x + size / 2f, y + EYE_LINE * size, size / FRAMED_BLOCKS);
         GL11.glPopAttrib();
-    }
-
-    // endregion
-
-    // region Corner window
-
-    /**
-     * The small window in a corner during a video call, unless the player hid it: the people, or the rear picture
-     * with its sender in an inset, at most a quarter of the screen wide. A screen open over the game hides it, chat
-     * aside; the phone screen shows the call full size.
-     */
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public void onOverlay(RenderGameOverlayEvent.Post event) {
-        if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
-        Minecraft mc = Minecraft.getMinecraft();
-        if (mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat)) return;
-        int[] window = window(event.resolution.getScaledWidth(), event.resolution.getScaledHeight());
-        if (window == null) return;
-        int x = window[0];
-        int y = window[1];
-        int width = window[2];
-        int height = window[3];
-        ClientVideo.Feed rear = freshRear();
-        Gui.drawRect(x - 1, y - 1, x + width + 1, y + height + 1, WINDOW_BACKGROUND);
-        if (rear != null) {
-            drawRear(rear, x, y, width, height);
-            // The sender in the corner, half the window tall and a little narrower, 1 pixel in, as on the HUD board.
-            int insetHeight = height / 2;
-            int insetWidth = insetHeight * 8 / 9;
-            VideoStatePacket.Tile sender = tileOf(rear.id);
-            if (sender != null)
-                drawTile(sender, x + width - insetWidth - 1, y + height - insetHeight - 1, insetWidth, insetHeight);
-        } else {
-            drawCall(x, y, width, height);
-        }
-        GL11.glColor4f(1, 1, 1, 1);
-    }
-
-    /**
-     * Where the video window stands on a screen this big, {x, y, width, height} in GUI pixels, or null while it isn't
-     * shown; the ring notice goes under it.
-     */
-    public static int[] window(int screenWidth, int screenHeight) {
-        if (!ClientVideo.windowShown() || ClientVideo.tiles()
-            .isEmpty()) return null;
-        int width = Math.min(WINDOW_WIDTH, screenWidth / WINDOW_SHARE);
-        int height = freshRear() != null ? Math.round(width / REAR_ASPECT) : callHeight(width);
-        ClientConfig.Corner corner = ClientConfig.videoCorner();
-        int x = corner.right() ? screenWidth - WINDOW_MARGIN - width : WINDOW_MARGIN;
-        int y = corner.bottom() ? screenHeight - WINDOW_MARGIN - height : WINDOW_MARGIN;
-        return new int[] { x, y, width, height };
-    }
-
-    private static VideoStatePacket.Tile tileOf(java.util.UUID source) {
-        for (VideoStatePacket.Tile tile : ClientVideo.tiles()) if (tile.source()
-            .equals(source)) return tile;
-        return null;
     }
 
     /** The phone screen's video page: the call as large as the page allows, or why there's none. */

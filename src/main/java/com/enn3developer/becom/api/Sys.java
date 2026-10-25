@@ -1,5 +1,7 @@
 package com.enn3developer.becom.api;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
 /**
@@ -125,6 +127,28 @@ public final class Sys {
     /** {@code mod.call}'s: what the service answered. */
     public record Answer(boolean ok, Reason reason, Value data) {}
 
+    /**
+     * {@code store.query}'s: the page's apps, which page it is from 0 of how many, and how many apps match in all; the
+     * app downloading now, null for none, and how far it is, 0 to 1. It fails with {@link Reason#NO_MIRROR} with no
+     * App Store in reach.
+     */
+    public record StorePage(boolean ok, Reason reason, List<StoreApp> apps, int page, int pages, int total,
+        String downloading, double progress) {
+
+        /**
+         * An app in the store: how many installed it, its size in bytes, the version this phone has (empty for none),
+         * what it uses, how many days ago it was published, whether only its author's team sees it, whether the
+         * holder reported it, and whether it's a mod's.
+         */
+        public record StoreApp(String id, String name, String version, String author, String about, long installs,
+            long size, String installed, String icon, int accent, List<Use> uses, int days, boolean team,
+            boolean reported, boolean mod) {
+
+            /** It as {@code store.query} has it: what keeps one in an app's state. */
+            public static final Codec<StoreApp> CODEC = Records.STORE_APP;
+        }
+    }
+
     public static final Codec<Done> DONE = whole(m -> new Done(ok(m), reason(m)));
     public static final Codec<Sent> SENT = whole(m -> new Sent(ok(m), reason(m)));
     public static final Codec<Confirmed> CONFIRMED = whole(
@@ -159,6 +183,25 @@ public final class Sys {
         m -> ok(m) ? new StoreSpeed(true, null, m.getLong("kbps"), integer(m, "level"), integer(m, "mirror"))
             : new StoreSpeed(false, reason(m), 0, 0, 0));
     public static final Codec<Answer> ANSWER = whole(m -> new Answer(ok(m), reason(m), m.get("data")));
+    public static final Codec<StorePage> STORE_PAGE = whole(m -> {
+        if (!ok(m)) return new StorePage(false, reason(m), List.of(), 0, 0, 0, null, 0);
+        List<StorePage.StoreApp> apps;
+        try {
+            apps = Codec.list(Records.STORE_APP)
+                .decode(m.get("apps"));
+        } catch (Value.Mismatch e) {
+            throw e.at("apps");
+        }
+        return new StorePage(
+            true,
+            null,
+            apps,
+            integer(m, "page"),
+            integer(m, "pages"),
+            integer(m, "total"),
+            text(m, "downloading"),
+            m.getDouble("progress"));
+    });
 
     // endregion
 
@@ -183,6 +226,17 @@ public final class Sys {
                 return read.apply(value);
             }
         });
+    }
+
+    /** A list of uses' words, as a manifest's {@code uses}. */
+    static List<Use> uses(Value words) {
+        List<Use> uses = new ArrayList<>();
+        for (Value word : words.list()) {
+            Use use = Use.of(word.asString());
+            if (use == null) throw new Value.Mismatch("uses: no use is called " + word.asString());
+            uses.add(use);
+        }
+        return uses;
     }
 
     private static boolean ok(Value m) {

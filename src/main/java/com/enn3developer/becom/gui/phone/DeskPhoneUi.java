@@ -322,7 +322,7 @@ public final class DeskPhoneUi extends CanvasScreen {
             hit(x, ky, w, 30, () -> { if (number != 0) dial(number); }, () -> storeSpeedDial(key));
             ky += 30 + gap;
         }
-        boolean missed = PhoneUi.newMissed(v) > 0;
+        boolean missed = newMissed(v);
         if (videophone) {
             float half = (w - gap) / 2;
             float row1 = bottom - 30 - gap - 30;
@@ -571,4 +571,12 @@ public final class DeskPhoneUi extends CanvasScreen {
     }
 
     // endregion
+
+    /** Whether the phone has missed calls its owner hasn't seen yet. */
+    private static boolean newMissed(PhoneView v) {
+        for (PhoneView.Recent recent : v.recent())
+            if (recent.direction() == PhoneRecord.Direction.MISSED && recent.time() > v.phone()
+                .missedSeen()) return true;
+        return false;
+    }
 }

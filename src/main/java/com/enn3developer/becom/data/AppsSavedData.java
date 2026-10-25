@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -70,14 +71,30 @@ public final class AppsSavedData extends WorldSavedData {
             .setLimits(limits);
     }
 
+    private BiConsumer<Integer, PhoneAppData> made = (number, phone) -> {};
+
+    /** Hands {@code made} each phone's data made from now on, by its number, before anything else is kept in it. */
+    public void onMade(BiConsumer<Integer, PhoneAppData> made) {
+        this.made = made;
+    }
+
     /** What's kept of the apps on {@code number}, made on first use. */
     public PhoneAppData phone(int number) {
-        return phones.computeIfAbsent(number, n -> {
-            PhoneAppData phone = new PhoneAppData();
-            phone.apps()
-                .setLimits(limits);
-            return phone;
-        });
+        PhoneAppData phone = phones.get(number);
+        if (phone == null) {
+            phone = fresh(number);
+            made.accept(number, phone);
+        }
+        return phone;
+    }
+
+    // A phone's data as it's made, saved or new.
+    private PhoneAppData fresh(int number) {
+        PhoneAppData phone = new PhoneAppData();
+        phone.apps()
+            .setLimits(limits);
+        phones.put(number, phone);
+        return phone;
     }
 
     /** What's kept of the apps on {@code number}, or null when nothing is. */
@@ -135,7 +152,8 @@ public final class AppsSavedData extends WorldSavedData {
         NBTTagList list = nbt.getTagList("phones", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound phone = list.getCompoundTagAt(i);
-            PhoneAppData kept = phone(phone.getInteger("number"));
+            int number = phone.getInteger("number");
+            PhoneAppData kept = phones.containsKey(number) ? phones.get(number) : fresh(number);
             PhoneApps apps = kept.apps();
             apps.restoreSeq(phone.getLong("seq"));
             NBTTagList installed = phone.getTagList("apps", Constants.NBT.TAG_COMPOUND);
@@ -152,7 +170,7 @@ public final class AppsSavedData extends WorldSavedData {
                         files,
                         mod,
                         tag.getString("author"),
-                        new PhoneApps.Origin(tag.getBoolean("store"), tag.getString("where")),
+                        origin(tag),
                         tag.getLong("seq"),
                         tag.getString("start")
                             .isEmpty() ? null : tag.getString("start"),
@@ -239,6 +257,10 @@ public final class AppsSavedData extends WorldSavedData {
                     "store",
                     app.origin()
                         .store());
+                tag.setBoolean(
+                    "system",
+                    app.origin()
+                        .system());
                 tag.setString(
                     "where",
                     app.origin()
@@ -349,6 +371,11 @@ public final class AppsSavedData extends WorldSavedData {
     }
 
     /** A Java app's manifest as it was saved; null for one that doesn't read. */
+    private static PhoneApps.Origin origin(NBTTagCompound tag) {
+        if (tag.getBoolean("system")) return PhoneApps.Origin.SYSTEM;
+        return tag.getBoolean("store") ? PhoneApps.Origin.STORE : PhoneApps.Origin.computer(tag.getString("where"));
+    }
+
     private static AppManifest manifest(NBTTagCompound tag) {
         String id = tag.getString("id");
         if (AppManifest.badId(id) != null) return null;

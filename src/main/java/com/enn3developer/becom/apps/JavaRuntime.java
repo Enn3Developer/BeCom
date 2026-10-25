@@ -46,6 +46,9 @@ final class JavaRuntime {
 
     // How long the server, as it stops, waits for rounds still running.
     private static final long SETTLE_NANOS = TimeUnit.SECONDS.toNanos(1);
+    // An app is slow while this many of its last rounds, on any phone, ran past appSlowMillis.
+    private static final int SLOW_ROUNDS = 3;
+    private static final int SLOW_OF = 10;
 
     private final Tunables t;
     private final JavaApps registry;
@@ -53,6 +56,8 @@ final class JavaRuntime {
     private final Set<String> hung = new HashSet<>();
     // EU each phone owes for its Java apps' messages since its battery last paid.
     private final Map<Integer, Long> owed = new HashMap<>();
+    // Each app's last SLOW_OF rounds, a bit each, set for one that ran past appSlowMillis.
+    private final Map<String, Integer> rounds = new HashMap<>();
 
     JavaRuntime(Tunables t, JavaApps registry) {
         this.t = t;
@@ -104,6 +109,18 @@ final class JavaRuntime {
         hung.remove(id);
     }
 
+    /** A round of app {@code id} took {@code millis}: whether that was past {@code appSlowMillis}. */
+    boolean timed(String id, long millis) {
+        boolean slow = millis > t.appSlowMillis();
+        rounds.merge(id, slow ? 1 : 0, (last, bit) -> (last << 1 | bit) & ((1 << SLOW_OF) - 1));
+        return slow;
+    }
+
+    /** Whether app {@code id} keeps running long: {@code SLOW_ROUNDS} of its last {@code SLOW_OF} rounds did. */
+    boolean slow(String id) {
+        return Integer.bitCount(rounds.getOrDefault(id, 0)) >= SLOW_ROUNDS;
+    }
+
     /** Phone {@code number}'s Java apps handled messages worth {@code eu}, which its battery pays next. */
     void bill(int number, long eu) {
         owed.merge(number, eu, Long::sum);
@@ -132,5 +149,6 @@ final class JavaRuntime {
         if (!hung.isEmpty()) BeCom.LOG.warn("Phone apps still hung as the server stops: {}", hung);
         hung.clear();
         owed.clear();
+        rounds.clear();
     }
 }

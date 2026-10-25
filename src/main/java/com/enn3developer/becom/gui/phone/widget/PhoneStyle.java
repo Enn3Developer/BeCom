@@ -135,6 +135,8 @@ public final class PhoneStyle {
     public final float iconGlyph;
     /** A line chart's dots. */
     public final float chartDot;
+    /** The widest the call's video is: on the HUD, the corner window's 96 GUI pixels; on a page, all it's given. */
+    public final float videoWidth;
     /** How far the wheel scrolls the page a notch. */
     public final int wheelNotch;
     /** A HUD panel's edge and padding, and between its widgets and between panels. */
@@ -273,6 +275,7 @@ public final class PhoneStyle {
         itemPad = 1;
         iconGlyph = 0.75f;
         chartDot = 2;
+        videoWidth = hud ? 128 : Float.MAX_VALUE;
         wheelNotch = 20;
         panelEdge = hud ? 1.5f : 0;
         panelPadX = 7;

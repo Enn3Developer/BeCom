@@ -107,6 +107,7 @@ public final class GlobalSavedData extends WorldSavedData {
         }
         record.setMissedSeen(tag.getLong("missedSeen"));
         record.setCamera(!tag.getBoolean("cameraOff"));
+        if (tag.hasKey("videoCorner")) record.setVideoCorner(tag.getString("videoCorner"));
         NBTTagList blocked = tag.getTagList("blocked", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < blocked.tagCount(); i++) {
             NBTTagCompound entry = blocked.getCompoundTagAt(i);
@@ -150,6 +151,7 @@ public final class GlobalSavedData extends WorldSavedData {
         tag.setIntArray("speedDial", speedDial);
         tag.setLong("missedSeen", record.missedSeen());
         tag.setBoolean("cameraOff", !record.camera());
+        tag.setString("videoCorner", record.videoCorner());
         NBTTagList blocked = new NBTTagList();
         for (Map.Entry<UUID, String> entry : record.blocked()
             .entrySet()) {

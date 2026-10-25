@@ -26,7 +26,6 @@ import com.enn3developer.becom.packet.HudPacket;
 import com.enn3developer.becom.packet.LevelPacket;
 import com.enn3developer.becom.packet.PhoneStatusPacket;
 import com.enn3developer.becom.packet.RearFramePacket;
-import com.enn3developer.becom.packet.RingPacket;
 import com.enn3developer.becom.packet.TonePacket;
 import com.enn3developer.becom.packet.VideoEquipmentPacket;
 import com.enn3developer.becom.packet.VideoPosePacket;
@@ -77,6 +76,7 @@ public class CommonProxy {
         BeComQuests.init();
         Ownership.init();
         com.enn3developer.becom.apps.PhoneOs.init();
+        com.enn3developer.becom.apps.builtin.BuiltIns.register();
         // By name, so the class and WAILA's API load only if WAILA is there to call it. GT covers BeCom's machines.
         FMLInterModComms.sendMessage("Waila", "register", "com.enn3developer.becom.block.WailaBlocks.register");
     }
@@ -146,8 +146,6 @@ public class CommonProxy {
 
     public void onAnalyzer(AnalyzerPacket packet) {}
 
-    public void onRing(RingPacket packet) {}
-
     /** What the player's HUD shows now, its apps' panels; nothing to show on a server. */
     public void onHud(HudPacket packet) {}
 
@@ -195,13 +193,6 @@ public class CommonProxy {
         return false;
     }
 
-    /** Whether the corner video window shows: the client's own choice. */
-    public boolean videoWindowShown() {
-        return true;
-    }
-
-    public void setVideoWindowShown(boolean shown) {}
-
     /**
      * Whether this client can capture its rear camera; it needs framebuffers, else the fallback draws straight into the
      * window.
@@ -225,17 +216,10 @@ public class CommonProxy {
         return 0;
     }
 
-    /** Which corner the video window sits in, a ClientConfig.Corner ordinal. */
     /** How tall the game's screen is in GUI pixels; 0 on a server. */
     public int guiHeight() {
         return 0;
     }
-
-    public int videoCorner() {
-        return 1;
-    }
-
-    public void setVideoCorner(int corner) {}
 
     /** The name of the key the player bound to {@code bind}, {@code "phone"} or {@code "sneak"}; a server has none. */
     public String keyName(String bind) {

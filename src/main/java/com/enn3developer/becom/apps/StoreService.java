@@ -1,9 +1,11 @@
 package com.enn3developer.becom.apps;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -18,7 +20,6 @@ import com.enn3developer.becom.logic.LevelScale;
 import com.enn3developer.becom.logic.SignalLevel;
 import com.enn3developer.becom.logic.Tunables;
 import com.enn3developer.becom.logic.app.AppStore;
-import com.enn3developer.becom.logic.app.AppTree;
 import com.enn3developer.becom.logic.app.DataLink;
 import com.enn3developer.becom.logic.app.PhoneApps;
 import com.enn3developer.becom.logic.app.java.JavaApp;
@@ -40,19 +41,7 @@ public final class StoreService {
 
         POPULAR,
         NEW,
-        INSTALLED;
-
-        private static final StoreTab[] VALUES = values();
-
-        public static StoreTab byOrdinal(int ordinal) {
-            return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : POPULAR;
-        }
-    }
-
-    /** What a phone's App Store page shows: what it searches for, the tab, and the page of results. */
-    public record StoreQuery(String text, StoreTab tab, int page) {
-
-        public static final StoreQuery NONE = new StoreQuery("", StoreTab.POPULAR, 0);
+        INSTALLED
     }
 
     /**
@@ -79,7 +68,6 @@ public final class StoreService {
     private final Supplier<AppsSavedData> data;
     private AppHost host;
 
-    private final Map<Integer, StoreQuery> queries = new HashMap<>();
     // Each phone's download, one at a time; and each phone's or computer's reach, worked out once a second.
     private final Map<Integer, Download> downloads = new HashMap<>();
     private final Map<Integer, Reach> reaches = new HashMap<>();
@@ -146,15 +134,6 @@ public final class StoreService {
         return done;
     }
 
-    public StoreQuery query(int number) {
-        return queries.getOrDefault(number, StoreQuery.NONE);
-    }
-
-    public void setQuery(int number, String text, StoreTab tab, int page) {
-        queries.put(number, new StoreQuery(AppTree.cap(text == null ? "" : text, 32), tab, Math.max(0, page)));
-        clock.changed();
-    }
-
     /** Whether the owner of phone {@code number} sees {@code entry}: a team's app is for its author's team. */
     public boolean sees(int number, AppStore.Entry entry) {
         if (!entry.team()) return true;
@@ -162,35 +141,56 @@ public final class StoreService {
         return record != null && Ownership.sameTeam(entry.author(), record.owner());
     }
 
-    /** The holder reports a store app to the operators; once each. */
-    public void report(EntityPlayerMP player, int number, String id) {
+    /**
+     * The holder reports a store app to the operators, once each, {@code why} in the server's log: null when it's
+     * reported, else a reason code.
+     */
+    public String report(EntityPlayerMP player, int number, String id, String why) {
         AppStore.Entry entry = store().get(id);
-        if (entry == null || !sees(number, entry)) return;
-        if (!store().report(id, player.getUniqueID())) return;
+        if (entry == null || !sees(number, entry)) return "no_such_app";
+        if (!store().report(id, player.getUniqueID())) return "refused";
         data.get()
             .markDirty();
-        BeCom.LOG.info("{} reported the store app {} by {}", player.getCommandSenderName(), id, entry.authorName());
+        BeCom.LOG.info(
+            "{} reported the store app {} by {}{}",
+            player.getCommandSenderName(),
+            id,
+            entry.authorName(),
+            why == null || why.isEmpty() ? "" : ": " + why);
         Chat.tell(player, "becom.apps.reported", entry.name());
+        return null;
+    }
+
+    /** A page's worth of the store: as many apps as a query answers with. */
+    public static final int PAGE_ROWS = 5;
+
+    /**
+     * What phone {@code number} finds in the store on {@code tab} for {@code text}: on the installed tab what it has
+     * from the store, {@code installed}, still in it; else what its owner sees, the most installed or the newest first.
+     */
+    public List<AppStore.Entry> find(int number, String text, StoreTab tab, Set<String> installed) {
+        if (tab == StoreTab.INSTALLED) {
+            List<AppStore.Entry> found = new ArrayList<>();
+            for (AppStore.Entry e : store().search(text, AppStore.Order.POPULAR, e -> sees(number, e)))
+                if (installed.contains(e.id())) found.add(e);
+            return found;
+        }
+        return store()
+            .search(text, tab == StoreTab.NEW ? AppStore.Order.NEW : AppStore.Order.POPULAR, e -> sees(number, e));
     }
 
     /**
      * Downloads an app from the App Store, through the mirror the phone reaches best, at its route's rate: it installs
-     * when it's all there.
+     * when it's all there. Null when it started, else a reason code.
      */
-    public void installFromStore(EntityPlayerMP player, int number, String id) {
+    public String installFromStore(EntityPlayerMP player, int number, String id) {
         AppStore.Entry entry = store().get(id);
         if (entry == null || entry.hidden() && !player.mcServer.getConfigurationManager()
-            .func_152596_g(player.getGameProfile())) return;
-        if (!sees(number, entry)) return;
-        if (downloads.containsKey(number)) {
-            Chat.tell(player, "becom.apps.downloading");
-            return;
-        }
+            .func_152596_g(player.getGameProfile())) return "no_such_app";
+        if (!sees(number, entry)) return "no_such_app";
+        if (downloads.containsKey(number)) return "busy";
         Reach reach = reachNow(number, ownerOf(number));
-        if (reach == null) {
-            Chat.tell(player, "becom.apps.no_mirror");
-            return;
-        }
+        if (reach == null) return "no_mirror";
         long ticks = clock.ticks();
         int ticksTaken = Math.max(1, DataLink.ticks(store().sizeOf(entry), reach.rate()));
         downloads.put(
@@ -203,6 +203,7 @@ public final class StoreService {
         }
         count[1]++;
         clock.changed();
+        return null;
     }
 
     /** A download is all there: it installs, as it is in the store now. */

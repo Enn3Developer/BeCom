@@ -42,6 +42,7 @@ final class RoundContext implements AppContext {
     private final Log log = new LogImpl();
     private final Me me = () -> Result.fail(Reason.NO_ME);
     private final Mod mod = new ModImpl();
+    private final SystemCalls system = new SystemCalls(this);
 
     RoundContext(JavaRound round, boolean back) {
         this.round = round;
@@ -53,7 +54,7 @@ final class RoundContext implements AppContext {
         live = false;
     }
 
-    private void check() {
+    void check() {
         if (!live || Thread.currentThread() != owner) throw new IllegalStateException(
             "a context works only during the handler it was passed to, on its round's worker");
     }
@@ -100,9 +101,49 @@ final class RoundContext implements AppContext {
         return mod;
     }
 
+    @Override
+    public Contacts contacts() {
+        check();
+        return system.contacts;
+    }
+
+    @Override
+    public History history() {
+        check();
+        return system.history;
+    }
+
+    @Override
+    public Calls calls() {
+        check();
+        return system.calls;
+    }
+
+    @Override
+    public Settings settings() {
+        check();
+        return system.settings;
+    }
+
+    @Override
+    public Apps apps() {
+        check();
+        return system.apps;
+    }
+
+    @Override
+    public Store store() {
+        check();
+        return system.store;
+    }
+
+    JavaRound round() {
+        return round;
+    }
+
     // region The checks lib/api.lua makes
 
-    private Map<Object, Object> record(String effect) {
+    Map<Object, Object> record(String effect) {
         Map<Object, Object> r = new LinkedHashMap<>();
         r.put("effect", effect);
         return r;
@@ -128,14 +169,14 @@ final class RoundContext implements AppContext {
             .handles(msg.type())) throw new IllegalArgumentException(what + ": there's no handler on." + msg.type());
     }
 
-    private Object result(Msg<?> msg, String what) {
+    Object result(Msg<?> msg, String what) {
         if (msg == null) return null;
         own(msg, what);
         return msg.message()
             .plain();
     }
 
-    private Object required(Msg<?> msg, String what) {
+    Object required(Msg<?> msg, String what) {
         if (msg == null) throw new IllegalArgumentException(what + " needs a result message");
         return result(msg, what);
     }
@@ -158,7 +199,7 @@ final class RoundContext implements AppContext {
         return key;
     }
 
-    private static long atLeastZero(int n, String what) {
+    static long atLeastZero(int n, String what) {
         if (n < 0) throw new IllegalArgumentException(what + ": a number is 0 or more, not " + n);
         return n;
     }
@@ -175,7 +216,7 @@ final class RoundContext implements AppContext {
         return seconds instanceof Long l ? l : (Double) seconds;
     }
 
-    private Value snapshot(String field) {
+    Value snapshot(String field) {
         return Value.of(
             round.input()
                 .snapshot()
@@ -361,7 +402,13 @@ final class RoundContext implements AppContext {
         public Signal signal() {
             check();
             Value signal = snapshot("signal");
-            return new Signal((int) signal.getLong("level"), signal.getString("name"));
+            return Signal.CODEC.decode(signal);
+        }
+
+        @Override
+        public Radio radio() {
+            check();
+            return system.radio();
         }
 
         @Override
@@ -393,7 +440,10 @@ final class RoundContext implements AppContext {
         public Limits limits() {
             check();
             Value limits = snapshot("limits");
-            return new Limits((int) limits.getLong("message"), (int) limits.getLong("text"));
+            return new Limits(
+                (int) limits.getLong("message"),
+                (int) limits.getLong("text"),
+                (int) limits.getLong("digits"));
         }
 
         @Override

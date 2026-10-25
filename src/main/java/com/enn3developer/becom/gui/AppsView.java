@@ -13,65 +13,33 @@ import com.enn3developer.becom.logic.app.AppTree;
 import com.enn3developer.becom.logic.app.Values;
 
 /**
- * The apps part of a carried phone's screen: its installed Lua apps and each one's settings, what the open app shows,
- * an install a computer offers, the last notification, and one page of the App Store. Built on the server, drawn on
- * the client, which decides nothing from it.
- *
- * @param tab         the store tab, a StoreService.StoreTab ordinal
- * @param page        which page of {@code total} results {@code store} is
- * @param mirror      the KB/s to the App Store mirror the phone reaches best; 0 when none is in reach, and the store
- *                    is empty
- * @param downloading the store app on its way to the phone, or empty
- * @param progress    how much of it is here, 0 to 1
+ * The apps part of a carried phone's screen: its installed apps' tiles, what the open app shows, an install a computer
+ * offers, the home cards, and the icons of the store's apps the phone's apps were last shown, which their pages name.
+ * Built on the server, drawn on the client, which decides nothing from it.
  */
-public record AppsView(List<App> installed, Screen screen, Offer offer, Notice notice, List<StoreApp> store,
-    String query, int tab, int page, int total, int mirror, String downloading, float progress) {
+public record AppsView(List<App> installed, Screen screen, Offer offer, List<Card> cards, List<Icon> icons) {
 
-    public static final int MAX_INSTALLED = com.enn3developer.becom.logic.app.AppLimits.MAX_APPS_PER_PHONE;
-    /** Store results a page. */
-    public static final int STORE_ROWS = 5;
+    // The system's apps take no slot: a phone has them past the most it may install.
+    public static final int MAX_INSTALLED = com.enn3developer.becom.logic.app.AppLimits.MAX_APPS_PER_PHONE + 16;
+    /** The home screen's cards: no config shows more. */
+    public static final int MAX_CARDS = 8;
+    /** The store apps' icons: more than a store page has. */
+    public static final int MAX_ICONS = 16;
 
-    public static final AppsView NONE = new AppsView(
-        List.of(),
-        Screen.NONE,
-        Offer.NONE,
-        Notice.NONE,
-        List.of(),
-        "",
-        0,
-        0,
-        0,
-        0,
-        "",
-        0);
+    public static final AppsView NONE = new AppsView(List.of(), Screen.NONE, Offer.NONE, List.of(), List.of());
 
-    /** The same with the store as the phone reaches it now: empty with no mirror in reach. */
-    public AppsView reached(int mirror, String downloading, float progress) {
-        return mirror <= 0
-            ? new AppsView(installed, screen, offer, notice, List.of(), query, tab, 0, 0, 0, downloading, progress)
-            : new AppsView(
-                installed,
-                screen,
-                offer,
-                notice,
-                store,
-                query,
-                tab,
-                page,
-                total,
-                mirror,
-                downloading,
-                progress);
+    /** The same with {@code icons}: they change with each store page, not with the apps. */
+    public AppsView shown(List<Icon> icons) {
+        return new AppsView(installed, screen, offer, cards, icons);
     }
 
     /**
-     * An installed app and its settings: its icon (64 hex digits or empty) and what it uses (Use bits),
-     * where it came from, background, its wakes and battery today, and its storage against what it may keep: its own
-     * and what's left on the phone. {@code java} for a mod's app, and {@code missing} when that mod is gone.
+     * An installed app as its tile and its bar show it: its icon (64 hex digits or empty) on its accent; {@code java}
+     * for a mod's app, and {@code missing} when that mod is gone; {@code system} for BeCom's own; {@code unread} its
+     * notifications, its tile's badge.
      */
-    public record App(String id, String name, String version, String author, String about, int accent, String icon,
-        int uses, boolean store, String where, boolean background, int woke, long euToday, int size, long stored,
-        long storage, int denied, boolean java, boolean missing) {}
+    public record App(String id, String name, int accent, String icon, boolean java, boolean missing, boolean system,
+        int unread) {}
 
     /** Ordinals go on the wire, so constants are only ever appended. */
     public enum State {
@@ -92,12 +60,12 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
     /**
      * The open app: its state, why it crashed, its page as the server checked it (null while it has none) and the view
      * revision it was drawn at, when it last got data, in the world's total time (0 for never), and a yes or no it
-     * asks its holder.
+     * asks its holder; and how many times the shell brought an app on by itself, which the screen follows.
      */
     public record Screen(String id, State state, String error, AppTree.Node page, long rev, long data,
-        Question question) {
+        Question question, long brought) {
 
-        public static final Screen NONE = new Screen("", State.NONE, "", null, 0, 0, Question.NONE);
+        public static final Screen NONE = new Screen("", State.NONE, "", null, 0, 0, Question.NONE, 0);
     }
 
     /** A {@code phone.confirm} over the app: {@code id} ties the holder's answer to it. */
@@ -121,18 +89,11 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
         }
     }
 
-    public record Notice(String app, String title, String text) {
+    /** A home card (docs/app-api.md §8.7): an unread notification, its app's name and icon, and its key. */
+    public record Card(String app, String name, int accent, String icon, String key, String title, String text) {}
 
-        public static final Notice NONE = new Notice("", "", "");
-    }
-
-    /**
-     * An app in the store: {@code installed} is the version on this phone, or empty; {@code days} since it was last
-     * published; {@code team} when only its author's team sees it; {@code reported} when this phone's owner reported
-     * it; {@code mod} for a mod's app, whose author is the mod.
-     */
-    public record StoreApp(String id, String name, String version, String author, String about, int installs, int size,
-        String installed, String icon, int uses, int days, boolean team, boolean reported, int accent, boolean mod) {}
+    /** An app the store showed the phone: its icon (64 hex digits or empty) on its accent. */
+    public record Icon(String id, int accent, String icon) {}
 
     public void write(PacketBuffer buf) {
         List<App> apps = cap(installed, MAX_INSTALLED);
@@ -140,23 +101,12 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
         for (App a : apps) {
             str(buf, a.id());
             str(buf, a.name());
-            str(buf, a.version());
-            str(buf, a.author());
-            str(buf, a.about());
             buf.writeInt(a.accent());
             str(buf, a.icon());
-            buf.writeInt(a.uses());
-            buf.writeBoolean(a.store());
-            str(buf, a.where());
-            buf.writeBoolean(a.background());
-            buf.writeInt(a.woke());
-            buf.writeLong(a.euToday());
-            buf.writeInt(a.size());
-            buf.writeLong(a.stored());
-            buf.writeLong(a.storage());
-            buf.writeInt(a.denied());
             buf.writeBoolean(a.java());
             buf.writeBoolean(a.missing());
+            buf.writeBoolean(a.system());
+            buf.writeShort(Math.min(a.unread(), Short.MAX_VALUE));
         }
         str(buf, screen.id());
         buf.writeByte(
@@ -177,6 +127,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
             buf,
             screen.question()
                 .text());
+        buf.writeLong(screen.brought());
         buf.writeLong(offer.id());
         buf.writeBoolean(offer.publish());
         str(buf, offer.name());
@@ -187,35 +138,24 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
         buf.writeInt(offer.uses());
         buf.writeInt(offer.accent());
         str(buf, offer.icon());
-        str(buf, notice.app());
-        str(buf, notice.title());
-        str(buf, notice.text());
-        List<StoreApp> s = cap(store, STORE_ROWS);
-        buf.writeByte(s.size());
-        for (StoreApp a : s) {
-            str(buf, a.id());
-            str(buf, a.name());
-            str(buf, a.version());
-            str(buf, a.author());
-            str(buf, a.about());
-            buf.writeInt(a.installs());
-            buf.writeInt(a.size());
-            str(buf, a.installed());
-            str(buf, a.icon());
-            buf.writeInt(a.uses());
-            buf.writeShort(Math.min(a.days(), Short.MAX_VALUE));
-            buf.writeBoolean(a.team());
-            buf.writeBoolean(a.reported());
-            buf.writeInt(a.accent());
-            buf.writeBoolean(a.mod());
+        List<Card> shownCards = cap(cards, MAX_CARDS);
+        buf.writeByte(shownCards.size());
+        for (Card card : shownCards) {
+            str(buf, card.app());
+            str(buf, card.name());
+            buf.writeInt(card.accent());
+            str(buf, card.icon());
+            str(buf, card.key());
+            str(buf, card.title());
+            str(buf, card.text());
         }
-        str(buf, query);
-        buf.writeByte(tab);
-        buf.writeShort(page);
-        buf.writeShort(total);
-        buf.writeInt(mirror);
-        str(buf, downloading);
-        buf.writeFloat(progress);
+        List<Icon> shownIcons = cap(icons, MAX_ICONS);
+        buf.writeByte(shownIcons.size());
+        for (Icon icon : shownIcons) {
+            str(buf, icon.id());
+            buf.writeInt(icon.accent());
+            str(buf, icon.icon());
+        }
     }
 
     public static AppsView read(PacketBuffer buf) {
@@ -226,23 +166,12 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
                 new App(
                     str(buf),
                     str(buf),
-                    str(buf),
-                    str(buf),
-                    str(buf),
                     buf.readInt(),
-                    str(buf),
-                    buf.readInt(),
-                    buf.readBoolean(),
                     str(buf),
                     buf.readBoolean(),
-                    buf.readInt(),
-                    buf.readLong(),
-                    buf.readInt(),
-                    buf.readLong(),
-                    buf.readLong(),
-                    buf.readInt(),
                     buf.readBoolean(),
-                    buf.readBoolean()));
+                    buf.readBoolean(),
+                    buf.readShort()));
         }
         String id = str(buf);
         State state = State.byOrdinal(buf.readByte());
@@ -252,6 +181,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
         long rev = buf.readLong();
         long data = buf.readLong();
         Question question = new Question(buf.readLong(), str(buf), str(buf));
+        long brought = buf.readLong();
         Offer offer = new Offer(
             buf.readLong(),
             buf.readBoolean(),
@@ -263,42 +193,19 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
             buf.readInt(),
             buf.readInt(),
             str(buf));
-        Notice notice = new Notice(str(buf), str(buf), str(buf));
-        count = Math.min(buf.readUnsignedByte(), STORE_ROWS);
-        List<StoreApp> store = new ArrayList<>(count);
-        for (int i = 0; i < count; i++) {
-            store.add(
-                new StoreApp(
-                    str(buf),
-                    str(buf),
-                    str(buf),
-                    str(buf),
-                    str(buf),
-                    buf.readInt(),
-                    buf.readInt(),
-                    str(buf),
-                    str(buf),
-                    buf.readInt(),
-                    buf.readShort(),
-                    buf.readBoolean(),
-                    buf.readBoolean(),
-                    buf.readInt(),
-                    buf.readBoolean()));
-        }
-        String query = str(buf);
+        count = Math.min(buf.readUnsignedByte(), MAX_CARDS);
+        List<Card> cards = new ArrayList<>(count);
+        for (int i = 0; i < count; i++)
+            cards.add(new Card(str(buf), str(buf), buf.readInt(), str(buf), str(buf), str(buf), str(buf)));
+        count = Math.min(buf.readUnsignedByte(), MAX_ICONS);
+        List<Icon> icons = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) icons.add(new Icon(str(buf), buf.readInt(), str(buf)));
         return new AppsView(
             installed,
-            new Screen(id, state, error, page, rev, data, question),
+            new Screen(id, state, error, page, rev, data, question, brought),
             offer,
-            notice,
-            store,
-            query,
-            buf.readUnsignedByte(),
-            buf.readShort(),
-            buf.readShort(),
-            buf.readInt(),
-            str(buf),
-            buf.readFloat());
+            cards,
+            icons);
     }
 
     // A tree's bytes: the server's check caps it at AppTree.MAX_WIDGETS widgets, well under this.

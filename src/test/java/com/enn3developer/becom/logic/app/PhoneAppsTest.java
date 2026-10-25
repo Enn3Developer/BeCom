@@ -24,7 +24,7 @@ class PhoneAppsTest {
             "local app = becom.app { api = 1, id = \"" + id + "\", name = \"" + id + "\", uses = { " + uses + " } }");
     }
 
-    private static final PhoneApps.Origin HERE = new PhoneApps.Origin(false, "0 64 0");
+    private static final PhoneApps.Origin HERE = PhoneApps.Origin.computer("0 64 0");
 
     /** A mod's app, at {@code version}. */
     private static AppManifest mod(String version) {
@@ -306,6 +306,66 @@ class PhoneAppsTest {
         apps.install(mod("1.0"), "examplemod", "Example Mod", PhoneApps.Origin.STORE, 0);
 
         assertEquals(chat.size() + JAVA_APP, apps.size());
+    }
+
+    /** BeCom's own app {@code id}, as the system preinstalls it. */
+    private static AppManifest system(String id) {
+        return new AppManifest(id, id, "1.0", AppManifest.DEFAULT_ACCENT, "", "", 0);
+    }
+
+    @Test
+    void the_systems_apps_go_before_the_apps_installed_already_in_their_order() {
+        PhoneApps apps = phone(1 << 20);
+        apps.install(app("chat", ""), "Alex", HERE, 0);
+
+        apps.preinstall(List.of(system("becom_dialer"), system("becom_signal")), "becom", "BeCom");
+
+        assertEquals(
+            List.of("becom_dialer", "becom_signal", "chat"),
+            apps.all()
+                .stream()
+                .map(PhoneApps.App::id)
+                .toList());
+    }
+
+    @Test
+    void the_systems_apps_weigh_nothing_on_the_disk() {
+        PhoneApps apps = phone(1 << 20);
+
+        apps.preinstall(List.of(system("becom_dialer")), "becom", "BeCom");
+
+        assertEquals(0, apps.size());
+    }
+
+    @Test
+    void the_systems_apps_take_no_slot_of_apps_per_phone() {
+        PhoneApps apps = new PhoneApps();
+        apps.setLimits(new AppLimits(1, 65536, 32, 1 << 20, JAVA_APP, 1024, 32));
+        apps.preinstall(List.of(system("becom_dialer"), system("becom_signal")), "becom", "BeCom");
+
+        assertEquals(PhoneApps.Installed.NEW, apps.install(app("chat", ""), "Alex", HERE, 0));
+    }
+
+    @Test
+    void preinstalling_again_installs_only_what_the_phone_lacks() {
+        PhoneApps apps = phone(1 << 20);
+        apps.preinstall(List.of(system("becom_signal")), "becom", "BeCom");
+        long seq = apps.get("becom_signal")
+            .seq();
+
+        apps.preinstall(List.of(system("becom_dialer"), system("becom_signal")), "becom", "BeCom");
+
+        assertEquals(
+            seq,
+            apps.get("becom_signal")
+                .seq(),
+            "Signal kept as it was");
+        assertEquals(
+            List.of("becom_dialer", "becom_signal"),
+            apps.all()
+                .stream()
+                .map(PhoneApps.App::id)
+                .toList());
     }
 
     @Test

@@ -10,8 +10,9 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 
 /**
- * The Phone key: answers a ringing phone, hangs up during a call, opens the phone screen
- * otherwise; with sneak, rejects a ringing call. The server decides which, from its own state.
+ * The Phone key: while a call rings or runs on a phone the player carries, its call app's (docs/app-api.md §9.3);
+ * otherwise it hangs up a desk phone's call, answers one near, or opens the phone screen. The server decides which,
+ * from its own state.
  */
 public final class PhoneKeyPacket implements IMessage {
 
@@ -42,7 +43,8 @@ public final class PhoneKeyPacket implements IMessage {
             // Whichever thread this runs on, calls are only touched on the server thread.
             BeComServer.later(() -> {
                 BeComServer becom = BeComServer.get();
-                if (becom != null) becom.calls.phoneKey(player, message.sneaking);
+                if (becom != null && !becom.apps.host.callKey(player, message.sneaking))
+                    becom.calls.phoneKey(player, message.sneaking);
             });
             return null;
         }

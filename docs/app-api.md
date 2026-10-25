@@ -404,8 +404,8 @@ What the size is:
       smallest allowed, since nothing rewards a mod for declaring more. So it isn't measured, and it isn't declared:
       the server decides, once, for every mod app.
     - 16 KB sits above most Lua apps (a few KB) and well under the Lua cap, as a mod app is usually the bigger one.
-- **BeCom's own apps** weigh nothing on an unrooted phone: they're the system, and the holder can't remove them. On a
-  rooted phone they weigh `javaAppKB`, like any mod app.
+- **BeCom's own apps** weigh nothing on an unrooted phone, and take none of its `appsPerPhone`: they're the system,
+  and the holder can't remove them. On a rooted phone they weigh `javaAppKB`, like any mod app.
 - The store and Settings show an app's size, and Settings shows how the disk is split between apps and their files.
 - When a mod update or a config change makes the installed apps outgrow the disk, nothing is uninstalled: writes
   fail with `full` until the holder makes room.
@@ -546,7 +546,7 @@ persistence, read-only enforcement and the conformance suite (§14.2) treat both
 | `me.connected`     | the device came into its ME network's range                                          | `network`                                                                  | `me`         |
 | `me.disconnected`  | it left the range, or the network went down                                          | `reason`: `out_of_range` or `no_power`                                     | `me`         |
 | `me.job`           | a crafting job this app started changed state                                        | `job`, `state` (`"done"` or `"cancelled"`), `target`, `amount`             | `me`         |
-| `calls.incoming`   | a call is ringing this phone; the shell has just brought the call app forward (§9.3) | `number`, `name`                                                           | the call app |
+| `calls.incoming`   | a call rings this phone; on an open screen, the call app came forward (§9.3)         | `number`, `name`                                                           | the call app |
 | `calls.changed`    | the call's state, members, levels or video changed                                   | —                                                                          | `calls`      |
 | `calls.key`        | the holder pressed the Phone key while a call rings or runs (§9.3)                   | `sneak` (boolean)                                                          | the call app |
 | `contacts.changed` | the contact list changed                                                             | —                                                                          | `contacts`   |
@@ -803,16 +803,19 @@ Queries:
 ```lua
 phone.number()     -- this phone's number
 phone.signal()     -- level 0–4, name
-phone.radio()      -- the Signal Analyzer's reading for the phone's band: level, dB, what serves it, the losses
+phone.radio()      -- the Signal Analyzer's reading for the phone's band (§6.8's shape below) | nil
 phone.time()       -- world time in ticks, as of this round
 phone.foreground() -- whether this app is on screen
 phone.rooted()     -- whether this phone is rooted (§7.1)
-phone.limits()     -- {message = bytes, text = chars}
+phone.limits()     -- {message = bytes, text = chars, digits = how many a phone's number has}
 phone.notices()    -- this app's unread notifications: {key, title, text, time}…, oldest first
 ```
 
-`phone.radio()` comes with the Signal app's port (§14.2, step 6), which needs the same reading; until then it isn't
-there.
+`phone.radio()` is `{served, sky, tier, budget, snr, level, name, losses = {distance, terrain, cover, weather,
+noise}, via, via_tier, network, in_range}`: whether an antenna or the sky serves the band, the tier the link starts
+with, its budget, what it loses and the SNR that's left, in dB, at `level` 0–4; and what the service comes through,
+`"antenna"` (of `via_tier`), `"satellites"`, `"me"` or `"none"`, with an ME Phone's network and whether it's in
+range.
 
 ### 6.3 `log`
 
@@ -1013,11 +1016,12 @@ yet.
 
 ```
 contacts.list()                        -- {number, name, kind}…                          query
-history.list()                         -- {time, number, name, direction}…               query
+history.list()                         -- {time, number, name, direction, unseen, player}…  query
 history.seen([result])                 -- marks missed calls seen                        effect
 
 calls.current()                        -- {state, other = {number, name}, members = {{number, name, level,
-                                       --  ringing}…}, video = {capable, front, rear, rear_possible, active}} | nil
+                                       --  ringing}…}, video = {capable, call, front, rear, rear_possible,
+                                       --  active}} | nil
                                        -- state: "ringing_in", "ringing_out", "connected"
 calls.answer([result])   calls.decline([result])   calls.hang_up([result])
 calls.dial(number, {video = bool} [, result])     -- not only while on screen, unlike phone.call
@@ -1029,19 +1033,26 @@ settings.set(key, value [, result])
 settings.blocked()                     -- {player, name}…                                 query
 settings.block(number_or_player [, result])   settings.unblock(player [, result])
 
-apps.list()                            -- {id, name, version, author, runtime, uses, allowed, background, missing,
-                                       --  slow}…
+apps.list()                            -- {id, name, version, author, about, accent, icon, runtime, origin,
+                                       --  where, uses, allowed, background, missing, slow, woke, eu, size,
+                                       --  files, room}…
 apps.allow(id, use, on [, result])   apps.background(id, on [, result])   apps.uninstall(id [, result])
-apps.log(id)                           -- that app's ring                                 query
-apps.battery()                         -- {charge, max, standby, call, charging, shares, apps = {{name, share}…}}
+apps.log(id)                           -- that app's ring: {time, level, text}…            query
+apps.battery()                         -- {charge, max, standby, call, charging, saving, uses = {{name, share}…},
+                                       --  apps = {{name, share}…}}
 
-store.query(tab, text, page, result)   -- tab: "popular" | "new" | "installed"
+store.query(tab, text, page, result)   -- tab: "popular" | "new" | "installed"; ok adds apps = {{id, name,
+                                       --  version, author, about, installs, size, installed, icon, accent, uses,
+                                       --  days, team, reported, mod}…}, page (from 0), pages, total,
+                                       --  downloading, progress
 store.install(id [, result])   store.report(id, why [, result])
 ```
 
 - **Contacts are derived**, not stored: they are the phones in reach (`calls.reachableFrom`), as today.
-- **The video corner moves to the server.** Today it's a client-only setting (`BeCom.proxy.videoCorner()`), which
-  no server-side app could change. It becomes one of the phone's settings, synced to the client like the rest.
+- `settings.blocked()`, `apps.list()` and `apps.log(id)` are `denied` unless the holder is the phone's owner or of
+  their team, as the old screens showed them nothing.
+- **The video corner is the server's**: one of the phone's settings, which `HudPacket` carries to the holder's
+  client with the HUD (§8.6). Nothing of it is a client setting any more.
 - **`call_app`** is the phone's call app (§9.3). It's set through `settings.set("call_app", id)`, so only an app
   with `settings` (a Settings app) can choose it.
 - **`apps.allow` on a root use** works only on a rooted phone (§7.1).
@@ -1354,7 +1365,7 @@ phone.clear("missed." .. call.time)   -- called back from elsewhere: take it bac
 
 ### 9.1 The built-ins
 
-| app       | id               | uses                                                           | today's code                                                                                                |
+| app       | id               | uses                                                           | what it replaced                                                                                            |
 |-----------|------------------|----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
 | Phone     | `becom_dialer`   | `calls`, `contacts`, `hud`                                     | `PhoneUi` dialer, incoming-call and call pages; HUD: `ClientPhone.onOverlay`, `VideoRenderer.onOverlay`     |
 | Contacts  | `becom_contacts` | `contacts`, `calls`, `settings` (block)                        | `PhoneLists.paintContacts`                                                                                  |
@@ -1366,8 +1377,8 @@ phone.clear("missed." .. call.time)   -- called back from elsewhere: take it bac
 - They are Java apps in `com.enn3developer.becom.apps.builtin`, registered by BeCom itself, using only the public
   API. **No built-in may reach past the API into BeCom's internals.** If one needs something the API doesn't have,
   the API grows, for everyone.
-- On an unrooted phone they're preinstalled, can't be uninstalled, and hold their root uses. On a rooted phone
-  they're installed or not like any other app (§7.1).
+- On an unrooted phone they're preinstalled, can't be uninstalled, hold their root uses, and take no slot of
+  `appsPerPhone` (§3.5). On a rooted phone they're installed or not like any other app (§7.1).
 - The "Add to call" picker is the Phone app's own page, using `contacts`.
 - They lose their translations: nothing on a phone is translated (§2). Their text becomes plain English.
 - **Recent's missed calls** are ordinary notifications. On `history.changed` it posts one per new missed call,
@@ -1419,14 +1430,20 @@ Calls, incoming ones included, belong to one app: the phone's **call app** (`cal
     - The call app draws the ringing screen with widgets (`ui.page { bar = false, tone = "good" }`, `ui.face`,
       `ui.big`, two `large` controls), and answers or declines with `calls.answer()` and `calls.decline()`.
     - While a call rings, the shell keeps the call app in front: Home and Back go to the call app, as `app.back`, and
-      don't leave it.
-- **Calls going out or connecting:** the shell brings the call app forward too, as `PhoneUi` forces the call page
-  now. A call started from Contacts or Recent therefore lands in the call app, with no app-to-app navigation needed.
+      don't leave it, and no other app opens.
+    - With the phone's screen closed nothing comes forward, and the call app still hears `calls.incoming`: the ring
+      is its HUD's.
+- **Calls going out or connecting:** the shell brings the call app forward too, as the old call page came. A call
+  started from Contacts or Recent therefore lands in the call app, with no app-to-app navigation needed.
+- **The screen opens on the call app** while a call rings or runs.
+- **The call app hears of its call wherever it is**, without `background`: `calls.changed` reaches it as it would
+  a background app, and the phone stays awake while anything waits for it, so the news of a call's end reaches its
+  HUD too.
 - **The Phone key** (`PhoneKeyPacket`):
     - While a call rings or runs, it goes to the call app as `calls.key { sneak }`. The app decides what it means:
       `becom_dialer` answers, rejects with sneak, and hangs up during a call, as `calls.phoneKey` does now.
     - Otherwise it opens the phone screen, as now. With no call app, it does nothing during a call.
-- **The call's HUD** is the call app's `hud` surface (§8.6). `becom_dialer`'s draws what the client draws now:
+- **The call's HUD** is the call app's `hud` surface (§8.6). `becom_dialer`'s draws what the client drew before:
     - the ring notice, with the holder's own keys;
     - the video corner window (`ui.video` at `"corner"`), the notice stacked under it.
 
@@ -1881,13 +1898,22 @@ Each step leaves the game working.
       a list's pages, a row's menu and typing in a field stay on the client until they send something.
     - `HudPacket` carries the first carried phone's panels when they change. `ClientHud` draws them, and
       `HudLayout` (pure, tested) places them.
-    - Until the Phone's port (step 6), the ring notice and the video window are still drawn by `ClientPhone` and
-      `VideoRenderer`. A `"corner"` panel stacks past the video window meanwhile.
+    - Since the Phone's port (step 6), the ring notice and the video window are the Phone app's panels.
     - The built-ins' old pages and their paint helpers stay until each one's port deletes them.
 6. **Built-ins, one at a time**, easiest first: Signal (read-only), Recent, Contacts, Settings, App Store, then
-   Phone (calls and video, the hardest).
+   Phone (calls and video, the hardest). *Done.*
     - Each port is reviewed against a screenshot of its old page.
     - Each port deletes its old page code and its `PhoneView` fields in the same change.
+    - The API's query results carry their codecs (`AppContext.Radio.CODEC`…), in the snapshot's shape, so an app
+      keeps one in its state as it came; the Java runtime reads the snapshot with the same codecs.
+    - `PhoneUi` is the shell: the home screen, the off screen, an offer, and the app on screen. It follows the server
+      when the server brings an app on by itself (`AppsView.Screen.brought`), as a call does its call app.
+    - The client's own ring notice (`ClientPhone`, `RingPacket`) and video window (`VideoRenderer`) are gone, with
+      the client's config file that held its corner: they are the Phone app's HUD panels, at the phone's
+      `video_corner`, which `HudPacket` carries.
+    - The App Store's pages name apps the phone hasn't installed: the server sends the icons of the store page a
+      phone's apps were last shown (`AppsView.icons`).
+    - `phone.limits()` has `digits`, how long a phone's number is, which the dialer stops typing at.
 7. **Root**: the flag, the wipe, the prompts, `call_app` and no-ring-without-one, the CLI commands.
 8. **`me`**: `MeService`, then the app and card APIs on it.
 9. **Shell cleanup**: the leftover `PhoneView` and `PhoneActions`.

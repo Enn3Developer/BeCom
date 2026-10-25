@@ -164,11 +164,14 @@ public final class VideoService {
         Set<UUID> current = new HashSet<>();
         for (UUID viewer : plan.viewers()) {
             current.add(viewer);
+            // They see someone now: their call's apps show it (docs/app-api.md §6.8, video.active).
+            if (!viewers.containsKey(viewer)) calls.videoChanged(viewer);
             sync(viewer);
         }
         for (UUID gone : new ArrayList<>(viewers.keySet())) {
             if (current.contains(gone)) continue;
             viewers.remove(gone);
+            calls.videoChanged(gone);
             send(gone, new VideoStatePacket(VideoStatePacket.State.NONE));
         }
         links.keySet()

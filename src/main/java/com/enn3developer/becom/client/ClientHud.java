@@ -2,7 +2,6 @@ package com.enn3developer.becom.client;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiChat;
@@ -15,7 +14,6 @@ import org.lwjgl.opengl.GL11;
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.enn3developer.becom.config.BeComConfig;
 import com.enn3developer.becom.gui.paint.Paint;
-import com.enn3developer.becom.gui.phone.widget.Box;
 import com.enn3developer.becom.gui.phone.widget.Client;
 import com.enn3developer.becom.gui.phone.widget.HudLayout;
 import com.enn3developer.becom.gui.phone.widget.Layout;
@@ -86,17 +84,12 @@ public final class ClientHud {
         List<HudLayout.Panel> panels = new ArrayList<>();
         for (HudPacket.Panels app : hud.apps())
             for (AppTree.Node panel : app.panels()) panels.add(new HudLayout.Panel(panel, app.accent()));
-        int[] window = VideoRenderer.window(screenWidth, screenHeight);
         HudLayout.Screen screen = new HudLayout.Screen(
             screenWidth / SCALE,
             screenHeight / SCALE,
-            ClientConfig.videoCorner()
-                .name()
-                .toLowerCase(Locale.ROOT),
+            hud.corner(),
             SignalBars.right(screenWidth) / SCALE,
-            (screenHeight - Math.max(GuiIngameForge.left_height, GuiIngameForge.right_height)) / SCALE,
-            window == null ? null
-                : new Box(window[0] / SCALE, window[1] / SCALE, window[2] / SCALE, window[3] / SCALE));
+            (screenHeight - Math.max(GuiIngameForge.left_height, GuiIngameForge.right_height)) / SCALE);
         ItemStack held = mc.thePlayer == null ? null : mc.thePlayer.getHeldItem();
         boolean inHand = ItemCarriedPhone.is(held) && ItemCarriedPhone.number(held) == hud.number();
         GL11.glPushMatrix();

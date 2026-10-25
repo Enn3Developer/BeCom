@@ -18,8 +18,10 @@ import net.minecraft.util.ChatComponentText;
 
 import com.enn3developer.becom.BeCom;
 import com.enn3developer.becom.api.Use;
+import com.enn3developer.becom.apps.builtin.BuiltIns;
 import com.enn3developer.becom.data.AppsSavedData;
 import com.enn3developer.becom.item.ItemCarriedPhone;
+import com.enn3developer.becom.logic.PhoneNumbers;
 import com.enn3developer.becom.logic.SignalLevel;
 import com.enn3developer.becom.logic.Tunables;
 import com.enn3developer.becom.logic.app.Acks;
@@ -27,6 +29,7 @@ import com.enn3developer.becom.logic.app.AppLogs;
 import com.enn3developer.becom.logic.app.AppManifest;
 import com.enn3developer.becom.logic.app.AppMemory;
 import com.enn3developer.becom.logic.app.AppPackage;
+import com.enn3developer.becom.logic.app.AppStore;
 import com.enn3developer.becom.logic.app.AppTimers;
 import com.enn3developer.becom.logic.app.AppTree;
 import com.enn3developer.becom.logic.app.Clicks;
@@ -48,6 +51,8 @@ import com.enn3developer.becom.server.CallService;
 import com.enn3developer.becom.server.CarriedPhones;
 import com.enn3developer.becom.server.PhoneHandle;
 import com.enn3developer.becom.server.PhoneService;
+import com.enn3developer.becom.server.RadioService;
+import com.enn3developer.becom.server.VideoService;
 
 /**
  * The app host (docs/app-api.md §1.1): every phone's installed apps and what they may use, the app on its screen and
@@ -103,6 +108,7 @@ public final class AppHost {
     private final JavaRuntime java;
     private final JavaApps registry;
     private final Services services;
+    private final SystemUses uses;
     private final AppEffects effects;
 
     private final Map<Integer, LivePhone> live = new HashMap<>();
@@ -116,8 +122,9 @@ public final class AppHost {
     // A Java round's outbox is being applied: rounds it makes work for go once it has been.
     private boolean applying;
 
-    AppHost(Tunables t, PhoneService phones, CarriedPhones carried, CallService calls, DataNet net, Computers computers,
-        AppClock clock, Supplier<AppsSavedData> data, JavaApps registry) {
+    AppHost(Tunables t, PhoneService phones, CarriedPhones carried, CallService calls, RadioService radio,
+        VideoService video, DataNet net, Computers computers, AppClock clock, Supplier<AppsSavedData> data,
+        JavaApps registry) {
         this.t = t;
         this.phones = phones;
         this.carried = carried;
@@ -130,31 +137,67 @@ public final class AppHost {
         this.java = new JavaRuntime(t, registry);
         this.registry = registry;
         this.services = new Services(t, phones, this);
-        this.effects = new AppEffects(t, calls, net, clock, this, services, registry);
+        this.uses = new SystemUses(
+            this,
+            phones,
+            new RadioUse(radio, clock),
+            new PeopleUse(phones, calls, this),
+            new CallsUse(calls, video, phones, this),
+            new SettingsUse(phones, calls, carried, this),
+            new AppsUse(t, carried, this),
+            new StoreUse(this));
+        this.effects = new AppEffects(t, calls, net, clock, this, services, registry, uses);
         carried.setApps(lua::running, this::billed, java::owed);
     }
 
     /** The App Store, which {@code net.storeSpeed} reads its reach from. */
     void setStore(StoreService store) {
         effects.setStore(store);
+        uses.store.setStore(store);
+    }
+
+    /** The apps of the store page phone {@code number}'s apps were last shown, whose icons their pages draw. */
+    public List<AppStore.Entry> shownInStore(int number) {
+        return uses.store.shown(number);
+    }
+
+    /** A phone's call changed: its apps with {@code calls} hear it as the tick ends (docs/app-api.md §4.2). */
+    public void callChanged(int number) {
+        uses.calls.changed(number);
     }
 
     // region Queries for the phone screen
 
     public List<PhoneApps.App> installed(int number) {
-        PhoneAppData phone = data.get()
-            .phoneIfAny(number);
+        PhoneAppData phone = appsOf(number);
         return phone == null ? List.of()
             : phone.apps()
                 .all();
     }
 
     public PhoneApps.App app(int number, String id) {
-        PhoneAppData phone = data.get()
-            .phoneIfAny(number);
+        PhoneAppData phone = appsOf(number);
         return phone == null ? null
             : phone.apps()
                 .get(id);
+    }
+
+    /**
+     * What's kept of phone {@code number}'s apps, null when nothing is: a carried phone's is made at the first look,
+     * with BeCom's own apps on it (docs/app-api.md §3.4).
+     */
+    private PhoneAppData appsOf(int number) {
+        PhoneAppData kept = data.get()
+            .phoneIfAny(number);
+        return kept != null || !carried(number) ? kept
+            : data.get()
+                .phone(number);
+    }
+
+    private boolean carried(int number) {
+        PhoneRecord record = phones.record(number);
+        return record != null && record.kind()
+            .carried();
     }
 
     /** The bytes installed app {@code app} takes of phone {@code number}'s disk (docs/app-api.md §3.5). */
@@ -181,14 +224,22 @@ public final class AppHost {
         return c == null ? null : new Question(c.id(), c.title(), c.text());
     }
 
-    /** The newest unread notification on a phone, or null: the home screen's card. */
-    public Notices.Notice notice(int number) {
+    /** App {@code id}'s unread notifications on phone {@code number}: its tile's badge (docs/app-api.md §8.7). */
+    public int unread(int number, String id) {
         PhoneAppData phone = data.get()
             .phoneIfAny(number);
-        if (phone == null) return null;
-        List<Notices.Notice> newest = phone.notices()
-            .newest(1);
-        return newest.isEmpty() ? null : newest.get(0);
+        return phone == null ? 0
+            : phone.notices()
+                .count(id);
+    }
+
+    /** The home screen's cards: the newest {@code homeNotices} unread notifications of the phone's, newest last. */
+    public List<Notices.Notice> cards(int number) {
+        PhoneAppData phone = data.get()
+            .phoneIfAny(number);
+        return phone == null ? List.of()
+            : phone.notices()
+                .newest(t.homeNotices());
     }
 
     /** When phone {@code number}'s app {@code id} last got data, in the world's total time; 0 for never. */
@@ -226,10 +277,13 @@ public final class AppHost {
 
     // region The phone screen's actions
 
-    /** The holder opened an app: it comes on screen, every notification it has is read, and its phone runs. */
-    public void open(EntityPlayerMP player, int number, String id) {
+    /**
+     * The holder opened an app, from its tile or, {@code notice} naming it, one of its home cards: it comes on screen,
+     * every notification it has is read, and its phone runs.
+     */
+    public void open(EntityPlayerMP player, int number, String id, String notice) {
         PhoneApps.App app = app(number, id);
-        if (app == null) return;
+        if (app == null || ringing(number) && !keeps(number, id)) return;
         LivePhone phone = live(number);
         if (phone.foreground != null && !phone.foreground.equals(id)) close(number);
         phone.foreground = id;
@@ -245,7 +299,10 @@ public final class AppHost {
         JavaRuntime.Trouble trouble = java.trouble(app);
         if (trouble != null) phone.screen = Screen.without(id, State.CRASHED, troubleText(app, trouble));
         else if (!run(number, player, app)) phone.screen = Screen.without(id, State.UNREACHABLE, "");
-        enqueue(number, id, Inbox.ON, message("app.open"), 0, true, null);
+        Map<Object, Object> open = message("app.open");
+        for (Notices.Notice n : read) if (n.key()
+            .equals(notice)) open.put("notice", notice);
+        enqueue(number, id, Inbox.ON, open, 0, true, null);
     }
 
     /** What the screen says of a Java app that can't run. */
@@ -292,7 +349,7 @@ public final class AppHost {
         PhoneMachine machine = lua.machine(number);
         boolean runs = app != null && (app.java() || machine != null && machine.ready());
         if (!runs || phone.screen == null || phone.screen.state() != State.RUNNING) {
-            close(number);
+            if (!keeps(number, phone.foreground)) close(number);
             return;
         }
         enqueue(number, phone.foreground, Inbox.ON, message("app.back"), 0, true, null);
@@ -355,13 +412,17 @@ public final class AppHost {
 
     /**
      * Uninstalls an app, and everything kept of it: its files, notifications, log, timers, memory and waiting
-     * messages.
+     * messages. The system's stay (docs/app-api.md §9.1): false for one of them, or for no such app.
      */
-    public void uninstall(int number, String id) {
+    public boolean uninstall(int number, String id) {
         PhoneAppData phone = data.get()
             .phoneIfAny(number);
-        List<Inbox.Entry> waiting = phone == null ? null : phone.uninstall(id);
-        if (waiting == null) return;
+        PhoneApps.App app = phone == null ? null
+            : phone.apps()
+                .get(id);
+        if (app == null || system(app)) return false;
+        List<Inbox.Entry> waiting = phone.uninstall(id);
+        if (waiting == null) return false;
         LivePhone l = live.get(number);
         if (l != null && id.equals(l.foreground)) close(number);
         if (l != null) setHud(l, id, List.of());
@@ -375,11 +436,34 @@ public final class AppHost {
         data.get()
             .markDirty();
         clock.changed();
+        return true;
     }
 
     // endregion
 
     // region Installs
+
+    /**
+     * BeCom's own apps go on every carried phone (docs/app-api.md §3.4, §9.1): those it lacks, made now, as its data
+     * is made or the world loads. They're the system's, before every other app. Returns whether any was installed.
+     */
+    boolean preinstall(int number, PhoneAppData kept) {
+        if (!carried(number)) return false;
+        List<AppManifest> own = new ArrayList<>();
+        String modName = null;
+        for (String id : BuiltIns.IDS) {
+            JavaApp code = registry.get(id);
+            if (code == null) continue;
+            own.add(code.asManifest());
+            modName = code.modName();
+        }
+        if (own.isEmpty() || !kept.apps()
+            .preinstall(own, BeCom.MODID, modName)) return false;
+        data.get()
+            .markDirty();
+        clock.changed();
+        return true;
+    }
 
     /**
      * Installs Lua app {@code files} on phone {@code number}, as {@link PhoneApps#install} says, unless a mod's app has
@@ -431,8 +515,9 @@ public final class AppHost {
     void loaded() {
         AppsSavedData saved = data.get();
         boolean updated = false;
-        for (int number : saved.numbers()) {
+        for (int number : List.copyOf(saved.numbers())) {
             PhoneAppData kept = saved.phone(number);
+            preinstall(number, kept);
             for (PhoneApps.App app : List.copyOf(
                 kept.apps()
                     .all())) {
@@ -488,7 +573,7 @@ public final class AppHost {
                 apply(number, phone, out);
                 if (phone.backSent) {
                     phone.backSent = false;
-                    if (!Boolean.TRUE.equals(out.get("consumed"))) close(number);
+                    if (!Boolean.TRUE.equals(out.get("consumed")) && !keeps(number, phone.foreground)) close(number);
                 }
             }
         } catch (Values.Malformed e) {
@@ -686,7 +771,7 @@ public final class AppHost {
             .markDirty();
         bill(number, kept, id, out.handled());
         long millis = done.nanos() / 1_000_000;
-        if (millis > t.appSlowMillis()) {
+        if (java.timed(id, millis)) {
             log(number, id, AppLogs.Level.WARN, "slow: its round took " + millis + " ms, past " + t.appSlowMillis());
             BeCom.LOG.warn("Phone {}'s app {} took {} ms over a round", number, id, millis);
         }
@@ -705,8 +790,8 @@ public final class AppHost {
             .back() && id.equals(phone.foreground)
             && !Boolean.TRUE.equals(
                 out.outbox()
-                    .get("consumed")))
-            close(number);
+                    .get("consumed"))
+            && !keeps(number, id)) close(number);
         dispatch(number);
     }
 
@@ -896,7 +981,15 @@ public final class AppHost {
         s.put("signal", Map.of("level", (long) level.ordinal(), "name", LEVEL_NAMES[level.ordinal()]));
         s.put("rooted", false);
         if (phone.foreground != null) s.put("foreground", phone.foreground);
-        s.put("limits", Map.of("message", (long) t.appMessageKB() * 1024, "text", (long) AppTree.MAX_TEXT));
+        s.put(
+            "limits",
+            Map.of(
+                "message",
+                (long) t.appMessageKB() * 1024,
+                "text",
+                (long) AppTree.MAX_TEXT,
+                "digits",
+                (long) PhoneNumbers.DIGITS));
         s.put("storage", Map.of("capacity", (long) t.phoneStorageKB() * 1024, "apps", elsewhere));
         Map<Object, Object> entries = new LinkedHashMap<>();
         for (PhoneApps.App app : apps) {
@@ -922,6 +1015,7 @@ public final class AppHost {
             entries.put(app.id(), a);
         }
         s.put("apps", entries);
+        uses.snapshot(number, s, apps);
         return s;
     }
 
@@ -1107,13 +1201,114 @@ public final class AppHost {
     // region What the apps may do
 
     /**
-     * What an app may use now: what it says it uses, less what its holder switched off. Root uses are BeCom's own
-     * apps', which run on the Java runtime, and a rooted phone's (docs/app-api.md §7).
+     * What an app may use now: what it says it uses, less what its holder switched off. Root uses are the system's
+     * apps', BeCom's own on an unrooted phone, and a rooted phone's (docs/app-api.md §7).
      */
     Set<Use> allowed(PhoneApps.App app) {
         Set<Use> uses = new HashSet<>();
-        for (Use use : Use.VALUES) if (app.allows(use) && !use.root()) uses.add(use);
+        for (Use use : Use.VALUES) if (app.allows(use) && (!use.root() || system(app))) uses.add(use);
         return uses;
+    }
+
+    /** Whether {@code app} is the system's: BeCom's own, preinstalled, which stays and weighs nothing. */
+    static boolean system(PhoneApps.App app) {
+        return app.origin()
+            .system();
+    }
+
+    /** Whether any app on phone {@code number} may use {@code use}. */
+    boolean anyAllowed(int number, Use use) {
+        for (PhoneApps.App app : installed(number)) if (allowed(app).contains(use)) return true;
+        return false;
+    }
+
+    /** Whether installed {@code app} has rounds that keep running long (docs/app-api.md §10.3). */
+    boolean slow(PhoneApps.App app) {
+        return app.java() && java.slow(app.id());
+    }
+
+    /** The phone's call app (docs/app-api.md §9.3), null for none: on an unrooted phone BeCom's Phone. */
+    String callApp(int number) {
+        PhoneApps.App app = app(number, BuiltIns.DIALER);
+        return app != null && allowed(app).contains(Use.CALLS) ? app.id() : null;
+    }
+
+    /** Whether a call rings phone {@code number}, which has a call app to take it. */
+    private boolean ringing(int number) {
+        return uses.calls.stands(number, "ringing_in") && callApp(number) != null;
+    }
+
+    /**
+     * Whether app {@code id} keeps phone {@code number}'s screen whatever Back does: its call app, while a call rings.
+     */
+    private boolean keeps(int number, String id) {
+        return id != null && id.equals(callApp(number)) && ringing(number);
+    }
+
+    /**
+     * Phone {@code number}'s call rang, went out or connected (docs/app-api.md §9.3): its call app comes on its open
+     * screen, over whatever is there, and hears of a ring, {@code incoming}, wherever it is.
+     */
+    void callCame(int number, Map<Object, Object> incoming) {
+        String id = callApp(number);
+        if (id == null) return;
+        bringCallApp(number, id);
+        if (incoming != null) {
+            callNews(number);
+            enqueue(number, id, Inbox.ON, incoming, 0, true, null);
+        }
+    }
+
+    /** Call app {@code id} comes on phone {@code number}'s screen while it's open, unless it's there already. */
+    private void bringCallApp(int number, String id) {
+        LivePhone phone = live(number);
+        EntityPlayerMP holder = holderOf(number);
+        if (holder == null || !carried.screenShown(number) || id.equals(phone.foreground)) return;
+        open(holder, number, id, "");
+        phone.brought++;
+    }
+
+    /** Phone {@code number}'s screen opened: during a call, it opens on its call app. */
+    public void screenOpened(int number) {
+        String id = callApp(number);
+        if (id != null && uses.calls.inCall(number)) bringCallApp(number, id);
+    }
+
+    /** How many times the shell brought an app on phone {@code number}'s screen by itself: its screen follows. */
+    public long brought(int number) {
+        LivePhone phone = live.get(number);
+        return phone == null ? 0 : phone.brought;
+    }
+
+    /**
+     * The Phone key (docs/app-api.md §9.3): while a call rings or runs on a phone the player carries, it's that
+     * phone's call app's, as {@code calls.key}; with no call app it does nothing. False when no carried phone's call
+     * has it, and the key does what it does without one.
+     */
+    public boolean callKey(EntityPlayerMP player, boolean sneak) {
+        int number = calls.keyedPhone(player, sneak);
+        if (number < 0) return false;
+        String id = callApp(number);
+        if (id == null) return true;
+        Map<Object, Object> key = message("calls.key");
+        key.put("sneak", sneak);
+        callNews(number);
+        enqueue(number, id, Inbox.ON, key, 0, true, null);
+        return true;
+    }
+
+    /**
+     * Phone {@code number}'s call app has news of its call: the phone runs it now, as it does while any waits for it
+     * ({@link #tend}). A call app needs no {@code background} for its call.
+     */
+    private void callNews(int number) {
+        LivePhone phone = live(number);
+        if (!phone.awake && mayRun(number, holderOf(number))) phone.awake = true;
+    }
+
+    /** Today, as the apps' daily counts go by. */
+    long day() {
+        return clock.day();
     }
 
     boolean allows(int number, String id, Use use) {
@@ -1121,7 +1316,8 @@ public final class AppHost {
         return app != null && allowed(app).contains(use);
     }
 
-    String foreground(int number) {
+    /** The app on phone {@code number}'s screen, or null. */
+    public String foreground(int number) {
         LivePhone phone = live.get(number);
         return phone == null ? null : phone.foreground;
     }
@@ -1279,6 +1475,7 @@ public final class AppHost {
         for (JavaWorkers.Done<JavaRuntime.Tag> done : java.finished()) finished(done);
         for (JavaApps.Posted p : registry.posted()) posted(p);
         services.tick();
+        uses.calls.tell();
         dispatchAll();
         sendHuds();
     }
@@ -1289,28 +1486,41 @@ public final class AppHost {
         if (changed) phone.hudRev++;
     }
 
-    // What each player's HUD was last sent as: the phone it shows, and that phone's HUD's revision.
-    private record HudSent(int number, long rev) {}
+    // What each player's HUD was last sent as: the phone it shows, that phone's HUD's revision, and its corner.
+    private record HudSent(int number, long rev, String corner) {}
 
     private final Map<UUID, HudSent> hudSent = new HashMap<>();
 
     /**
      * Each player's HUD shows the apps' panels of the first phone they carry (docs/app-api.md §8.6), sent when that
-     * phone or its panels change. Panels stack by install order, each app's in the order it returned them.
+     * phone, its panels or its corner change. Panels stack with the call app's first, then by install order, each
+     * app's in the order it returned them.
      */
     private void sendHuds() {
         Set<UUID> online = new HashSet<>();
         for (EntityPlayerMP player : carried.players()) {
             UUID id = player.getUniqueID();
             online.add(id);
-            List<Integer> phones = carried.carriedBy(id);
-            int number = phones.isEmpty() ? -1 : phones.get(0);
+            List<Integer> carriedBy = carried.carriedBy(id);
+            int number = carriedBy.isEmpty() ? -1 : carriedBy.get(0);
             LivePhone phone = number < 0 ? null : live.get(number);
-            HudSent now = new HudSent(number, phone == null ? 0 : phone.hudRev);
+            PhoneRecord record = number < 0 ? null : phones.record(number);
+            String corner = record == null ? PhoneRecord.DEFAULT_CORNER : record.videoCorner();
+            HudSent now = new HudSent(number, phone == null ? 0 : phone.hudRev, corner);
             if (now.equals(hudSent.put(id, now))) continue;
             List<HudPacket.Panels> panels = new ArrayList<>();
-            if (phone != null) for (PhoneApps.App app : kept(number).apps()
-                .all()) {
+            if (phone != null) {
+                List<PhoneApps.App> apps = new ArrayList<>(
+                    kept(number).apps()
+                        .all());
+                String callApp = callApp(number);
+                apps.sort(
+                    (a, b) -> Boolean.compare(
+                        !a.id()
+                            .equals(callApp),
+                        !b.id()
+                            .equals(callApp)));
+                for (PhoneApps.App app : apps) {
                     List<AppTree.Node> hud = phone.huds.get(app.id());
                     if (hud != null) panels.add(
                         new HudPacket.Panels(
@@ -1319,7 +1529,8 @@ public final class AppHost {
                                 .accent(),
                             hud));
                 }
-            BeComPackets.send(new HudPacket(number, panels), player);
+            }
+            BeComPackets.send(new HudPacket(number, corner, panels), player);
         }
         hudSent.keySet()
             .retainAll(online);
@@ -1410,12 +1621,19 @@ public final class AppHost {
             .inbox()
             .isEmpty()) numbers.add(number);
         for (int number : numbers) tend(number, ticks);
+        // What changed for the phones carried now, for their apps that may hear of it.
+        for (EntityPlayerMP player : carried.players()) for (int number : carried.carriedBy(player.getUniqueID())) {
+            LivePhone phone = live.get(number);
+            uses.everySecond(number, phone != null && phone.awake);
+        }
     }
 
     /**
      * A phone's second (docs/app-api.md §1.3): whether it may run its apps at all, whether a background app's message
      * wakes it, whether it's awake, and whether its machine runs: only while it's awake, and a Lua app is on screen, or
      * Lua apps' messages wait, or BeCom OS took some a moment ago. A phone awake only for Java apps never boots OC.
+     * It's
+     * awake while its call app has messages waiting, as a call's news is (docs/app-api.md §9.3).
      */
     private void tend(int number, long ticks) {
         LivePhone phone = live(number);
@@ -1470,7 +1688,11 @@ public final class AppHost {
                 .markDirty();
             clock.changed();
         }
-        phone.awake = phone.foreground != null || phone.activeUntil > ticks && !saving;
+        String callApp = callApp(number);
+        boolean callWaits = callApp != null && !kept.inbox()
+            .apps(callApp::equals)
+            .isEmpty();
+        phone.awake = phone.foreground != null || phone.activeUntil > ticks && !saving || callWaits;
         if (!phone.awake) phone.luaFailed = false;
         boolean luaWork = phone.awake && !phone.luaFailed
             && (phone.foreground != null && lua(kept, phone.foreground) || !kept.inbox()
@@ -1510,16 +1732,49 @@ public final class AppHost {
         boolean first = phone.signal < 0;
         phone.signal = level.ordinal();
         if (first) return;
-        Set<String> hearing = new LinkedHashSet<>(phone.loaded);
-        for (Map.Entry<String, AppMemory> memory : kept.memories()
-            .entrySet())
-            if (memory.getValue()
-                .started()) hearing.add(memory.getKey());
-        for (String id : hearing) {
+        for (String id : running(phone, kept)) {
             Map<Object, Object> msg = message("phone.signal");
             msg.put("level", (long) level.ordinal());
             msg.put("name", LEVEL_NAMES[level.ordinal()]);
             enqueue(number, id, Inbox.ON, msg, 0, false, null);
+        }
+    }
+
+    /** The apps running on a phone: the Lua apps BeCom OS has loaded, and the Java apps that have started. */
+    private static Set<String> running(LivePhone phone, PhoneAppData kept) {
+        Set<String> running = new LinkedHashSet<>(phone.loaded);
+        for (Map.Entry<String, AppMemory> memory : kept.memories()
+            .entrySet())
+            if (memory.getValue()
+                .started()) running.add(memory.getKey());
+        return running;
+    }
+
+    /**
+     * The system's news for the apps on phone {@code number} with {@code use} (docs/app-api.md §4.2), that something
+     * changed: the apps running hear it, and one with background wherever it is, which wakes the phone; the rest look
+     * when they next start. The call app hears of its call wherever it is, and runs for it (docs/app-api.md §9.3). A
+     * Java app that doesn't handle it isn't run for it, and news still waiting for an app gives way to the latest.
+     */
+    void tell(int number, Use use, Map<Object, Object> msg) {
+        PhoneAppData kept = data.get()
+            .phoneIfAny(number);
+        if (kept == null) return;
+        Set<String> running = running(live(number), kept);
+        String type = (String) msg.get("type");
+        String callApp = use == Use.CALLS ? callApp(number) : null;
+        for (PhoneApps.App app : List.copyOf(
+            kept.apps()
+                .all())) {
+            boolean call = app.id()
+                .equals(callApp);
+            if (!allowed(app).contains(use) || !running.contains(app.id()) && !app.background() && !call) continue;
+            JavaApp code = java.code(app);
+            if (app.java() && (code == null || !code.handles(type))) continue;
+            kept.inbox()
+                .drop(app.id(), type);
+            if (call) callNews(number);
+            enqueue(number, app.id(), Inbox.ON, new LinkedHashMap<>(msg), 0, app.background(), null);
         }
     }
 
@@ -1530,6 +1785,7 @@ public final class AppHost {
             if (phones.record(number) != null) continue;
             apps.forget(number);
             live.remove(number);
+            uses.forget(number);
             PhoneMachine.forgetStorage(number);
         }
     }

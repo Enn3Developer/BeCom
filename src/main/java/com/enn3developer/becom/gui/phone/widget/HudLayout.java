@@ -16,10 +16,10 @@ import com.enn3developer.becom.logic.app.AppTree;
 public final class HudLayout {
 
     /**
-     * The screen, {@code w} by {@code h}: which corner {@code "corner"} is, where the hotbar's right side ends past
-     * the signal bars, where the rows over the hotbar start, and the video window's box, or null while it's hidden.
+     * The screen, {@code w} by {@code h}: which corner {@code "corner"} is, the phone's {@code video_corner}; where the
+     * hotbar's right side ends past the signal bars, and where the rows over the hotbar start.
      */
-    public record Screen(float w, float h, String corner, float hotbarRight, float hotbarTop, Box video) {}
+    public record Screen(float w, float h, String corner, float hotbarRight, float hotbarTop) {}
 
     /** A panel an app returned, with its app's accent. */
     public record Panel(AppTree.Node node, int accent) {}
@@ -98,17 +98,10 @@ public final class HudLayout {
         };
     }
 
-    /** A corner's stack, grown away from it: under the video window, and along its edge, when it's there. */
+    /** A corner's stack, grown away from it along its edge. */
     private static Stacking corner(String anchor, Screen screen, float m) {
         boolean right = anchor.endsWith("right");
         boolean bottom = anchor.startsWith("bottom");
-        float x = right ? screen.w() - m : m;
-        float y = bottom ? screen.h() - m : m;
-        Box video = screen.video();
-        if (video != null && anchor.equals(screen.corner())) {
-            x = right ? video.right() : video.x();
-            y = bottom ? video.y() - m : video.bottom() + m;
-        }
-        return new Stacking(x, y, !right, !bottom, false, false);
+        return new Stacking(right ? screen.w() - m : m, bottom ? screen.h() - m : m, !right, !bottom, false, false);
     }
 }

@@ -35,10 +35,11 @@ final class AppEffects {
     private final AppHost host;
     private final Services services;
     private final JavaApps registry;
+    private final SystemUses system;
     private StoreService store;
 
     AppEffects(Tunables t, CallService calls, DataNet net, AppClock clock, AppHost host, Services services,
-        JavaApps registry) {
+        JavaApps registry, SystemUses system) {
         this.t = t;
         this.calls = calls;
         this.net = net;
@@ -46,6 +47,7 @@ final class AppEffects {
         this.host = host;
         this.services = services;
         this.registry = registry;
+        this.system = system;
     }
 
     void setStore(StoreService store) {
@@ -86,13 +88,13 @@ final class AppEffects {
             default -> {
                 // No phone is a linked ME Phone until ME's step: me is never online.
                 if (name.startsWith("me.")) effect.fail("no_me");
-                else host.log(number, app, AppLogs.Level.WARN, "there's no effect " + name);
+                else if (!system.apply(effect)) effect.unknown();
             }
         }
     }
 
     /** One effect as it runs: whose it is, its arguments, and the message its result goes back in. */
-    private final class Effect {
+    final class Effect {
 
         final int number;
         final String app;
@@ -132,6 +134,11 @@ final class AppEffects {
         void invalid(String why) {
             host.log(number, app, AppLogs.Level.WARN, name + ": " + why);
             fail("invalid");
+        }
+
+        /** No effect has its name: a runtime lets none through, so it's only logged. */
+        void unknown() {
+            host.log(number, app, AppLogs.Level.WARN, "there's no effect " + name);
         }
     }
 

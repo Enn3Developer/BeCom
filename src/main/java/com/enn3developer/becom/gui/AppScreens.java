@@ -12,8 +12,7 @@ import com.enn3developer.becom.server.PhoneScreenActions;
 
 /**
  * The server's side of a carried phone's app pages (PhoneAppPages paints them): opening and closing an app, its
- * clicks, Back and keys, the answers to what it asks, its settings, the App Store and an install or publish a computer
- * offers.
+ * clicks, Back and keys, the answers to what it asks, and an install or publish a computer offers.
  */
 final class AppScreens {
 
@@ -34,7 +33,7 @@ final class AppScreens {
             PhoneActions.APP_OPEN,
             false,
             true,
-            buf -> PhoneScreenActions.appOpen(player, tile, read(buf)));
+            buf -> PhoneScreenActions.appOpen(player, tile, read(buf), read(buf)));
         sync.registerSyncedAction(
             PhoneActions.APP_CLOSE,
             false,
@@ -56,36 +55,6 @@ final class AppScreens {
             false,
             true,
             buf -> PhoneScreenActions.appAnswer(player, tile, buf.readLong(), buf.readBoolean()));
-        sync.registerSyncedAction(
-            PhoneActions.APP_BACKGROUND,
-            false,
-            true,
-            buf -> PhoneScreenActions.appBackground(player, tile, read(buf), buf.readBoolean()));
-        sync.registerSyncedAction(
-            PhoneActions.APP_ALLOWED,
-            false,
-            true,
-            buf -> PhoneScreenActions.appAllowed(player, tile, read(buf), buf.readByte(), buf.readBoolean()));
-        sync.registerSyncedAction(
-            PhoneActions.APP_UNINSTALL,
-            false,
-            true,
-            buf -> PhoneScreenActions.appUninstall(player, tile, read(buf)));
-        sync.registerSyncedAction(
-            PhoneActions.STORE_QUERY,
-            false,
-            true,
-            buf -> PhoneScreenActions.storeQuery(player, tile, read(buf), buf.readUnsignedByte(), buf.readShort()));
-        sync.registerSyncedAction(
-            PhoneActions.STORE_REPORT,
-            false,
-            true,
-            buf -> PhoneScreenActions.storeReport(player, tile, read(buf)));
-        sync.registerSyncedAction(
-            PhoneActions.STORE_INSTALL,
-            false,
-            true,
-            buf -> PhoneScreenActions.storeInstall(player, tile, read(buf)));
         sync.registerSyncedAction(
             PhoneActions.OFFER_ANSWER,
             false,

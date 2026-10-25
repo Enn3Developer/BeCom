@@ -74,6 +74,19 @@ public final class Inbox {
         return out;
     }
 
+    /**
+     * Takes out what waits for {@code app} of message {@code type} that nobody waits on: news of the system's, which
+     * the latest replaces. Returns whether any was.
+     */
+    public boolean drop(String app, String type) {
+        return entries.removeIf(
+            entry -> entry.ack() == 0 && entry.app()
+                .equals(app)
+                && type.equals(
+                    entry.message()
+                        .get("type")));
+    }
+
     /** Takes out an app's messages: it was uninstalled. Returns them, for their senders' verdicts. */
     public List<Entry> forget(String app) {
         List<Entry> out = new ArrayList<>();

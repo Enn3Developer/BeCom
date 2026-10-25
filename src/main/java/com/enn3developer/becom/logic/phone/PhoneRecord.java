@@ -37,6 +37,7 @@ public final class PhoneRecord {
     private final int[] speedDial = new int[SPEED_DIAL_KEYS];
     // A Videophone's camera: on, its calls start as video calls.
     private boolean camera = true;
+    private String videoCorner = DEFAULT_CORNER;
     // When its owner last saw its missed calls, by the history's wall clock; a missed call after it is new.
     private long missedSeen;
 
@@ -146,6 +147,24 @@ public final class PhoneRecord {
         return camera;
     }
 
+    /** The corners of the screen the video window may stand in. */
+    public static final java.util.List<String> CORNERS = java.util.List
+        .of("top_left", "top_right", "bottom_left", "bottom_right");
+    /** Top right: the hotbar, the chat and the signal bars are at the bottom. */
+    public static final String DEFAULT_CORNER = "top_right";
+
+    /** Which corner of its holder's screen the video window and the call's HUD stand in (docs/app-api.md §6.8). */
+    public String videoCorner() {
+        return videoCorner;
+    }
+
+    /** False for a corner that's none of {@link #CORNERS}. */
+    public boolean setVideoCorner(String corner) {
+        if (!CORNERS.contains(corner)) return false;
+        videoCorner = corner;
+        return true;
+    }
+
     public void setCamera(boolean camera) {
         this.camera = camera;
     }
@@ -159,12 +178,18 @@ public final class PhoneRecord {
         missedSeen = time;
     }
 
-    /** How many missed calls came after its owner last saw them. */
-    public int newMissed() {
-        int count = 0;
-        for (HistoryEntry entry : history)
-            if (entry.direction() == Direction.MISSED && entry.time() > missedSeen) count++;
-        return count;
+    /** Whether {@code entry} is a missed call that came after its owner last saw them. */
+    public boolean unseen(HistoryEntry entry) {
+        return entry.direction() == Direction.MISSED && entry.time() > missedSeen;
+    }
+
+    /** Its owner saw its missed calls: none is new from now on. False when none was. */
+    public boolean seeMissed() {
+        long latest = missedSeen;
+        for (HistoryEntry entry : history) latest = Math.max(latest, entry.time());
+        if (latest == missedSeen) return false;
+        missedSeen = latest;
+        return true;
     }
 
     /** Newest first. */

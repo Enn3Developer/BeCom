@@ -16,10 +16,32 @@ import com.enn3developer.becom.api.Use;
  */
 public final class PhoneApps {
 
-    /** Where an app came from: the App Store, or a computer at a position. */
-    public record Origin(boolean store, String where) {
+    /**
+     * Where an app came from: the App Store, a computer at a position, or the system, which preinstalled it on an
+     * unrooted phone (docs/app-api.md §3.4). The system's apps weigh nothing, take no slot, and stay.
+     */
+    public record Origin(Source source, String where) {
 
-        public static final Origin STORE = new Origin(true, "");
+        public enum Source {
+            STORE,
+            COMPUTER,
+            SYSTEM
+        }
+
+        public static final Origin STORE = new Origin(Source.STORE, "");
+        public static final Origin SYSTEM = new Origin(Source.SYSTEM, "");
+
+        public static Origin computer(String where) {
+            return new Origin(Source.COMPUTER, where);
+        }
+
+        public boolean store() {
+            return source == Source.STORE;
+        }
+
+        public boolean system() {
+            return source == Source.SYSTEM;
+        }
     }
 
     /** Why an app's next cold start happens, when its runtime can't know it by itself. */
@@ -148,9 +170,35 @@ public final class PhoneApps {
             apps.set(i, updated(old, manifest, files));
             return Installed.UPDATED;
         }
-        if (apps.size() >= limits.appsPerPhone()) return Installed.FULL;
+        if (slotsTaken() >= limits.appsPerPhone()) return Installed.FULL;
         apps.add(new App(manifest, files, mod, author, origin, ++seq, INSTALL, 0, 0, 0, 0));
         return Installed.NEW;
+    }
+
+    /**
+     * Puts the system's apps, mod {@code mod}'s, named {@code modName}, before every other, in the order given: those
+     * the phone lacks are installed past any limit, as they take neither room nor a slot (docs/app-api.md §3.5).
+     * Returns whether any was.
+     */
+    public boolean preinstall(List<AppManifest> system, String mod, String modName) {
+        boolean any = false;
+        for (int i = 0; i < system.size(); i++) {
+            AppManifest manifest = system.get(i);
+            if (get(manifest.id()) != null) continue;
+            apps.add(
+                Math.min(i, apps.size()),
+                new App(manifest, AppPackage.EMPTY, mod, modName, Origin.SYSTEM, ++seq, INSTALL, 0, 0, 0, 0));
+            any = true;
+        }
+        return any;
+    }
+
+    /** The slots of {@code appsPerPhone} the installed apps take: all but the system's. */
+    private int slotsTaken() {
+        int taken = 0;
+        for (App app : apps) if (!app.origin()
+            .system()) taken++;
+        return taken;
     }
 
     private App updated(App old, AppManifest manifest, AppPackage files) {
@@ -203,7 +251,9 @@ public final class PhoneApps {
     /** An app as it was saved. */
     public void restore(App app) {
         seq = Math.max(seq, app.seq());
-        if (apps.size() < AppLimits.MAX_APPS_PER_PHONE && get(app.id()) == null) apps.add(app);
+        boolean fits = app.origin()
+            .system() || slotsTaken() < AppLimits.MAX_APPS_PER_PHONE;
+        if (fits && get(app.id()) == null) apps.add(app);
     }
 
     /** The phone's count of installs and updates so far. */
@@ -238,8 +288,13 @@ public final class PhoneApps {
         return Collections.unmodifiableList(apps);
     }
 
-    /** The bytes {@code app} takes of the phone's disk: a Lua app its package's, a Java app {@code javaAppKB}. */
+    /**
+     * The bytes {@code app} takes of the phone's disk: a Lua app its package's, a Java app {@code javaAppKB}, the
+     * system's none.
+     */
     public int sizeOf(App app) {
+        if (app.origin()
+            .system()) return 0;
         return app.java() ? limits.javaAppBytes()
             : app.files()
                 .size();

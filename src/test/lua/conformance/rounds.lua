@@ -75,6 +75,7 @@ return {
         },
         foreground = "examplemod_parity",
         limits = {
+          digits = 6,
           message = 4096,
           text = 256,
         },
@@ -196,6 +197,7 @@ return {
         },
         foreground = "examplemod_parity",
         limits = {
+          digits = 6,
           message = 4096,
           text = 256,
         },
@@ -253,6 +255,7 @@ return {
         },
         foreground = "examplemod_parity",
         limits = {
+          digits = 6,
           message = 4096,
           text = 256,
         },
@@ -302,6 +305,7 @@ return {
         },
         foreground = "examplemod_parity",
         limits = {
+          digits = 6,
           message = 4096,
           text = 256,
         },
@@ -392,6 +396,7 @@ return {
         },
         foreground = "examplemod_parity",
         limits = {
+          digits = 6,
           message = 4096,
           text = 256,
         },
@@ -481,6 +486,7 @@ return {
         },
         foreground = "examplemod_parity",
         limits = {
+          digits = 6,
           message = 4096,
           text = 256,
         },
@@ -599,6 +605,7 @@ return {
         },
         foreground = "examplemod_parity",
         limits = {
+          digits = 6,
           message = 4096,
           text = 256,
         },
@@ -650,6 +657,7 @@ return {
         },
         foreground = "examplemod_parity",
         limits = {
+          digits = 6,
           message = 4096,
           text = 256,
         },
@@ -739,6 +747,7 @@ return {
         },
         foreground = "examplemod_parity",
         limits = {
+          digits = 6,
           message = 4096,
           text = 256,
         },

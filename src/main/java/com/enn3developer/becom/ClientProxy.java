@@ -1,6 +1,5 @@
 package com.enn3developer.becom;
 
-import java.io.File;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.BooleanSupplier;
@@ -19,7 +18,6 @@ import com.enn3developer.becom.client.AnalyzerOverlay;
 import com.enn3developer.becom.client.AppIcon;
 import com.enn3developer.becom.client.CableGrid;
 import com.enn3developer.becom.client.ClientAudio;
-import com.enn3developer.becom.client.ClientConfig;
 import com.enn3developer.becom.client.ClientHud;
 import com.enn3developer.becom.client.ClientLevels;
 import com.enn3developer.becom.client.ClientPhone;
@@ -46,7 +44,6 @@ import com.enn3developer.becom.packet.HudPacket;
 import com.enn3developer.becom.packet.LevelPacket;
 import com.enn3developer.becom.packet.PhoneStatusPacket;
 import com.enn3developer.becom.packet.RearFramePacket;
-import com.enn3developer.becom.packet.RingPacket;
 import com.enn3developer.becom.packet.TonePacket;
 import com.enn3developer.becom.packet.VideoEquipmentPacket;
 import com.enn3developer.becom.packet.VideoPosePacket;
@@ -74,7 +71,6 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
-        ClientConfig.load(new File(event.getModConfigurationDirectory(), BeCom.MODID + "-client.cfg"));
         BlockTelephone.renderId = RenderingRegistry.getNextAvailableRenderId();
         BlockPhoneCable.renderId = RenderingRegistry.getNextAvailableRenderId();
         RenderingRegistry.registerBlockHandler(new TelephoneRenderer(BlockTelephone.renderId));
@@ -95,11 +91,9 @@ public class ClientProxy extends CommonProxy {
             .bus()
             .register(video);
         MinecraftForge.EVENT_BUS.register(new ClientHud());
-        ClientPhone phone = new ClientPhone();
-        MinecraftForge.EVENT_BUS.register(phone);
         FMLCommonHandler.instance()
             .bus()
-            .register(phone);
+            .register(new ClientPhone());
         FMLCommonHandler.instance()
             .bus()
             .register(this);
@@ -164,11 +158,6 @@ public class ClientProxy extends CommonProxy {
     @Override
     public boolean isTransmittingOn(ItemStack stack) {
         return ClientRadio.transmittingOn(stack);
-    }
-
-    @Override
-    public void onRing(RingPacket packet) {
-        ClientPhone.ring(packet);
     }
 
     @Override
@@ -237,18 +226,6 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public int videoCorner() {
-        return ClientConfig.videoCorner()
-            .ordinal();
-    }
-
-    @Override
-    public void setVideoCorner(int corner) {
-        ClientConfig.Corner[] corners = ClientConfig.Corner.values();
-        ClientConfig.setVideoCorner(corners[Math.floorMod(corner, corners.length)]);
-    }
-
-    @Override
     public void paint(CanvasScreen screen, float scale, float mouseX, float mouseY, ModularGuiContext context) {
         org.lwjgl.opengl.GL11.glPushMatrix();
         org.lwjgl.opengl.GL11.glScalef(scale, scale, 1);
@@ -301,16 +278,6 @@ public class ClientProxy extends CommonProxy {
     public boolean inVideoCall() {
         return ClientVideo.state()
             .active();
-    }
-
-    @Override
-    public boolean videoWindowShown() {
-        return ClientVideo.windowShown();
-    }
-
-    @Override
-    public void setVideoWindowShown(boolean shown) {
-        ClientVideo.setWindowShown(shown);
     }
 
     @Override

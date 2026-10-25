@@ -66,7 +66,6 @@ public final class ClientVideo {
 
     private static VideoStatePacket.State state = VideoStatePacket.State.NONE;
     private static final Map<UUID, Feed> FEEDS = new HashMap<>();
-    private static boolean windowShown = true;
     // Decoding and encoding pictures stays off the render thread.
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "BeCom video");
@@ -82,14 +81,6 @@ public final class ClientVideo {
 
     public static VideoStatePacket.State state() {
         return state;
-    }
-
-    public static boolean windowShown() {
-        return windowShown;
-    }
-
-    public static void setWindowShown(boolean shown) {
-        windowShown = shown;
     }
 
     /** The feed of someone this player sees, made on first sight. */

@@ -31,7 +31,7 @@ class HudLayoutTest {
 
     @Test
     void panels_at_an_anchor_stack_away_from_it_and_those_past_the_limit_wait() {
-        HudLayout.Screen screen = new HudLayout.Screen(800, 600, "top_right", 500, 520, null);
+        HudLayout.Screen screen = new HudLayout.Screen(800, 600, "top_right", 500, 520);
 
         List<HudLayout.Shown> shown = place(
             screen,
@@ -53,13 +53,20 @@ class HudLayoutTest {
     }
 
     @Test
-    void the_corner_is_the_video_corner_and_its_panels_stack_past_the_video_window() {
-        Box video = new Box(5, 300, 100, 75);
-        HudLayout.Screen screen = new HudLayout.Screen(800, 400, "bottom_left", 500, 320, video);
+    void the_corner_is_the_video_corner_and_shares_its_stack_with_panels_anchored_there_by_name() {
+        HudLayout.Screen screen = new HudLayout.Screen(800, 400, "bottom_left", 500, 320);
 
-        Box ring = place(screen, 3, panel("corner", "Ann is calling")).get(0)
+        List<HudLayout.Shown> shown = place(
+            screen,
+            3,
+            panel("corner", "the video"),
+            panel("bottom_left", "Ann is calling"));
+
+        Box video = shown.get(0)
             .box();
-
-        assertEquals(List.of(5f, 300 - MARGIN), List.of(ring.x(), ring.bottom()));
+        Box ring = shown.get(1)
+            .box();
+        assertEquals(List.of(MARGIN, 400 - MARGIN), List.of(video.x(), video.bottom()), "the first, in the corner");
+        assertEquals(List.of(MARGIN, video.y() - GAP), List.of(ring.x(), ring.bottom()), "the next, over it");
     }
 }

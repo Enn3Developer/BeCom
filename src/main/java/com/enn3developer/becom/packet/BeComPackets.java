@@ -28,7 +28,6 @@ public final class BeComPackets {
         CHANNEL.registerMessage(ConfigSyncPacket.Handler.class, ConfigSyncPacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(AnalyzerPacket.Handler.class, AnalyzerPacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(WalkieChannelPacket.Handler.class, WalkieChannelPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(RingPacket.Handler.class, RingPacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(PhoneKeyPacket.Handler.class, PhoneKeyPacket.class, id++, Side.SERVER);
         CHANNEL.registerMessage(PhoneStatusPacket.Handler.class, PhoneStatusPacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(VideoStatePacket.Handler.class, VideoStatePacket.class, id++, Side.CLIENT);

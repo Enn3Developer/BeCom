@@ -114,7 +114,7 @@ final class RoundRig {
         s.put("signal", Map.of("level", 4L, "name", "max"));
         s.put("rooted", false);
         if (foreground != null) s.put("foreground", foreground);
-        s.put("limits", Map.of("message", 4096L, "text", 256L));
+        s.put("limits", Map.of("message", 4096L, "text", 256L, "digits", 6L));
         s.put("storage", Map.of("capacity", 4096L, "apps", 0L));
         s.put("apps", installed ? Map.of(app.id(), entry) : Map.of());
         return s;

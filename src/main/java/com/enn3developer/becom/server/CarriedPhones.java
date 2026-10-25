@@ -410,6 +410,11 @@ public final class CarriedPhones {
         else screens.remove(number);
     }
 
+    /** Whether the phone's screen is open now. */
+    public boolean screenShown(int number) {
+        return screens.contains(number);
+    }
+
     /**
      * Which phones run their Lua apps now, which costs them charge, and who to tell what each second of it cost; and
      * what each phone owes for its Java apps' messages, which it pays once a second, the host having counted each

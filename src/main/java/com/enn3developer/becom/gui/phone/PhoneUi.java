@@ -1,15 +1,11 @@
 package com.enn3developer.becom.gui.phone;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.util.StatCollector;
-
-import org.lwjgl.input.Keyboard;
 
 import com.enn3developer.becom.BeCom;
 import com.enn3developer.becom.gui.AppsView;
@@ -21,14 +17,12 @@ import com.enn3developer.becom.gui.paint.Paint;
 import com.enn3developer.becom.logic.PhoneNumbers;
 import com.enn3developer.becom.logic.SignalLevel;
 import com.enn3developer.becom.logic.phone.PhoneKind;
-import com.enn3developer.becom.logic.phone.PhoneRecord;
-import com.enn3developer.becom.packet.AnalyzerPacket;
 
 /**
- * A carried phone, painted from the design boards (Main, Phone app, Incoming call, In a call, Contacts, Settings,
- * Battery, the app and store boards, ME Phone): its body, a screen with a status bar, and the Back and Home buttons
- * under it. The screen shows one app at a time; an incoming call, a call and an offer from a computer take it over.
- * It asks the server for everything through {@code send}; the server checks each ask.
+ * A carried phone's shell (docs/app-api.md §9.2), painted from the design boards (Main, the app boards, ME Phone): its
+ * body, a screen with a status bar, and the Back and Home buttons under it. The screen shows the home screen or one
+ * app at a time, which the server may bring on by itself, as a call does its call app; an offer from a computer takes
+ * it over, but for a ringing call. It asks the server for everything through {@code send}; the server checks each ask.
  */
 public final class PhoneUi extends CanvasScreen {
 
@@ -44,23 +38,10 @@ public final class PhoneUi extends CanvasScreen {
     static final float BAR = 32;
     static final int LUA_CHIP = 0x55ffaa;
 
-    /** The pages the screen shows; the store, app and settings pages carry which app in {@link #app}. */
+    /** The pages the screen shows: the home screen, or the app {@link #app}. */
     enum Page {
         HOME,
-        DIALER,
-        CONTACTS,
-        RECENT,
-        SIGNAL,
-        SETTINGS,
-        BLOCKED,
-        BATTERY,
-        VIDEO_WINDOW,
-        INSTALLED,
-        APP_SETTINGS,
-        STORE,
-        STORE_APP,
-        APP,
-        CALL
+        APP
     }
 
     /** One way the screen asks the server for something: an action's name and what it writes. */
@@ -70,24 +51,13 @@ public final class PhoneUi extends CanvasScreen {
     }
 
     final Supplier<PhoneView> view;
-    // What a Signal Analyzer would read on the phone's band where it is, for the Signal app.
-    final Supplier<AnalyzerPacket.Reading> signal;
     final Sender sender;
-    private final Deque<Page> back = new ArrayDeque<>();
     Page page = Page.HOME;
-    // Which app the app, settings and store pages are about.
+    // Which app the app page shows.
     String app = "";
-    // The number typed on the keypad.
-    final StringBuilder typed = new StringBuilder();
-    // The Contacts page is choosing someone to add to the call.
-    boolean adding;
-    final PhoneLists lists = new PhoneLists(this);
-    final PhoneSettingsPages settings = new PhoneSettingsPages(this);
     final PhoneAppPages apps = new PhoneAppPages(this);
     // The video call's tiles, made once.
     private com.cleanroommc.modularui.api.drawable.IDrawable videoTiles;
-    // The screen opened on the call while one was going; leaving it once keeps it closed.
-    private boolean callShown;
 
     // A board pixel is three quarters of a GUI pixel, so the board's 13-pixel text is Minecraft's font at full size.
     private static final float SCALE = 0.75f;
@@ -98,9 +68,8 @@ public final class PhoneUi extends CanvasScreen {
         return Math.min(SCALE, (guiHeight - 8) / HEIGHT);
     }
 
-    public PhoneUi(Supplier<PhoneView> view, Supplier<AnalyzerPacket.Reading> signal, Sender sender) {
+    public PhoneUi(Supplier<PhoneView> view, Sender sender) {
         this.view = view;
-        this.signal = signal;
         this.sender = sender;
     }
 
@@ -121,46 +90,24 @@ public final class PhoneUi extends CanvasScreen {
 
     // region Navigation
 
-    void open(Page next) {
-        if (next == page) return;
-        back.push(page);
-        page = next;
-        lists.reset();
-        if (next == Page.RECENT) sender.send(PhoneActions.MISSED_SEEN, buf -> {});
-    }
-
     void goBack() {
         // An app hears of Back and says whether it stays; when it doesn't, the server closes it and the page goes.
-        if (page == Page.APP) {
-            sender.send(PhoneActions.APP_BACK, buf -> {});
-            return;
-        }
-        if (lists.menuOpen()) {
-            lists.closeMenu();
-            return;
-        }
-        pop();
-    }
-
-    /** The page before this one comes back. */
-    void pop() {
-        page = back.isEmpty() ? Page.HOME : back.pop();
-        if (page == Page.CONTACTS && adding && !inCall()) adding = false;
-        lists.reset();
+        if (page == Page.APP) sender.send(PhoneActions.APP_BACK, buf -> {});
     }
 
     void goHome() {
-        if (page == Page.APP) sender.send(PhoneActions.APP_CLOSE, buf -> {});
-        back.clear();
+        if (page != Page.APP) return;
+        // A ringing call keeps its app in front: Home is its Back (docs/app-api.md §9.3).
+        if (ringing(view.get())) {
+            sender.send(PhoneActions.APP_BACK, buf -> {});
+            return;
+        }
+        sender.send(PhoneActions.APP_CLOSE, buf -> {});
         page = Page.HOME;
-        adding = false;
-        lists.reset();
     }
 
-    boolean inCall() {
-        PhoneView.State state = view.get()
-            .state();
-        return state == PhoneView.State.CONNECTED || state == PhoneView.State.RINGING_OUT;
+    private static boolean ringing(PhoneView v) {
+        return v.state() == PhoneView.State.RINGING_IN;
     }
 
     // endregion
@@ -170,43 +117,19 @@ public final class PhoneUi extends CanvasScreen {
     @Override
     protected void paint(Canvas c) {
         PhoneView v = view.get();
-        // A call opens the call screen once; Home leaves it for the corner window.
-        if (inCall() && !callShown) {
-            callShown = true;
-            if (page != Page.CALL) open(Page.CALL);
-        } else if (!inCall()) {
-            callShown = false;
-            if (page == Page.CALL) goHome();
-            adding = false;
-        }
+        apps.follow(v);
         paintBody(c);
         c.clip(SX, SY, SW, SH);
         if (!v.on()) {
             paintOff(c);
-        } else if (v.state() == PhoneView.State.RINGING_IN) {
-            paintIncoming(c, v);
-        } else if (v.apps()
+        } else if (!ringing(v) && v.apps()
             .offer()
             .any()) {
                 apps.paintOffer(c, v);
+            } else if (page == Page.APP) {
+                apps.paintApp(c, v);
             } else {
-                switch (page) {
-                    case HOME -> paintHome(c, v);
-                    case DIALER -> paintDialer(c, v);
-                    case CALL -> paintCall(c, v);
-                    case CONTACTS -> lists.paintContacts(c, v);
-                    case RECENT -> lists.paintRecent(c, v);
-                    case BLOCKED -> lists.paintBlocked(c, v);
-                    case SIGNAL -> settings.paintSignal(c, v);
-                    case SETTINGS -> settings.paintSettings(c, v);
-                    case BATTERY -> settings.paintBattery(c, v);
-                    case VIDEO_WINDOW -> settings.paintVideoWindow(c, v);
-                    case INSTALLED -> apps.paintInstalled(c, v);
-                    case APP_SETTINGS -> apps.paintAppSettings(c, v);
-                    case STORE -> apps.paintStore(c, v);
-                    case STORE_APP -> apps.paintStoreApp(c, v);
-                    case APP -> apps.paintApp(c, v);
-                }
+                paintHome(c, v);
             }
         c.unclip();
         paintButtons(c);
@@ -254,7 +177,7 @@ public final class PhoneUi extends CanvasScreen {
         c.rect(SX, SY, SW, STATUS, Paint.STATUS);
         // The board's 13-pixel text in a 16-pixel line in the middle of the bar: its capitals start 7 down.
         float ty = SY + 7;
-        if (inCall() && v.state() == PhoneView.State.CONNECTED) {
+        if (v.state() == PhoneView.State.CONNECTED) {
             c.text(t("becom.ui.phone.in_call"), SX + 8, ty, 13, Paint.GREEN);
         } else {
             c.text(clock(), SX + 8, ty, 13, Paint.LIGHT);
@@ -302,9 +225,18 @@ public final class PhoneUi extends CanvasScreen {
 
     // region Home
 
-    /** A home screen app: what it's called, its tile's colour, its icon, and what opening it does. */
+    /**
+     * A home screen app: what it's called, its tile's colour, its icon, its badge (its unread notifications,
+     * docs/app-api.md
+     * §8.7), and what opening it does.
+     */
     private record Tile(String name, int color, int[][] glyph, String luaIcon, String badge, boolean redBadge,
-        Runnable open, Runnable settings) {}
+        Runnable open) {}
+
+    /** A tile's badge: its unread count, "9+" past nine; none for none. */
+    private static String badge(int unread) {
+        return unread <= 0 ? null : unread > 9 ? "9+" : String.valueOf(unread);
+    }
 
     private void paintHome(Canvas c, PhoneView v) {
         paintStatus(c, v);
@@ -377,75 +309,12 @@ public final class PhoneUi extends CanvasScreen {
             Paint.centered(c, line, x + 26, ty, 13, 0xd0d0d0);
             ty += 16;
         }
-        hit(x - (column - 52) / 2, y, column, 52 + 4 + lines.size() * 16, tile.open(), tile.settings());
+        hit(x - (column - 52) / 2, y, column, 52 + 4 + lines.size() * 16, tile.open());
         return lines.size();
     }
 
     private List<Tile> tiles(PhoneView v) {
-        int missed = newMissed(v);
         List<Tile> tiles = new java.util.ArrayList<>();
-        tiles.add(
-            new Tile(
-                t("becom.ui.app.phone"),
-                0x2f8a3a,
-                Glyphs.PHONE,
-                null,
-                null,
-                false,
-                () -> open(Page.DIALER),
-                null));
-        tiles.add(
-            new Tile(
-                t("becom.ui.app.contacts"),
-                0x2f5f9f,
-                Glyphs.CONTACTS,
-                null,
-                null,
-                false,
-                () -> open(Page.CONTACTS),
-                null));
-        tiles.add(
-            new Tile(
-                t("becom.ui.app.recent"),
-                0xb8761c,
-                Glyphs.RECENT,
-                null,
-                missed > 0 ? String.valueOf(missed) : null,
-                true,
-                () -> open(Page.RECENT),
-                null));
-        tiles.add(
-            new Tile(
-                t("becom.ui.app.signal"),
-                0x1f7f8f,
-                Glyphs.SIGNAL,
-                null,
-                null,
-                false,
-                () -> open(Page.SIGNAL),
-                null));
-        tiles.add(
-            new Tile(
-                t("becom.ui.app.settings"),
-                0x5a5d62,
-                Glyphs.SETTINGS,
-                null,
-                null,
-                false,
-                () -> open(Page.SETTINGS),
-                null));
-        if (v.mayManage()) {
-            tiles.add(
-                new Tile(
-                    t("becom.ui.app.store"),
-                    0x9f2f5a,
-                    Glyphs.STORE,
-                    null,
-                    null,
-                    false,
-                    () -> apps.openStore(),
-                    null));
-        }
         for (AppsView.App a : v.apps()
             .installed()) {
             // A mod's app whose mod is gone stays, greyed out, until it comes back or the holder uninstalls it.
@@ -455,62 +324,44 @@ public final class PhoneUi extends CanvasScreen {
                     a.missing() ? Paint.DARK & 0xffffff : a.accent() & 0xffffff,
                     Glyphs.APP,
                     a.icon(),
-                    a.missing() ? t("becom.ui.app.badge_missing") : a.java() ? t("becom.ui.app.badge_mod") : "Lua",
-                    false,
-                    () -> apps.openApp(a.id()),
-                    () -> apps.openSettings(a.id())));
+                    a.missing() ? null : badge(a.unread()),
+                    true,
+                    () -> apps.openApp(a.id(), "")));
         }
         return tiles;
     }
 
-    /** The notification cards at the foot of the home screen: the last app notice, and new missed calls. */
+    /**
+     * The cards at the foot of the home screen (docs/app-api.md §8.7): the newest unread notifications, newest at the
+     * bottom. Tapping one opens its app on it.
+     */
     private void paintNotices(Canvas c, PhoneView v) {
         float bottom = SY + SH - 10;
-        PhoneView.Recent missed = latestMissed(v);
-        if (missed != null) {
-            bottom = paintNotice(
-                c,
-                bottom,
-                0xff5555,
-                t("becom.ui.phone.missed_call"),
-                missed.name() + ", " + PhoneNumbers.format(missed.number()),
-                Paint.GREY,
-                () -> open(Page.RECENT)) - 6;
-        }
-        AppsView.Notice notice = v.apps()
-            .notice();
-        if (!notice.app()
-            .isEmpty()) {
-            AppsView.App app = installed(v, notice.app());
-            String title = app == null ? notice.title() : app.name();
-            String text = app == null ? notice.text() : notice.title();
-            paintNotice(
-                c,
-                bottom,
-                app == null ? LUA_CHIP : Paint.lighter(app.accent()),
-                title,
-                text,
-                Paint.ORANGE,
-                () -> { if (app != null) apps.openApp(app.id()); });
-        }
+        List<AppsView.Card> cards = v.apps()
+            .cards();
+        for (int i = cards.size() - 1; i >= 0; i--) bottom = paintNotice(c, bottom, cards.get(i)) - 6;
     }
 
-    /** One notification card ending at {@code bottom}; returns its top. */
-    private float paintNotice(Canvas c, float bottom, int dot, String title, String text, int textColor,
-        Runnable open) {
+    /**
+     * One card ending at {@code bottom}: its app's icon, then the notification's title in white, and its text in the
+     * board's orange after it. Returns its top.
+     */
+    private float paintNotice(Canvas c, float bottom, AppsView.Card card) {
         float h = 30;
         float x = SX + 10;
         float w = SW - 20;
         float y = bottom - h;
         c.rect(x, y, w, h, 0x2a3038);
         c.rect(x + 1, y + 1, w - 2, h - 2, hover(x, y, w, h) ? 0x1c2229 : 0x161b21);
-        c.rect(x + 9, y + (h - 8) / 2, 8, 8, dot);
+        PhoneAppPages.icon(c, card.icon(), card.accent(), x + 7, y + (h - 16) / 2, 16, 12);
         // The board's 13-pixel line inside the card's edge and 6 of padding, its capitals 4 down.
         float ty = y + 1 + 6 + 4;
-        c.text(title, x + 25, ty, 13, Paint.WHITE);
-        float tx = x + 25 + c.width(title, 13) + 8;
-        c.text(Paint.fit(c, text, 13, x + w - 8 - tx), tx, ty, 13, textColor);
-        hit(x, y, w, h, open);
+        String title = Paint.fit(c, card.title(), 13, w - 25 - 8);
+        c.text(title, x + 29, ty, 13, Paint.WHITE);
+        float tx = x + 29 + c.width(title, 13) + 8;
+        if (!card.text()
+            .isEmpty()) c.text(Paint.fit(c, card.text(), 13, x + w - 8 - tx), tx, ty, 13, Paint.ORANGE);
+        hit(x, y, w, h, () -> apps.openApp(card.app(), card.key()));
         return y;
     }
 
@@ -543,344 +394,22 @@ public final class PhoneUi extends CanvasScreen {
 
     // endregion
 
-    // region Phone app
-
-    private void paintDialer(Canvas c, PhoneView v) {
-        paintStatus(c, v);
-        float y = paintBar(c, t("becom.ui.app.phone"), 0x2f8a3a, 0x1a4a20);
-        // The board's number, 18 under the bar in a 41-pixel line with its digits 10 down and 4 apart, the cursor a
-        // green bar 11 wide on their baseline; the contact it matches 4 under, in an 18-pixel button.
-        float line = y + 18;
-        String number = typed.toString();
-        float spacing = 4;
-        float cursor = 11;
-        float numberWidth = cursor + spacing;
-        for (int i = 0; i < number.length(); i++) numberWidth += c.width(number.substring(i, i + 1), 34) + spacing;
-        float nx = SX + (SW - numberWidth) / 2;
-        for (int i = 0; i < number.length(); i++) {
-            String digit = number.substring(i, i + 1);
-            c.text(digit, nx, line + 10, 34, Paint.WHITE);
-            nx += c.width(digit, 34) + spacing;
-        }
-        c.rect(nx, line + 28, cursor, 3, Paint.GREEN);
-        PhoneView.Contact match = matching(v);
-        if (match != null) {
-            String label = match.name() + ", " + PhoneNumbers.format(match.number());
-            float w = c.width(label, 13);
-            float lx = SX + (SW - w) / 2;
-            float ly = line + 41 + 4;
-            c.text(label, lx, ly + 1 + 4, 13, hover(lx, ly, w, 18) ? 0xb0ccff : 0x8ab4ff);
-            hit(lx, ly, w, 18, () -> {
-                typed.setLength(0);
-                typed.append(match.number());
-            });
-        }
-        // The keypad, the block's 6 of padding and its own 8 under the button: keys 44 tall and 8 apart, their labels
-        // where the board's font puts them, a digit's top 15 under the key's and the smaller DEL's 18.
-        float keysY = line + 41 + 4 + 18 + 6 + 8;
-        float keyW = (SW - 36 - 16) / 3f;
-        Paint.Style plain = Paint.Style.PLAIN;
-        String[] keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "DEL" };
-        for (int i = 0; i < keys.length; i++) {
-            if (keys[i].isEmpty()) continue;
-            float kx = SX + 18 + (i % 3) * (keyW + 8);
-            float ky = keysY + (i / 3) * (44 + 8);
-            String key = keys[i];
-            boolean del = key.equals("DEL");
-            int face = hover(kx, ky, keyW, 44) ? Paint.brighter(plain.face) : plain.face;
-            Paint.box(c, kx, ky, keyW, 44, 2, face, plain.light, plain.dark);
-            Paint.centered(c, key, kx + keyW / 2, ky + (del ? 18 : 15), del ? 16 : 20, del ? 0xff9a8a : Paint.WHITE);
-            hit(kx, ky, keyW, 44, del ? this::deleteDigit : () -> typeDigit(key.charAt(0)));
-        }
-        float bx = SX + (SW - 120) / 2;
-        float by = SY + SH - 14 - 40;
-        goButton(c, bx, by, 120, 40, t(adding ? "becom.ui.phone.add" : "becom.ui.phone.call"));
-        hit(bx, by, 120, 40, () -> dialTyped(false));
-    }
-
-    /**
-     * The board's green Call button: a Go button whose label has its shadow in dark green, not black, its 17-pixel
-     * capitals 15 under the top.
-     */
-    private void goButton(Canvas c, float x, float y, float w, float h, String label) {
-        Paint.Style go = Paint.Style.GO;
-        Paint.box(c, x, y, w, h, 2, hover(x, y, w, h) ? Paint.brighter(go.face) : go.face, go.light, go.dark);
-        Paint.shadowed(
-            c,
-            label,
-            x + (w - c.width(label, 17)) / 2,
-            y + (h - c.lineHeight(17)) / 2,
-            17,
-            Paint.WHITE,
-            0x1a4a20);
-    }
-
-    private PhoneView.Contact matching(PhoneView v) {
-        if (typed.length() == 0) return null;
-        String prefix = typed.toString();
-        for (PhoneView.Contact contact : v.contacts()) {
-            if (String.valueOf(contact.number())
-                .startsWith(prefix)) return contact;
-        }
-        return null;
-    }
-
-    private void typeDigit(char digit) {
-        if (typed.length() < PhoneNumbers.DIGITS) typed.append(digit);
-    }
-
-    private void deleteDigit() {
-        if (typed.length() > 0) typed.setLength(typed.length() - 1);
-    }
-
-    private void dialTyped(boolean video) {
-        if (typed.length() == 0) return;
-        int number;
-        try {
-            number = Integer.parseInt(typed.toString());
-        } catch (NumberFormatException e) {
-            return;
-        }
-        dial(number, video);
-        typed.setLength(0);
-    }
-
-    /** Calls {@code number}, or adds it to the call. */
-    void dial(int number, boolean video) {
-        sender.send(video ? PhoneActions.DIAL_VIDEO : PhoneActions.DIAL, buf -> buf.writeInt(number));
-        adding = false;
-        open(Page.CALL);
-    }
+    // region What the pages share
 
     @Override
     public boolean key(char typed, int code) {
-        if (page == Page.DIALER && view.get()
-            .on()) {
-            if (typed >= '0' && typed <= '9') {
-                typeDigit(typed);
-                return true;
-            }
-            if (code == Keyboard.KEY_BACK) {
-                deleteDigit();
-                return true;
-            }
-            if (code == Keyboard.KEY_RETURN || code == Keyboard.KEY_NUMPADENTER) {
-                dialTyped(false);
-                return true;
-            }
-        }
         return apps.key(typed, code);
     }
 
     @Override
     public void scroll(int amount) {
-        lists.scroll(amount);
         apps.scroll(amount);
     }
-
-    @Override
-    protected boolean clickedNothing(int button) {
-        if (lists.menuOpen()) {
-            lists.closeMenu();
-            return true;
-        }
-        apps.unfocus();
-        return false;
-    }
-
-    // endregion
-
-    // region Calls
-
-    /** The incoming call, full screen, green: who calls, and Decline and Answer with their keys. */
-    private void paintIncoming(Canvas c, PhoneView v) {
-        c.rect(SX, SY, SW, SH, 0x0c1a10);
-        paintStatus(c, v);
-        float cx = SX + SW / 2;
-        // The board's column, 34 under the status bar, 8 apart: the 17-pixel line, the face 80 square in a 2-pixel
-        // frame with 10 above and below, the name's 34-pixel line and the number's; each text where the board's font
-        // puts its capitals in its line.
-        float y = SY + STATUS + 34;
-        Paint.centered(c, t("becom.ui.phone.incoming"), cx, y + 5, 14, Paint.GREEN);
-        y += 17 + 8 + 10;
-        Paint.border(c, cx - 42, y, 84, 84, 2, 0x2f8a3a);
-        c.face(v.otherName(), cx - 40, y + 2, 80);
-        y += 84 + 10 + 8;
-        Paint.centered(c, v.otherName(), cx, y + 8, 28, Paint.WHITE);
-        y += 34 + 8;
-        Paint.centered(c, PhoneNumbers.format(v.otherNumber()), cx, y + 4, 15, Paint.GREY);
-        // Decline and Answer 14 above the screen's foot: each square, its name's 17-pixel line and its 16-pixel keys,
-        // 6 apart, and a pixel of the button's own padding.
-        float by = SY + SH - 14 - 1 - 16 - 6 - 17 - 6 - 64;
-        float left = SX + 20 + (SW - 40) / 4 - 32;
-        float right = SX + 20 + (SW - 40) * 3 / 4 - 32;
-        paintRound(c, left, by, Paint.Style.DANGER, Glyphs.CROSS, 4, 7, t("becom.ui.phone.decline"), "Shift", "N");
-        hit(left, by, 64, 64, () -> sender.send(PhoneActions.HANG_UP, buf -> {}));
-        paintRound(c, right, by, Paint.Style.GO, Glyphs.PHONE, 3.5f, 8, t("becom.ui.phone.answer"), null, "N");
-        hit(right, by, 64, 64, () -> sender.send(PhoneActions.PICK_UP, buf -> {}));
-    }
-
-    /** One of the incoming screen's big square buttons, its name under it, and the keys that do the same. */
-    private void paintRound(Canvas c, float x, float y, Paint.Style style, int[][] glyph, float cell, int cells,
-        String label, String modifier, String key) {
-        Paint.box(
-            c,
-            x,
-            y,
-            64,
-            64,
-            2,
-            hover(x, y, 64, 64) ? Paint.brighter(style.face) : style.face,
-            style.light,
-            style.dark);
-        float size = cell * cells;
-        Paint.glyph(c, x + (64 - size) / 2, y + (64 - size) / 2, cell, glyph, Paint.WHITE, style.face);
-        // The name's 17-pixel line 6 under the square, its capitals 5 down; the keys 6 under the line.
-        float ly = y + 64 + 6;
-        Paint.centered(c, label, x + 32, ly + 5, 14, Paint.LIGHT);
-        ly += 17 + 6;
-        float capsWidth = (modifier == null ? 0 : c.width(modifier, 11) + 6 + 2) + Math.max(16, c.width(key, 11) + 6);
-        float kx = x + 32 - capsWidth / 2;
-        if (modifier != null) kx += Paint.keyCap(c, kx, ly, modifier, 11) + 2;
-        Paint.keyCap(c, kx, ly, key, 11);
-    }
-
-    /**
-     * The call: in a video call, the people as tiles; everyone in it with their bars; then Camera, Rear, Add and Hang
-     * up, and that Home keeps it going.
-     */
-    private void paintCall(Canvas c, PhoneView v) {
-        paintStatus(c, v);
-        float y = SY + STATUS;
-        boolean video = v.phone()
-            .videoCall()
-            && v.video()
-                .capable();
-        if (video) {
-            c.drawable(videoTiles(), SX + 4, y + 4, SW - 8, 150);
-            y += 158;
-        }
-        // Everyone in it, in rows 22 tall and 2 apart: their bars, and their name in the middle of the row as the
-        // board's font sets it. One still ringing has no bars lit yet, a grey name and "ringing" after it.
-        y += 8;
-        for (PhoneView.Member member : v.members()) {
-            Paint.bars(c, SX + 12, y + 5, member.ringing() ? SignalLevel.NONE : member.level());
-            c.text(member.name(), SX + 12 + 18 + 8, y + 8, 14, member.ringing() ? Paint.GREY : Paint.WHITE);
-            if (member.ringing()) {
-                c.text(
-                    t("becom.ui.phone.ringing"),
-                    SX + 12 + 18 + 8 + c.width(member.name(), 14) + 8,
-                    y + 7,
-                    12,
-                    Paint.ORANGE);
-            }
-            y += 22 + 2;
-        }
-        // At the foot, 8 above its edge, the controls, each square with its name's line 4 under it.
-        float controlsY = SY + SH - 8 - 13 - 4 - 44;
-        float column = (SW - 20) / 4f;
-        PhoneView.Video cameras = v.video();
-        int slot = 0;
-        if (video) {
-            paintControl(
-                c,
-                slot++,
-                column,
-                controlsY,
-                Glyphs.CAMERA,
-                8,
-                cameras.front(),
-                true,
-                t("becom.ui.phone.camera"),
-                () -> sender.send(PhoneActions.FRONT, buf -> buf.writeBoolean(!cameras.front())));
-            // Rear is a switch like Camera, as the board draws it: the server takes it in any call, and the camera
-            // streams once the call is two people at High or better.
-            paintControl(
-                c,
-                slot++,
-                column,
-                controlsY,
-                Glyphs.REAR,
-                8,
-                cameras.rear(),
-                true,
-                t("becom.ui.phone.rear"),
-                () -> sender.send(PhoneActions.REAR, buf -> buf.writeBoolean(!cameras.rear())));
-        } else {
-            slot = 1;
-        }
-        paintControl(
-            c,
-            slot++,
-            column,
-            controlsY,
-            Glyphs.ADD,
-            8,
-            false,
-            v.state() == PhoneView.State.CONNECTED,
-            t("becom.ui.phone.add"),
-            () -> {
-                adding = true;
-                open(Page.CONTACTS);
-            });
-        float hx = SX + 10 + slot * column + (column - 44) / 2;
-        Paint.Style danger = Paint.Style.DANGER;
-        Paint.box(
-            c,
-            hx,
-            controlsY,
-            44,
-            44,
-            2,
-            hover(hx, controlsY, 44, 44) ? Paint.brighter(danger.face) : danger.face,
-            danger.light,
-            danger.dark);
-        // The board's cross is 20 square, as the other controls' icons are.
-        Paint.glyph(c, hx + 12, controlsY + 12, 20 / 7f, Glyphs.CROSS, Paint.WHITE, danger.face);
-        Paint.centered(c, t("becom.ui.phone.hang_up"), hx + 22, controlsY + 44 + 4 + 3, 11, Paint.LIGHT);
-        hit(hx, controlsY, 44, 44, () -> sender.send(PhoneActions.HANG_UP, buf -> {}));
-    }
-
-    /** One of the call's square controls: light when it's on, dim when it can't be used now. */
-    private void paintControl(Canvas c, int slot, float column, float y, int[][] glyph, int cells, boolean on,
-        boolean usable, String label, Runnable press) {
-        float x = SX + 10 + slot * column + (column - 44) / 2;
-        Paint.Style style = on ? Paint.Style.ON : Paint.Style.PLAIN;
-        int face = usable && hover(x, y, 44, 44) ? Paint.brighter(style.face) : style.face;
-        Paint.box(c, x, y, 44, 44, 2, face, style.light, style.dark);
-        float cell = 20f / cells;
-        int ink = on ? 0x1c2229 : usable ? Paint.LIGHT : Paint.DARK;
-        Paint.glyph(c, x + 12, y + 12, cell, glyph, ink, face);
-        // The name's 13-pixel line 4 under the square, its capitals 3 down.
-        Paint.centered(c, label, x + 22, y + 44 + 4 + 3, 11, usable ? Paint.LIGHT : Paint.DARK);
-        if (usable) hit(x, y, 44, 44, press);
-    }
-
-    // endregion
-
-    // region What several pages share
 
     /** The call's video tiles, made once. */
     com.cleanroommc.modularui.api.drawable.IDrawable videoTiles() {
         if (videoTiles == null) videoTiles = BeCom.proxy.videoView(() -> true);
         return videoTiles;
-    }
-
-    static int newMissed(PhoneView v) {
-        int count = 0;
-        for (PhoneView.Recent recent : v.recent()) {
-            if (recent.direction() == PhoneRecord.Direction.MISSED && recent.time() > v.phone()
-                .missedSeen()) count++;
-        }
-        return count;
-    }
-
-    static PhoneView.Recent latestMissed(PhoneView v) {
-        for (PhoneView.Recent recent : v.recent()) {
-            if (recent.direction() == PhoneRecord.Direction.MISSED && recent.time() > v.phone()
-                .missedSeen()) return recent;
-        }
-        return null;
     }
 
     static AppsView.App installed(PhoneView v, String id) {
@@ -889,67 +418,6 @@ public final class PhoneUi extends CanvasScreen {
             if (a.id()
                 .equals(id)) return a;
         return null;
-    }
-
-    /**
-     * A section's heading: small, blue-grey and in capitals, 10 under what's above. Returns where what's under starts.
-     */
-    float section(Canvas c, float y, String title) {
-        c.text(title.toUpperCase(), SX + 10, y + 10, 11, Paint.SECTION);
-        return y + 10 + c.lineHeight(11) + 4;
-    }
-
-    // A row's padding over and under its text, and the gap under its title and between its grey lines.
-    private static final float ROW_PAD = 7;
-    private static final float ROW_GAP = 2;
-
-    /**
-     * A row of the Settings board: its title, and under it a grey line when {@code sub} isn't null, in the middle of a
-     * row 31 tall at least, over its line. A grey line that wraps makes the row taller. Returns the row's height.
-     */
-    float rowHeight(Canvas c, String sub) {
-        return Math.max(31, ROW_PAD + textHeight(c, sub) + ROW_PAD) + 1;
-    }
-
-    /** The same with the Battery and app settings boards' 2 more padding. */
-    float paddedRowHeight(Canvas c, String sub) {
-        return Math.max(35, ROW_PAD + 2 + textHeight(c, sub) + ROW_PAD + 2) + 1;
-    }
-
-    private static float textHeight(Canvas c, String sub) {
-        float h = c.lineHeight(14);
-        if (sub != null) h += subLines(c, sub).size() * (ROW_GAP + c.lineHeight(11));
-        return h;
-    }
-
-    // A row's grey line wraps once, leaving room for a pill or a chevron on the right as the boards' do.
-    private static List<String> subLines(Canvas c, String sub) {
-        List<String> lines = Paint.wrap(c, sub, 11, SW - 64);
-        if (lines.size() <= 2) return lines;
-        return List.of(lines.get(0), Paint.fit(c, String.join(" ", lines.subList(1, lines.size())), 11, SW - 64));
-    }
-
-    /** Paints a {@link #rowHeight} row; returns where the next row starts. */
-    float row(Canvas c, float y, String title, String sub) {
-        return paintRow(c, y, title, sub, rowHeight(c, sub));
-    }
-
-    /** Paints a {@link #paddedRowHeight} row; returns where the next row starts. */
-    float paddedRow(Canvas c, float y, String title, String sub) {
-        return paintRow(c, y, title, sub, paddedRowHeight(c, sub));
-    }
-
-    private float paintRow(Canvas c, float y, String title, String sub, float h) {
-        float ty = y + Math.round((h - 1 - textHeight(c, sub)) / 2);
-        c.text(title, SX + 10, ty, 14, Paint.WHITE);
-        ty += c.lineHeight(14);
-        if (sub != null) for (String line : subLines(c, sub)) {
-            ty += ROW_GAP;
-            c.text(line, SX + 10, ty, 11, Paint.GREY);
-            ty += c.lineHeight(11);
-        }
-        c.rect(SX, y + h - 1, SW, 1, Paint.LINE);
-        return y + h;
     }
 
     // endregion
