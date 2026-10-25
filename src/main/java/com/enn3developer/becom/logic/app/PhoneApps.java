@@ -95,7 +95,9 @@ public final class PhoneApps {
         NOT_AN_APP,
         TOO_BIG,
         /** An app of that name by someone else is installed: it's left alone, uninstall it first. */
-        OTHER_AUTHOR
+        OTHER_AUTHOR,
+        /** A mod's app has that name: a Lua app can't take it (docs/app-api.md §3.3). */
+        RESERVED
     }
 
     private final List<App> apps = new ArrayList<>();

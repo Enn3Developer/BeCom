@@ -11,9 +11,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The server-wide App Store: apps published from computers, kept in BeCom's world data. An app is its author's: only
- * they publish a new version of it. Operators moderate it, hiding an app from everyone or removing it. Pure, so the
- * rules are tested without a world.
+ * The server-wide App Store: Lua apps published from computers, kept in BeCom's world data, and the mods' Java apps,
+ * listed while their mods are loaded (docs/app-api.md §3.4). An app is its author's: only they publish a new version
+ * of it, and a mod's app's id is the mod's alone. Operators moderate it, hiding an app from everyone or removing it.
+ * Pure, so the rules are tested without a world.
  */
 public final class AppStore {
 
@@ -25,35 +26,45 @@ public final class AppStore {
     }
 
     /**
-     * One published app, at its latest version: {@code published} when, in milliseconds, and {@code team} when only its
-     * author's team sees it.
+     * One app in the store, at its latest version: {@code published} when, in milliseconds, and {@code team} when only
+     * its author's team sees it. A Lua app's {@code files} are its package, and {@code author} the player who published
+     * it; a mod's app has {@code mod}, the mod's id, no files, no author but its mod's name, and was published when it
+     * was first listed.
      */
-    public record Entry(String id, String name, String version, int accent, String icon, String about, UUID author,
-        String authorName, AppPackage files, long published, int installs, boolean hidden, boolean team) {
+    public record Entry(AppManifest manifest, AppPackage files, String mod, UUID author, String authorName,
+        long published, int installs, boolean hidden, boolean team) {
 
-        public int size() {
-            return files.size();
+        public String id() {
+            return manifest.id();
+        }
+
+        public String name() {
+            return manifest.name();
+        }
+
+        public String version() {
+            return manifest.version();
+        }
+
+        public int accent() {
+            return manifest.accent();
+        }
+
+        public String icon() {
+            return manifest.icon();
+        }
+
+        public String about() {
+            return manifest.about();
+        }
+
+        /** Whether it's a mod's app, which runs on the Java runtime. */
+        public boolean java() {
+            return mod != null;
         }
 
         Entry with(int installs, boolean hidden) {
-            return new Entry(
-                id,
-                name,
-                version,
-                accent,
-                icon,
-                about,
-                author,
-                authorName,
-                files,
-                published,
-                installs,
-                hidden,
-                team);
-        }
-
-        public AppManifest manifest() {
-            return AppManifest.parse(files.main());
+            return new Entry(manifest, files, mod, author, authorName, published, installs, hidden, team);
         }
     }
 
@@ -87,22 +98,18 @@ public final class AppStore {
         if (manifest == null) return Published.NOT_AN_APP;
         if (removed.contains(manifest.id())) return Published.REMOVED;
         Entry old = entries.get(manifest.id());
-        if (old != null && !old.author()
-            .equals(author)) return Published.NOT_YOURS;
+        if (old != null && (old.java() || !old.author()
+            .equals(author))) return Published.NOT_YOURS;
         if (old == null && (entries.size() >= limits.storeApps() || byAuthor(author) >= limits.storeAppsPerAuthor()))
             return Published.FULL;
         entries.put(
             manifest.id(),
             new Entry(
-                manifest.id(),
-                manifest.name(),
-                manifest.version(),
-                manifest.accent(),
-                manifest.icon(),
-                manifest.about(),
+                manifest,
+                files,
+                null,
                 author,
                 authorName,
-                files,
                 now,
                 old == null ? 0 : old.installs(),
                 old != null && old.hidden(),
@@ -113,9 +120,46 @@ public final class AppStore {
 
     private int byAuthor(UUID author) {
         int count = 0;
-        for (Entry e : entries.values()) if (e.author()
-            .equals(author)) count++;
+        for (Entry e : entries.values()) if (author.equals(e.author())) count++;
         return count;
+    }
+
+    /**
+     * Lists mod {@code mod}'s app {@code manifest}, as it registered this time, at {@code now} if it's new: what the
+     * store kept of it stays, its installs and whether an operator hid it. A Lua app published under its id goes, as a
+     * mod's app's id is its own; one an operator removed stays out. Returns whether it's listed.
+     */
+    public boolean listMod(AppManifest manifest, String mod, String modName, long now) {
+        if (removed.contains(manifest.id())) return false;
+        Entry old = entries.get(manifest.id());
+        boolean kept = old != null && mod.equals(old.mod());
+        entries.put(
+            manifest.id(),
+            new Entry(
+                manifest,
+                AppPackage.EMPTY,
+                mod,
+                null,
+                modName,
+                kept ? old.published() : now,
+                kept ? old.installs() : 0,
+                kept && old.hidden(),
+                false));
+        version++;
+        return true;
+    }
+
+    /** Unlists the mods' apps but {@code loaded}: their mods are gone, so they can't be installed. */
+    public void unlistMods(Set<String> loaded) {
+        if (entries.values()
+            .removeIf(e -> e.java() && !loaded.contains(e.id()))) version++;
+    }
+
+    /** The bytes {@code e} takes to download and to keep: a Lua app its package's, a mod's app {@code javaAppKB}. */
+    public int sizeOf(Entry e) {
+        return e.java() ? limits.javaAppBytes()
+            : e.files()
+                .size();
     }
 
     public void restore(Entry entry) {

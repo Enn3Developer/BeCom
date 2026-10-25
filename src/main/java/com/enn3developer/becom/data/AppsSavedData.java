@@ -181,20 +181,18 @@ public final class AppsSavedData extends WorldSavedData {
         NBTTagList entries = nbt.getTagList("store", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < entries.tagCount(); i++) {
             NBTTagCompound tag = entries.getCompoundTagAt(i);
-            AppPackage files = files(tag);
-            AppManifest manifest = AppManifest.parse(files.main());
+            String mod = tag.hasKey("mod") ? tag.getString("mod") : null;
+            AppPackage files = mod == null ? files(tag) : AppPackage.EMPTY;
+            AppManifest manifest = mod == null ? AppManifest.parse(files.main())
+                : manifest(tag.getCompoundTag("manifest"));
             if (manifest == null) continue;
             store.restore(
                 new AppStore.Entry(
-                    manifest.id(),
-                    manifest.name(),
-                    manifest.version(),
-                    manifest.accent(),
-                    manifest.icon(),
-                    manifest.about(),
-                    new UUID(tag.getLong("authorMost"), tag.getLong("authorLeast")),
-                    tag.getString("authorName"),
+                    manifest,
                     files,
+                    mod,
+                    mod == null ? new UUID(tag.getLong("authorMost"), tag.getLong("authorLeast")) : null,
+                    tag.getString("authorName"),
                     tag.getLong("published"),
                     tag.getInteger("installs"),
                     tag.getBoolean("hidden"),
@@ -274,15 +272,20 @@ public final class AppsSavedData extends WorldSavedData {
         NBTTagList entries = new NBTTagList();
         for (AppStore.Entry e : store.all()) {
             NBTTagCompound tag = new NBTTagCompound();
-            files(tag, e.files());
-            tag.setLong(
-                "authorMost",
-                e.author()
-                    .getMostSignificantBits());
-            tag.setLong(
-                "authorLeast",
-                e.author()
-                    .getLeastSignificantBits());
+            if (e.java()) {
+                tag.setString("mod", e.mod());
+                tag.setTag("manifest", manifest(e.manifest()));
+            } else {
+                files(tag, e.files());
+                tag.setLong(
+                    "authorMost",
+                    e.author()
+                        .getMostSignificantBits());
+                tag.setLong(
+                    "authorLeast",
+                    e.author()
+                        .getLeastSignificantBits());
+            }
             tag.setString("authorName", e.authorName());
             tag.setLong("published", e.published());
             tag.setInteger("installs", e.installs());

@@ -448,13 +448,14 @@ public final class PhoneUi extends CanvasScreen {
         }
         for (AppsView.App a : v.apps()
             .installed()) {
+            // A mod's app whose mod is gone stays, greyed out, until it comes back or the holder uninstalls it.
             tiles.add(
                 new Tile(
                     a.name(),
-                    a.accent() & 0xffffff,
+                    a.missing() ? Paint.DARK & 0xffffff : a.accent() & 0xffffff,
                     Glyphs.APP,
                     a.icon(),
-                    "Lua",
+                    a.missing() ? t("becom.ui.app.badge_missing") : a.java() ? t("becom.ui.app.badge_mod") : "Lua",
                     false,
                     () -> apps.openApp(a.id()),
                     () -> apps.openSettings(a.id())));

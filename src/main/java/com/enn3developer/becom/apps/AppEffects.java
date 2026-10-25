@@ -5,12 +5,14 @@ import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 
+import com.enn3developer.becom.api.Service;
 import com.enn3developer.becom.api.Use;
 import com.enn3developer.becom.logic.Tunables;
 import com.enn3developer.becom.logic.app.AppLogs;
 import com.enn3developer.becom.logic.app.AppTree;
 import com.enn3developer.becom.logic.app.Inbox;
 import com.enn3developer.becom.logic.app.Values;
+import com.enn3developer.becom.logic.app.java.JavaApps;
 import com.enn3developer.becom.logic.call.CallBook;
 import com.enn3developer.becom.server.CallService;
 
@@ -31,14 +33,19 @@ final class AppEffects {
     private final DataNet net;
     private final AppClock clock;
     private final AppHost host;
+    private final Services services;
+    private final JavaApps registry;
     private StoreService store;
 
-    AppEffects(Tunables t, CallService calls, DataNet net, AppClock clock, AppHost host) {
+    AppEffects(Tunables t, CallService calls, DataNet net, AppClock clock, AppHost host, Services services,
+        JavaApps registry) {
         this.t = t;
         this.calls = calls;
         this.net = net;
         this.clock = clock;
         this.host = host;
+        this.services = services;
+        this.registry = registry;
     }
 
     void setStore(StoreService store) {
@@ -75,8 +82,7 @@ final class AppEffects {
                     .timers()
                     .cancel(app, key)) host.markDirty();
             }
-            // No mod has services until the Java runtime's step; a name nobody registered is unhandled.
-            case "mod.call" -> effect.fail("unhandled");
+            case "mod.call" -> modCall(effect);
             default -> {
                 // No phone is a linked ME Phone until ME's step: me is never online.
                 if (name.startsWith("me.")) effect.fail("no_me");
@@ -299,6 +305,22 @@ final class AppEffects {
             .timers()
             .set(e.app, key, due, msg)) host.markDirty();
         else e.fail("busy");
+    }
+
+    // endregion
+
+    // region mod
+
+    /** A mod's service, run on the server thread a tick or so from now; a name nobody registered is unhandled. */
+    private void modCall(Effect e) {
+        String name = e.args.get("name") instanceof String s && JavaApps.serviceName(s) ? s : null;
+        if (name == null) {
+            e.invalid("needs a service's name");
+            return;
+        }
+        Service service = registry.service(name);
+        if (service == null) e.fail("unhandled");
+        else if (!services.call(e.number, e.app, name, service, e.args.get("data"), e.result)) e.fail("busy");
     }
 
     // endregion

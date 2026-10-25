@@ -836,7 +836,8 @@ final class PhoneAppPages {
         }
         y = heading(c, x, y, t("becom.ui.store.about"));
         String about = t(app.days() <= 0 ? "becom.ui.store.updated_today" : "becom.ui.store.updated", app.days()) + " "
-            + t(app.team() ? "becom.ui.store.team_only" : "becom.ui.store.public");
+            + (app.mod() ? t("becom.ui.store.mod_app", app.author())
+                : t(app.team() ? "becom.ui.store.team_only" : "becom.ui.store.public"));
         for (String line : Paint.wrap(c, about, 12, w)) {
             c.text(line, x, capitals(y, 16, 12), 12, Paint.GREY);
             y += 16;

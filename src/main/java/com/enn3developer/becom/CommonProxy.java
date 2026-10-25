@@ -16,6 +16,7 @@ import com.enn3developer.becom.entity.EntityLaunchRocket;
 import com.enn3developer.becom.gui.paint.CanvasScreen;
 import com.enn3developer.becom.item.BeComItems;
 import com.enn3developer.becom.logic.SignalLevel;
+import com.enn3developer.becom.logic.app.java.JavaApps;
 import com.enn3developer.becom.machine.BeComMachines;
 import com.enn3developer.becom.packet.AnalyzerPacket;
 import com.enn3developer.becom.packet.BeComPackets;
@@ -42,6 +43,7 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.StartupQuery;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLInterModComms;
+import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerAboutToStartEvent;
@@ -80,6 +82,12 @@ public class CommonProxy {
 
     public void postInit(FMLPostInitializationEvent event) {
         BeComRecipes.register();
+    }
+
+    /** Every mod has loaded: what they registered with BeComApps is what every server gets. */
+    public void loadComplete(FMLLoadCompleteEvent event) {
+        JavaApps.registry()
+            .close();
     }
 
     public void serverAboutToStart(FMLServerAboutToStartEvent event) {

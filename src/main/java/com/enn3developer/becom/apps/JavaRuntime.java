@@ -65,6 +65,11 @@ final class JavaRuntime {
         return app.java() ? registry.get(app.id()) : null;
     }
 
+    /** Whether a mod registered an app as {@code id}: no Lua app may take it. */
+    boolean registered(String id) {
+        return registry.get(id) != null;
+    }
+
     /** Why {@code app} can't run now; null for one that can, Lua apps included. */
     Trouble trouble(PhoneApps.App app) {
         if (!app.java()) return null;

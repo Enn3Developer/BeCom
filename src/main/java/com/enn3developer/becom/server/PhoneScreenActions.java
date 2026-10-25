@@ -280,7 +280,9 @@ public final class PhoneScreenActions {
                     apps.size(number, app),
                     apps.storageUsed(number, m.id()),
                     apps.storageUsed(number, m.id()) + apps.storageFree(number),
-                    app.denied()));
+                    app.denied(),
+                    app.java(),
+                    apps.missing(app)));
         }
         AppHost.Screen screen = apps.screen(number);
         AppHost.Question question = apps.question(number);
@@ -348,15 +350,17 @@ public final class PhoneScreenActions {
                     e.authorName(),
                     e.about(),
                     e.installs(),
-                    e.size(),
+                    shop.store()
+                        .sizeOf(e),
                     versions.getOrDefault(e.id(), ""),
                     e.icon(),
-                    m == null ? 0 : m.uses(),
+                    m.uses(),
                     (int) Math.max(0, (now - e.published()) / 86_400_000L),
                     e.team(),
                     owner != null && shop.store()
                         .reported(e.id(), owner),
-                    m == null ? 0 : m.accent()));
+                    m.accent(),
+                    e.java()));
         }
         return new AppsView(
             installed,

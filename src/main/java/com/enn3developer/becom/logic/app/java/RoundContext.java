@@ -28,7 +28,6 @@ final class RoundContext implements AppContext {
     private static final int MAX_LINE = 512;
     private static final double EVERY_FLOOR = 0.25;
     private static final double MAX_AFTER = 30 * 24 * 3600;
-    private static final Pattern SERVICE = Pattern.compile("[A-Za-z0-9_]+\\.[A-Za-z0-9_.]+");
     private static final Pattern FILE = Pattern.compile("[A-Za-z0-9_.-]+");
 
     private final JavaRound round;
@@ -670,10 +669,8 @@ final class RoundContext implements AppContext {
         @Override
         public void call(String service, Value data, Msg<Sys.Answer> result) {
             check();
-            if (service == null || !SERVICE.matcher(service)
-                .matches())
-                throw new IllegalArgumentException(
-                    "mod.call: '" + service + "' isn't a service name, like examplemod.reactor");
+            if (!JavaApps.serviceName(service)) throw new IllegalArgumentException(
+                "mod.call: '" + service + "' isn't a service name, like examplemod.reactor");
             Map<Object, Object> r = record("mod.call");
             r.put("name", service);
             r.put("data", data(data, "mod.call"));

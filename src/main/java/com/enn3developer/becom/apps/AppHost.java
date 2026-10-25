@@ -94,6 +94,8 @@ public final class AppHost {
     private final Supplier<AppsSavedData> data;
     private final LuaRuntime lua;
     private final JavaRuntime java;
+    private final JavaApps registry;
+    private final Services services;
     private final AppEffects effects;
 
     private final Map<Integer, LivePhone> live = new HashMap<>();
@@ -119,7 +121,9 @@ public final class AppHost {
         this.data = data;
         this.lua = new LuaRuntime(t, clock, this);
         this.java = new JavaRuntime(t, registry);
-        this.effects = new AppEffects(t, calls, net, clock, this);
+        this.registry = registry;
+        this.services = new Services(t, phones, this);
+        this.effects = new AppEffects(t, calls, net, clock, this, services, registry);
         carried.setApps(lua::running, this::billed, java::owed);
     }
 
@@ -151,6 +155,11 @@ public final class AppHost {
         return data.get()
             .apps(number)
             .sizeOf(app);
+    }
+
+    /** Whether installed app {@code app} is a mod's whose mod is gone: it stays, greyed out, until the mod is back. */
+    public boolean missing(PhoneApps.App app) {
+        return java.trouble(app) == JavaRuntime.Trouble.MISSING;
     }
 
     public Screen screen(int number) {
@@ -354,6 +363,7 @@ public final class AppHost {
         data.get()
             .acks()
             .forget(number, id);
+        services.forget(number, id);
         PhoneMachine.forgetFiles(number, id);
         data.get()
             .markDirty();
@@ -364,17 +374,38 @@ public final class AppHost {
 
     // region Installs
 
-    /** Installs an app on phone {@code number}, as {@link PhoneApps#install} says; one updated on screen redraws. */
+    /**
+     * Installs Lua app {@code files} on phone {@code number}, as {@link PhoneApps#install} says, unless a mod's app has
+     * its id; one updated on screen redraws.
+     */
     PhoneApps.Installed install(int number, AppPackage files, String author, PhoneApps.Origin origin) {
+        AppManifest manifest = AppManifest.parse(files.main());
+        if (manifest != null && java.registered(manifest.id())) return PhoneApps.Installed.RESERVED;
         PhoneApps.Installed result = data.get()
             .apps(number)
             .install(files, author, origin, PhoneMachine.storageSize(number));
+        return installed(number, manifest, result);
+    }
+
+    /**
+     * Installs mod {@code mod}'s app {@code manifest}, as {@link #install(int, AppPackage, String, PhoneApps.Origin)}.
+     */
+    PhoneApps.Installed install(int number, AppManifest manifest, String mod, String modName, PhoneApps.Origin origin) {
+        PhoneApps.Installed result = data.get()
+            .apps(number)
+            .install(manifest, mod, modName, origin, PhoneMachine.storageSize(number));
+        // Its next round cold-starts it: its memory goes with the version it was.
+        if (result == PhoneApps.Installed.UPDATED) kept(number).memory(manifest.id())
+            .wipe();
+        return installed(number, manifest, result);
+    }
+
+    private PhoneApps.Installed installed(int number, AppManifest manifest, PhoneApps.Installed result) {
         if (result != PhoneApps.Installed.NEW && result != PhoneApps.Installed.UPDATED) return result;
         data.get()
             .markDirty();
         clock.changed();
         LivePhone phone = live.get(number);
-        AppManifest manifest = AppManifest.parse(files.main());
         // The new version cold starts, and shows itself at once.
         if (phone != null && manifest != null
             && manifest.id()
@@ -1233,11 +1264,47 @@ public final class AppHost {
         return id != null && calls.onlinePlayer(id) instanceof EntityPlayerMP mp ? mp : null;
     }
 
-    /** One tick of every running machine, and of the Java apps: what came back is applied, and what waits goes. */
+    /**
+     * One tick of every running machine, and of the Java apps: what came back is applied, and what waits goes; then
+     * what mods posted to apps since, and each app's next service call.
+     */
     void updateMachines() {
         lua.update(this::holderOf);
         for (JavaWorkers.Done<JavaRuntime.Tag> done : java.finished()) finished(done);
+        for (JavaApps.Posted p : registry.posted()) posted(p);
+        services.tick();
         dispatchAll();
+    }
+
+    /**
+     * A message a mod posted to an app (docs/app-api.md §6.7): into its {@code inbox.phone}, from the phone, with no
+     * app. A phone without the app hears nothing of it.
+     */
+    private void posted(JavaApps.Posted p) {
+        String id = p.type()
+            .substring(
+                0,
+                p.type()
+                    .indexOf('.'));
+        if (app(p.number(), id) == null) return;
+        byte[] data = Values.encode(p.data());
+        if (data.length > t.appMessageKB() * 1024) {
+            BeCom.LOG.warn(
+                "A mod posted {} to phone {}: its data is {} bytes, past {} KB",
+                p.type(),
+                p.number(),
+                data.length,
+                t.appMessageKB());
+            return;
+        }
+        Map<Object, Object> from = new LinkedHashMap<>();
+        from.put("number", (long) p.number());
+        from.put("kind", "phone");
+        Map<Object, Object> msg = new LinkedHashMap<>();
+        msg.put("type", p.type());
+        msg.put("from", from);
+        msg.put("data", new Values.Raw(data));
+        enqueue(p.number(), id, Inbox.PHONE, msg, 0, true, null);
     }
 
     /** Saves the apps' daily stats and logs now and then, when nothing else saved them sooner. */
@@ -1428,6 +1495,9 @@ public final class AppHost {
         for (LivePhone phone : live.values()) phone.awake = false;
         for (JavaWorkers.Done<JavaRuntime.Tag> done : java.settle()) finished(done);
         java.stop();
+        services.clear();
+        // What mods post with no server running reaches nobody.
+        registry.posted();
         live.clear();
     }
 

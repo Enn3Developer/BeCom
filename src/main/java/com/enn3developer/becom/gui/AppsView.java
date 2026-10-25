@@ -63,11 +63,11 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
     /**
      * An installed app and its settings: its icon (64 hex digits or empty) and what it uses (Use bits),
      * where it came from, background, its wakes and battery today, and its storage against what it may keep: its own
-     * and what's left on the phone.
+     * and what's left on the phone. {@code java} for a mod's app, and {@code missing} when that mod is gone.
      */
     public record App(String id, String name, String version, String author, String about, int accent, String icon,
         int uses, boolean store, String where, boolean background, int woke, long euToday, int size, long stored,
-        long storage, int denied) {}
+        long storage, int denied, boolean java, boolean missing) {}
 
     /** Ordinals go on the wire, so constants are only ever appended. */
     public enum State {
@@ -124,10 +124,10 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
     /**
      * An app in the store: {@code installed} is the version on this phone, or empty; {@code days} since it was last
      * published; {@code team} when only its author's team sees it; {@code reported} when this phone's owner reported
-     * it.
+     * it; {@code mod} for a mod's app, whose author is the mod.
      */
     public record StoreApp(String id, String name, String version, String author, String about, int installs, int size,
-        String installed, String icon, int uses, int days, boolean team, boolean reported, int accent) {}
+        String installed, String icon, int uses, int days, boolean team, boolean reported, int accent, boolean mod) {}
 
     public void write(PacketBuffer buf) {
         List<App> apps = cap(installed, MAX_INSTALLED);
@@ -150,6 +150,8 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
             buf.writeLong(a.stored());
             buf.writeLong(a.storage());
             buf.writeInt(a.denied());
+            buf.writeBoolean(a.java());
+            buf.writeBoolean(a.missing());
         }
         str(buf, screen.id());
         buf.writeByte(
@@ -216,6 +218,7 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
             buf.writeBoolean(a.team());
             buf.writeBoolean(a.reported());
             buf.writeInt(a.accent());
+            buf.writeBoolean(a.mod());
         }
         str(buf, query);
         buf.writeByte(tab);
@@ -248,7 +251,9 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
                     buf.readInt(),
                     buf.readLong(),
                     buf.readLong(),
-                    buf.readInt()));
+                    buf.readInt(),
+                    buf.readBoolean(),
+                    buf.readBoolean()));
         }
         String id = str(buf);
         State state = State.byOrdinal(buf.readByte());
@@ -299,7 +304,8 @@ public record AppsView(List<App> installed, Screen screen, Offer offer, Notice n
                     buf.readShort(),
                     buf.readBoolean(),
                     buf.readBoolean(),
-                    buf.readInt()));
+                    buf.readInt(),
+                    buf.readBoolean()));
         }
         String query = str(buf);
         return new AppsView(

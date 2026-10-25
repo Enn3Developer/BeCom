@@ -139,6 +139,7 @@ public final class Offers {
             case NEW, UPDATED -> tell(offer, number, "accepted", null);
             case FULL -> tell(offer, number, "full", "the phone has no room for it");
             case OTHER_AUTHOR -> tell(offer, number, "denied", "an app with this id by someone else is installed");
+            case RESERVED -> tell(offer, number, "denied", "a mod's app has this id");
             case NOT_AN_APP, TOO_BIG -> tell(offer, number, "invalid", offerable(offer.files()));
         }
     }

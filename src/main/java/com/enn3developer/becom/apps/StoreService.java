@@ -1,9 +1,12 @@
 package com.enn3developer.becom.apps;
 
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -18,6 +21,7 @@ import com.enn3developer.becom.logic.app.AppStore;
 import com.enn3developer.becom.logic.app.AppTree;
 import com.enn3developer.becom.logic.app.DataLink;
 import com.enn3developer.becom.logic.app.PhoneApps;
+import com.enn3developer.becom.logic.app.java.JavaApp;
 import com.enn3developer.becom.logic.net.CallGraph;
 import com.enn3developer.becom.logic.phone.PhoneRecord;
 import com.enn3developer.becom.server.CallService;
@@ -105,6 +109,27 @@ public final class StoreService {
             .store();
     }
 
+    /**
+     * The world's store was loaded: the mods' apps registered this time are listed, and those whose mods are gone
+     * aren't (docs/app-api.md §3.4).
+     */
+    void listMods(Collection<JavaApp> apps) {
+        Set<String> listed = new HashSet<>();
+        long now = System.currentTimeMillis();
+        for (JavaApp app : apps) {
+            AppStore.Entry before = store().get(app.id());
+            if (before != null && !before.java()) BeCom.LOG.warn(
+                "The App Store's {} by {} gives way to {}'s app of that id",
+                app.id(),
+                before.authorName(),
+                app.modName());
+            if (store().listMod(app.asManifest(), app.mod(), app.modName(), now)) listed.add(app.id());
+        }
+        store().unlistMods(listed);
+        data.get()
+            .markDirty();
+    }
+
     /** Hides an app from the store for everyone, or shows it again; false when there's no such app. */
     public boolean moderate(String id, boolean hidden) {
         boolean done = store().setHidden(id, hidden);
@@ -167,7 +192,7 @@ public final class StoreService {
             return;
         }
         long ticks = clock.ticks();
-        int ticksTaken = Math.max(1, DataLink.ticks(entry.size(), reach.rate()));
+        int ticksTaken = Math.max(1, DataLink.ticks(store().sizeOf(entry), reach.rate()));
         downloads.put(
             number,
             new Download(id, reach.mirror(), ticks, ticks + ticksTaken, net.open(reach.rate(), reach.route())));
@@ -188,7 +213,9 @@ public final class StoreService {
         // Hidden while it came down: only an operator still gets it, as only they could start it.
         if (entry.hidden() && !player.mcServer.getConfigurationManager()
             .func_152596_g(player.getGameProfile())) return;
-        PhoneApps.Installed result = host.install(number, entry.files(), entry.authorName(), PhoneApps.Origin.STORE);
+        PhoneApps.Installed result = entry.java()
+            ? host.install(number, entry.manifest(), entry.mod(), entry.authorName(), PhoneApps.Origin.STORE)
+            : host.install(number, entry.files(), entry.authorName(), PhoneApps.Origin.STORE);
         Chat.tell(
             player,
             "becom.apps.installed." + result.name()

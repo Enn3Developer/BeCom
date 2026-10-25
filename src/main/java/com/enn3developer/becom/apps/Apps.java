@@ -26,6 +26,7 @@ public final class Apps {
     public final Offers offers;
 
     private final AppClock clock;
+    private final JavaApps registry = JavaApps.registry();
     private AppsSavedData data = new AppsSavedData(AppsSavedData.NAME);
     private final Tunables t;
     private long prunedOn = -1;
@@ -37,7 +38,7 @@ public final class Apps {
         Mirrors mirrors = new Mirrors(clock);
         this.computers = new Computers(t, phones, carried, calls, network, meGrids, clock, () -> data);
         this.net = new DataNet(t, phones, carried, calls, network, computers, mirrors, clock);
-        this.host = new AppHost(t, phones, carried, calls, net, computers, clock, () -> data, JavaApps.registry());
+        this.host = new AppHost(t, phones, carried, calls, net, computers, clock, () -> data, registry);
         this.store = new StoreService(t, phones, calls, net, mirrors, clock, () -> data);
         store.setHost(host);
         host.setStore(store);
@@ -48,6 +49,7 @@ public final class Apps {
         this.data = data;
         data.setLimits(AppLimits.of(t));
         host.loaded();
+        store.listMods(registry.all());
     }
 
     /** Goes up whenever anything a phone screen shows of apps changes. */
