@@ -1,0 +1,63 @@
+NAME
+  becom - the becom program, BeCom from a computer's shell
+
+SYNOPSIS
+  becom number
+  becom install <app> <number>
+  becom publish <app>
+  becom send <number> <app.path> <text>
+  becom listen
+  becom root <number>
+  becom unroot <number>
+  becom root install <app id> <number>
+  becom man [page]
+
+DESCRIPTION
+  The tools disk, becom, holds this program, and Notes, an example app, in
+  apps/notes.lua. It's an OpenComputers loot disk: craft any loot disk,
+  such as OpenOS, with a wrench, again and again, until it turns into
+  this one. OpenOS's install copies it onto the computer, which needs a
+  BeCom Card for any of it.
+
+  An <app> is a folder, with a main.lua and the files it requires, or one
+  .lua file.
+
+COMMANDS
+  becom number
+      This computer's number, its signal, and whether it's wired.
+  becom install <app> <number>
+      Offers an app to a phone, and waits for its holder's answer: its
+      size, then "Phone 123456: accepted", or why not.
+  becom publish <app>
+      Asks the player nearest the computer, on their phone, to publish the
+      app to the App Store under their name. An App Store Mirror must be
+      in the computer's reach.
+  becom send <number> <app.path> <text>
+      Sends text to a phone's app, as app.path in its inbox.remote, or to
+      a computer, and says whether it was delivered.
+  becom listen
+      Prints messages as they come, until Ctrl+C: who from, the name and
+      the data.
+  becom root <number>
+  becom unroot <number>
+      Asks a phone's owner, on the phone, to root or unroot it, which
+      wipes it (see root).
+  becom root install <app id> <number>
+      Asks a rooted phone's owner to install a mod's app on it.
+  becom man [page]
+      This manual: the list of its pages, or one of them, through the
+      pager.
+
+  Ctrl+C stops the waiting; an offer stands until it's answered, or
+  times out.
+
+EXAMPLES
+  becom install /mnt/1ab/apps/notes.lua 123456
+      Offers Notes to phone 123456.
+  becom send 123456 notes.set Buy more iron
+      Sets that phone's note, once Notes is on it.
+  becom man ui
+      The widgets.
+
+SEE ALSO
+  card, manifest, root

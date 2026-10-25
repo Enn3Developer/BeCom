@@ -11,6 +11,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
+import com.enn3developer.becom.config.BeComConfig;
 import com.enn3developer.becom.item.ItemBecomCard;
 import com.enn3developer.becom.logic.SignalLevel;
 import com.enn3developer.becom.logic.app.AppPackage;
@@ -331,6 +332,17 @@ public final class BecomCard extends ManagedEnvironment {
         Apps apps = apps();
         if (apps == null || number < 0) return new Object[] { null, "no_number" };
         return asked(apps.offers.rootInstall(this, args.checkInteger(0), args.checkString(1)));
+    }
+
+    @Callback(
+        direct = true,
+        doc = "function([page:string]):string|nil, string -- A page of BeCom's manual, or with none the list of them; "
+            + "nil, \"nothing\" for a page there isn't.")
+    public Object[] man(Context context, Arguments args) {
+        String page = args.optString(0, null);
+        if (page == null) return new Object[] { Manual.index() };
+        String text = Manual.page(page, BeComConfig.get());
+        return text == null ? new Object[] { null, "nothing" } : new Object[] { text };
     }
 
     // region me: the ME card's network

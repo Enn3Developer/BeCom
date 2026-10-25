@@ -1,0 +1,56 @@
+NAME
+  intro - how BeCom's phone apps work, and where to start
+
+DESCRIPTION
+  Mobile Phones and ME Phones run apps. An app is written in Lua, on a
+  computer with a BeCom Card, and offered to a phone from there, or
+  published to the App Store. Mods add apps written in Java, on the same
+  API. This manual is the Lua side of it, and the BeCom Card's.
+
+  An app is handlers and a view. Everything that happens to it is a
+  message: a button pressed, data arriving, a timer going off, an answer
+  coming back. Each message runs the handler named after it, and handlers
+  change the app's state. After them, the view draws the app's page from
+  its state, out of widgets.
+
+  Nothing an app calls waits. Effects, such as net.send, queue, and their
+  answers come back later as messages. Queries, such as phone.number(),
+  answer at once, from what the phone knew when the round began.
+
+  A round is how the phone works an app: it hands over everything that
+  waits for it, the handlers run one after another, and then the view runs
+  once, if the state changed. What a press does shows a tick or two later.
+
+  This app counts presses:
+
+    local app = becom.app { api = 1, id = "counter", name = "Counter" }
+    local on = app.on
+
+    function on.counter.add(state)
+      local s = state.write()
+      s.count = (s.count or 0) + 1
+    end
+
+    function app.view(state)
+      return ui.page {
+        title = "Counter",
+        ui.value { text = "Pressed", value = state.count or 0 },
+        ui.button { text = "Press", on = "counter.add", style = "go" },
+      }
+    end
+
+    return app
+
+  Saved as counter.lua, it goes to a phone with:
+
+    becom install counter.lua <number>
+
+  Its holder accepts it on the phone, and it's on the home screen.
+  Installing it again updates it.
+
+READING ON
+  manifest, handlers, state and ui are what every app needs. net, phone,
+  timer and storage are what most apps use. becom man lists every page.
+
+SEE ALSO
+  manifest, handlers, state, ui, examples

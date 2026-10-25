@@ -1,0 +1,88 @@
+NAME
+  phone - notifications, questions, calls, the camera, and the phone itself
+
+SYNOPSIS
+  phone.notify(key, title, text [, result])   needs notify
+  phone.clear([key])
+  phone.notices()
+  phone.confirm(title, text, result)
+  phone.consume()
+  phone.call(number [, result])               needs call
+  phone.look(result)                          needs camera
+  phone.send(name, data [, result])           see net
+
+  phone.number()   phone.signal()   phone.radio()   phone.time()
+  phone.foreground()   phone.rooted()   phone.limits()
+
+NOTIFICATIONS
+  phone.notify(key, title, text [, result])
+      Posts a notification, or replaces the app's one with that key, in
+      place and still unread: a chat app that keys by sender shows one per
+      sender, with its last line. key is 1 to 64 characters, and title and
+      text are cut at 256.
+  phone.clear([key])
+      Takes one back, or with no key all of the app's.
+  phone.notices()
+      The app's unread notifications, oldest first: {key, title, text,
+      time}, time in milliseconds.
+
+  The phone keeps them, not the app: they survive sleep, fresh starts and
+  restarts, so an app needn't run for its badge to show. A notification
+  is unread until:
+    - the holder opens the app, any way: all of its notifications are
+      read, and phone.notices() still lists them in that round, for
+      app.open's handler;
+    - the holder taps its card on the home screen: the same, and app.open
+      says which, as msg.notice;
+    - the app clears it, is uninstalled, or loses notify.
+  A read notification is gone. The app's tile shows how many it has
+  unread, 9+ past nine. The home screen's cards are the newest ${homeNotices}
+  unread, of every app. An app keeps ${appNotices}: posting past that drops the
+  oldest. A new key also goes to the holder's chat, at most a line every
+  5 seconds; a replaced one doesn't.
+
+QUESTIONS
+  phone.confirm(title, text, result)
+      Asks the holder yes or no, over the app. The answer adds yes, true or
+      false. It works while the app is on screen, one question at a time:
+      busy while one is asked, and not_foreground, taken back, when the
+      app leaves the screen.
+  phone.consume()
+      In an app.back handler, keeps the app open (see handlers).
+
+CALLS AND THE CAMERA
+  phone.call(number [, result])
+      Calls a number, while the app is on screen. It fails with denied,
+      not_foreground, in_call (the phone is in one), no_holder, busy or
+      unreachable. Calls themselves are the call app's (see system).
+  phone.look(result)
+      What the holder looks at, while the app is on screen, up to 16
+      blocks away. The answer adds seen: {kind = "block", name, id, meta,
+      x, y, z, distance} or {kind = "entity", name, x, y, z, distance}.
+      It fails with nothing when there's nothing there, or with denied or
+      not_foreground.
+
+THE PHONE
+  These are queries: they answer at once, from the round's snapshot.
+
+  phone.number()       This phone's number.
+  phone.signal()       Its signal: the level, 0 to 4, and its name.
+  phone.radio()        What the Signal Analyzer reads for it, or nil:
+                       {served, sky, tier, budget, snr, level, name,
+                       losses = {distance, terrain, cover, weather,
+                       noise}, via, via_tier, network, in_range}. served
+                       and sky say whether an antenna or the sky serves
+                       its band; tier, budget and snr are the link's, and
+                       the losses, in dB. via is what the service comes
+                       through, "antenna" (of via_tier), "satellites",
+                       "me" or "none"; network and in_range are an ME
+                       Phone's network, and whether it's in its range.
+  phone.time()         The world's time in ticks, as of this round.
+  phone.foreground()   Whether this app is on screen.
+  phone.rooted()       Whether the phone is rooted (see root).
+  phone.limits()       {message, text, digits}: the most bytes a message
+                       carries, the most characters a text shows, and how
+                       many digits a phone's number has.
+
+SEE ALSO
+  net, handlers, uses, system

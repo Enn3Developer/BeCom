@@ -1,0 +1,11 @@
+NAME
+  becom - talk to BeCom from a computer with a BeCom Card
+
+SYNOPSIS
+  becom <command> ...
+
+DESCRIPTION
+  BeCom's manual is on the card, and always matches the server it's on:
+
+    becom man          lists its pages
+    becom man becom    the becom program's commands

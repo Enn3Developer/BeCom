@@ -1,0 +1,84 @@
+NAME
+  handlers - on, inbox.phone and inbox.remote: what runs for a message
+
+SYNOPSIS
+  local on, inbox = app.on, app.inbox
+
+  function on.app.start(state, msg) ... end      the system's
+  function on.notes.add(state, msg) ... end      the app's own
+  function inbox.phone.set(state, msg) ... end   from this phone's apps
+  function inbox.remote.set(state, msg) ... end  from the network
+
+DESCRIPTION
+  Every message has a type: a dotted name, such as app.open or notes.add,
+  of words of a-z, 0-9 and _, at most 64 characters in all. A message runs
+  the handler named after it, in one of three trees:
+
+    on            the app's own messages: what its widgets send, its
+                  timers, the answers to its effects; and the system's
+                  messages (see messages)
+    inbox.phone   messages from the other apps on the same phone, sent
+                  with phone.send
+    inbox.remote  messages from the network: other phones' apps and
+                  computers, sent with net.send. It needs the net use.
+
+  The trees keep messages apart. Nothing outside the app reaches on: no
+  other app can press its buttons or fake an answer. inbox.phone comes
+  only from apps on this phone, which its holder installed, and works with
+  net off. inbox.remote is the network, and a net.send to the phone's own
+  number lands there too. With net off, remote messages are refused.
+
+  A message to an app is named after that app's id first: notes.set, sent
+  to a phone with the notes app, runs that app's inbox.phone.set or its
+  inbox.remote.set, by how it came. inbox has only those two trees, and
+  inbox.say throws.
+
+DEFINING THEM
+  Namespaces make themselves: function on.notes.add works without
+  on.notes declared first. Handlers are defined while the app loads (see
+  manifest), and:
+    - defining one later throws;
+    - defining the same one twice throws;
+    - a handler for a system message that doesn't exist throws where it's
+      defined: on.app.strat says "app has no message 'strat'";
+    - the app's own messages can't be in the system's namespaces: app,
+      phone, me, mod, calls, contacts, history, settings, apps, store.
+  By habit an app names its own messages after its id: notes.add.
+
+  Calling a namespace runs its handler: on.notes.add(state, msg) runs it
+  from another handler.
+
+RUNNING
+  A handler gets (state, msg) and returns nothing. state is read-only, and
+  state.write() is how a handler changes it (see state). msg is a table:
+  msg.type is the message's name, and the rest is what it carries.
+
+  A widget's on is a message's name, or a table with a type (see ui). Its
+  handler gets that table's fields, and what the holder chose as
+  msg.value. The names a page's widgets send are checked when it's drawn:
+  one with no handler crashes the app at its first draw, not at its first
+  press.
+
+  A system message with no handler is ignored. One of the app's own with
+  no handler, such as a timer an older version set, is dropped, and the
+  app's log says so; when it was an effect's answer, the app hears
+  app.failed instead.
+
+CRASHES
+  A handler that throws crashes the app, and so does one that yields, or
+  runs too long without returning. The phone shows the error, where it
+  was and the app's last log lines; Settings has the whole log. The next
+  message starts the app afresh, and app.start's reason is "crash".
+
+BACK AND KEYS
+  Back, pressed while the app is on screen, sends it app.back. A handler
+  that calls phone.consume() keeps the app open, to go up a page, say;
+  otherwise it closes. phone.consume() works only in an app.back handler.
+
+  app.key comes for each key pressed while the app is on screen and no
+  input has the focus: msg.char is the character typed, msg.code LWJGL's
+  key code, and msg.shift whether Shift was down. Each key is a round, so
+  what it does shows a tick or two later.
+
+SEE ALSO
+  state, messages, ui, net

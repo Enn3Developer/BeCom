@@ -1,0 +1,171 @@
+NAME
+  ui - widgets: the page, its layout, what it shows and what's pressed
+
+SYNOPSIS
+  function app.view(state)
+    return ui.page {
+      title = "Settings",
+      ui.toggle { text = "Sound", value = state.sound, on = "x.sound" },
+      ui.text { text = "Saved", tone = "good" },
+      foot = { ui.button { text = "Done", style = "go", on = "x.done" } },
+    }
+  end
+
+DESCRIPTION
+  view returns a page of widgets, made with the ui constructors. Each takes
+  a table, or one text for a widget with a text: ui.text "Hi" is ui.text {
+  text = "Hi" }. A widget that holds others takes them in its table, in
+  order, among its fields.
+
+  A field a widget hasn't got, a value of the wrong kind, or one that isn't
+  among its choices throws, at the line that made it. The phone checks the
+  page again before it's drawn, and that check is the one that counts.
+  There's no drawing of your own: what these widgets can't lay out is a
+  missing widget, for BeCom to add.
+
+  Below, the fields before [ are required, those after it aren't, and ...
+  is the widgets it holds. Every widget also takes key.
+
+FIELDS
+  text      What it says: text, or a number. Past 256 characters it's cut,
+            with a "…".
+  value     Its state: whether a toggle is on, what a field holds.
+  on        The message it sends: a name, "notes.add", or a table with a
+            type, { type = "list.pick", n = 3 }, copied as given. Its
+            handler gets what the holder chose as msg.value: true or false
+            from a toggle; the text from an input, or a number from a
+            "number" one; the number from a slider or a stepper; the
+            option's key from a choice or tabs; the page from a pager.
+            A button, link, entry, control or menu item adds nothing.
+  enabled   false dims it, and it can't be pressed.
+  key       Names it across pages: 1 to 32 characters, each once in a
+            page. A widget that can be pressed needs one inside a list.
+            A press on a page drawn since is still delivered when its
+            widget's key is there; without a key, it's dropped.
+  tone      plain, dim, good, info, warn, bad, or accent: the app's own.
+  style     plain, go, warn, danger, on, flat or key.
+  glyph     One of BeCom's: phone, contacts, recent, signal, settings,
+            store, app, add, camera, rear, cross, back, network, notify,
+            missed, incoming, outgoing, block.
+  level     A signal level: 0 none, 1 low, 2 medium, 3 high, 4 max.
+
+  Fields that are fractions (a bar's value, a button's progress) are 0 to
+  1. Counts (rows, columns, gap, size) are whole numbers.
+
+  Widgets show what the app drew. A toggle pressed, a choice picked, a
+  slider dragged sends its message, and changes when the handler stores
+  the new value and the next page shows it. An input is the one exception:
+  what's typed stays on the phone until Enter sends it.
+
+THE PAGE
+  ui.page {... [, title, bar, tone, foot]}
+      What view returns. title is in the title bar, on the app's accent,
+      and bar = false drops the bar. tone tints the whole page. foot is a
+      list of widgets pinned to the bottom. view may return a plain list of
+      widgets instead: a page with the app's name as its title.
+
+LAYOUT
+  ui.row {... [, gap]}
+      Its widgets side by side. What has a width of its own (text, a badge)
+      gets it, and what stretches (buttons, fields, rows) shares the rest.
+  ui.column {...}
+      Its widgets one under another, for columns in a row.
+  ui.grid {... [, columns]}
+      Its widgets in a grid, a row at a time.
+  ui.section {... [, text]}
+      A heading in small capitals, and the rows under it.
+  ui.list {... [, rows, paged]}
+      Rows that scroll; rows is how many show. paged = true turns pages
+      instead, with a "1 / 3" under them, and the wheel turns them. Both
+      happen on the phone, with no round.
+  ui.divider {}
+      A line.
+  ui.space {[size]}
+      Empty space.
+
+  The page is a column. Rows, columns, grids and sections nest 4 deep, a
+  list can't be in a list, and a page has at most 512 widgets.
+
+SHOWING
+  ui.heading {text}
+      A title.
+  ui.text {text [, tone, small, align]}
+      Text that wraps; align is left, center or right.
+  ui.big {text [, sub, tone]}
+      Big text, and small text on its baseline: "85%" and "of 744k EU".
+  ui.value {text [, value, tone]}
+      A row: its text, and a grey value on the right.
+  ui.badge {[text, tone, glyph]}
+      A small coloured chip.
+  ui.progress {[text, value, tone]}
+      A bar.
+  ui.share {text [, image, value, label, tone]}
+      A row with a bar: an icon (rows, as ui.image's), a name, the bar, and
+      label on the right, as the Battery page's uses.
+  ui.meter {[text, value, tone]}
+      An upright gauge, as for energy or a fluid.
+  ui.bars {level [, big, word]}
+      Signal bars in the level's colour; word puts its name over them.
+  ui.chart {values [, kind, min, max, tone]}
+      Up to 64 numbers, as a line or as bars: kind "line" or "bar".
+  ui.item {item [, text, value]}
+      An item's icon, its name or text, and a count. item is "modid:name"
+      or "modid:name:meta".
+  ui.face {player [, text]}
+      A player's head, by their name.
+  ui.image {rows [, scale, tone]}
+      Pixel art: 1 to 32 rows of up to 32 colour codes, as an icon's (see
+      manifest), all as long as the first, and # for the tone.
+  ui.appicon {app [, size]}
+      An app's icon on its accent, by its id: size small, medium or large.
+  ui.time {at [, style]}
+      A moment, kept current: "now", "5 min ago", or a clock time for
+      style "clock". at is in milliseconds, as history's and notices'
+      times are.
+  ui.duration {minutes}
+      How long: "2 h 35 min", "39 min", or "for ever" for one below 0.
+  ui.display {[text, cursor]}
+      A number as the dialer shows it: big digits, and a cursor.
+  ui.video {}
+      The call's video. It needs the calls use.
+
+PRESSING
+  ui.button {on [, text, style, glyph, progress, enabled]}
+      A button. progress fills it as a bar, as a download's does.
+  ui.link {text, on [, enabled]}
+      Text that lights up under the mouse.
+  ui.entry {text [, player, chip, item, app, glyph, bars, inline, sub,
+            sub_tone, chevron, count, badge, action, on, menu, padded,
+            enabled]}
+      The boards' row. Before its text, one of: a player's face, a chip
+      (short text, as TEL), an item, an app's icon, a glyph, or bars (a
+      level). inline is smaller grey text after the text, and sub a grey
+      line under it, which wraps twice, coloured by sub_tone. After it: a
+      chevron, with a count before it; a badge, {text = ... [, tone]}; or
+      an action, {glyph = ..., on = ...}, a round button. on is sent by a
+      tap, and menu, up to 8 {text = ..., on = ... [, tone]}, opens with
+      a right click. padded makes the row taller.
+  ui.toggle {text, on [, sub, value, padded, enabled]}
+      A row with a switch on its right.
+  ui.control {glyph, on [, text, value, style, large, keys, enabled]}
+      A square with a glyph and its name under it, lit while value is
+      true, as the call's buttons. large is the incoming call's Answer
+      and Decline, with keys, up to 3 names, drawn as key caps under it.
+  ui.input {on [, value, hint, kind, enabled]}
+      A text field: kind "text", "number" or "search". Enter sends it.
+  ui.slider {min, max, on [, text, value, step, enabled]}
+      A number in a range, step at a time.
+  ui.stepper {min, max, on [, text, value, step, enabled]}
+      The same as − value +.
+  ui.choice {options, on [, value, columns, enabled]}
+      One of a few. options is a list of up to 16 {key = ..., text = ...}
+      and value the chosen key; columns lays them out as a grid.
+  ui.tabs {options, on [, value, enabled]}
+      A strip of tabs, as options. The app draws the chosen one's page
+      under it.
+  ui.pager {pages, on [, page, enabled]}
+      "1 / 3", for pages the app fetches itself, with buttons back and
+      on: it sends the page asked for, from 1.
+
+SEE ALSO
+  state, handlers, hud, examples

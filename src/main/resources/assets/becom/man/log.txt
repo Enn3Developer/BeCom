@@ -1,0 +1,25 @@
+NAME
+  log - an app's log, and print
+
+SYNOPSIS
+  log.debug(...)   log.info(...)   log.warn(...)   log.error(...)
+  print(...)
+
+DESCRIPTION
+  An app writes to its log as Lua's print writes: its arguments as text,
+  joined by spaces. print is log.info. A line keeps 128 characters.
+
+  The phone keeps the last ${appLogLines} lines of each app's log, through fresh
+  starts and crashes, which is when they're wanted. They show with their
+  time and level: the last few on the crash screen, and all of them on
+  the app's Log page in Settings. A Settings app reads them with apps.log
+  (see system).
+
+  The phone adds lines of its own: a message dropped for want of a
+  handler, files that never loaded, a crash's trace, an app stopped for
+  memory, a round that ran slow.
+
+  Logging takes a little of the app's time, and no ticks.
+
+SEE ALSO
+  handlers, system

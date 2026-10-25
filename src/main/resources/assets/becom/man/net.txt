@@ -1,0 +1,79 @@
+NAME
+  net - messages between apps, phones and computers
+
+SYNOPSIS
+  phone.send(name, data [, result])        to an app on this phone
+  net.send(to, name, data [, result])      over the network
+  net.speed(to, result)
+  net.storeSpeed(result)
+
+DESCRIPTION
+  Apps message each other by name. A message's name starts with the id of
+  the app it's for, and the rest is the handler's path in that app's
+  inbox (see handlers):
+
+    phone.send("maps.pin.add", {x, z})      this phone's maps app,
+                                            inbox.phone.pin.add
+    net.send(1234, "chat.say", "hello")     phone 1234's chat app,
+                                            inbox.remote.say
+    net.send(msg.from, "chat.say", "back")  whoever sent msg
+
+  The receiver's msg has the name as msg.type, what was sent as msg.data,
+  and who sent it as msg.from: {number = 4321, kind = "phone", app =
+  "chat"}, or kind "computer" and no app from a computer.
+
+  phone.send stays on the phone, and needs no use. Reply to it with
+  phone.send: a net.send to msg.from would go over the network, into the
+  sender's inbox.remote. net.send needs net at both ends. Any app can
+  message any app, on any phone, Lua or Java, and any computer.
+
+  to is a number, or an address such as msg.from. data is any plain data,
+  up to ${appMessageKB} KB, packed as it's sent: what the app changes afterwards
+  doesn't change what went. A name that isn't one, or data too big or not
+  plain, throws.
+
+ANSWERS
+  The app a message is for answers it, so its sender knows how it went.
+  The result message comes back with ok = true once the receiver's
+  handler ran, or with ok = false and a reason:
+    - from the sender's end, at once: denied, net is off; no_signal;
+      no_such_number; unreachable, a desk phone, which takes no data;
+      busy, the path is full of calls, or more than a minute of the
+      sender's data is on its way;
+    - from the receiver: no_such_app, the phone hasn't got it; unhandled,
+      no handler at that path; refused, net is off there; crashed, its
+      handler threw; bad_data, a Java app's types didn't take it;
+    - timeout: no answer within ${appAckSeconds} seconds. That means unknown, not
+      lost: a sleeping phone may still take it later. A receiver that
+      minds getting one twice tells them apart by their data.
+  A phone.send is answered the next round, the same way. Without a result
+  message, only failures come back, as app.failed.
+
+HOW FAST
+  Data travels as a call does, along a path both ends reach, at the
+  slower end's rate: ${radioRateLow}, ${radioRateMedium}, ${radioRateHigh} or ${radioRateMax} KB/s by radio from Low to Max,
+  or the cable's on a bus. Calls come first on every link, and data takes
+  what they leave. A sender's messages go one after another, at that rate.
+
+  net.speed(to, result) asks how fast a send to that number would go now.
+  Its answer adds kbps, the rate, and level, the route's signal, 0 to 4: n
+  bytes take about n / (kbps * 1024) seconds. It's a reading of the
+  moment, not a promise, and it fails as a send would. net.storeSpeed is
+  the same for a download from the App Store: its answer adds kbps, level,
+  and mirror, the number of the App Store Mirror that serves fastest, or
+  it fails with no_mirror. Both need net, and send nothing.
+
+ASLEEP
+  A phone sleeps when nothing needs it, and messages for its apps wait
+  for it. An app with the background use wakes it for them, at most once
+  in ${appWakeSeconds} seconds, and the phone stays awake ${appAwakeSeconds} seconds after. Messages
+  for an app without background wait until the phone wakes for something
+  else, and their senders probably hear timeout.
+
+COMPUTERS
+  A computer gets every message sent to its number, and takes them with
+  becom.receive(): taking one is its answer, ok. One it never takes times
+  out. See card.
+
+SEE ALSO
+  handlers, uses, reasons, card

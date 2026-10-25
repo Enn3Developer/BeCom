@@ -1,0 +1,89 @@
+NAME
+  examples - Notes and Chat, two whole apps
+
+NOTES
+  The tools disk has Notes, in apps/notes.lua: a note kept on the phone,
+  a counter, and a question before it clears them. Read it with edit, or
+  install it as it is:
+
+    becom install /mnt/<disk>/apps/notes.lua <number>
+
+  It shows most of what an app does:
+    - app.start fills the state from storage, so the note outlasts
+      updates and crashes;
+    - the input sends notes.edit with what was typed, and its handler
+      stores it in the state and saves it;
+    - Clear asks first, with phone.confirm, and on.notes.clear acts only
+      on yes: with no write(), a no draws nothing;
+    - inbox.remote.set takes notes from other phones and computers, with
+      the net use, and notifies:
+        becom send <number> notes.set Hello
+
+CHAT
+  Chat talks to Chat on another phone. Type its number in the first
+  field, and lines in the last.
+
+    local app = becom.app {
+      api = 1, id = "chat", name = "Chat",
+      uses = { "net", "notify", "background" },
+    }
+    local on, inbox = app.on, app.inbox
+
+    local function push(s, line)
+      table.insert(s.lines, line)
+      if #s.lines > 20 then table.remove(s.lines, 1) end
+    end
+
+    function on.app.start(state)
+      state.write().lines = {}
+    end
+
+    function on.chat.to(state, msg) state.write().to = msg.value end
+
+    function on.chat.say(state, msg)
+      if not state.to then return end
+      push(state.write(), "me: " .. msg.value)
+      net.send(state.to, "chat.say", msg.value, "chat.sent")
+    end
+
+    function on.chat.sent(state, msg)
+      if msg.ok then return end
+      push(state.write(), "! not delivered: " .. msg.reason)
+    end
+
+    function inbox.remote.say(state, msg)
+      local s = state.write()
+      push(s, msg.from.number .. ": " .. tostring(msg.data))
+      s.to = s.to or msg.from.number
+      phone.notify(tostring(msg.from.number),
+        "Chat from " .. msg.from.number, tostring(msg.data))
+    end
+
+    function app.view(state)
+      local rows = {}
+      for i, line in ipairs(state.lines) do
+        rows[i] = ui.text { text = line }
+      end
+      return ui.page {
+        title = "Chat",
+        ui.input { value = state.to and tostring(state.to) or "",
+                   hint = "Number", kind = "number", on = "chat.to" },
+        ui.list(rows),
+        ui.input { hint = "Say something", on = "chat.say" },
+      }
+    end
+
+    return app
+
+  - on.chat.sent hears every send's answer, and draws only when one
+    failed: an ok needs no write().
+  - Its list's rows are text, which isn't pressed, so they need no key;
+    entries would.
+  - background lets a message wake the phone. Without it, messages wait
+    until the phone is next awake, and their senders probably hear
+    timeout.
+  - Its lines are only in its state, so an update or a crash empties
+    them. An app that should keep them writes them to storage.
+
+SEE ALSO
+  intro, ui, net, state

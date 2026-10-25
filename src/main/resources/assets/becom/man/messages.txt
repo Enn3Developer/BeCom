@@ -1,0 +1,72 @@
+NAME
+  messages - every message the system sends apps, and what it carries
+
+DESCRIPTION
+  The system's messages come into the on tree, in namespaces of the
+  system's own. An app handles those it cares about; the rest are ignored.
+  Each is msg, with msg.type its name and the fields below. Those marked
+  with a use come only to apps that have it (see uses); the others come to
+  every app.
+
+THE APP
+  app.start {reason}
+      The app starts afresh. reason: "install", "update", "crash",
+      "evicted" or "boot" (see state).
+  app.open {notice}
+      The holder brought the app on screen. notice is the key of the
+      notification they tapped to open it, if they did (see phone).
+  app.close
+      It left the screen.
+  app.back
+      Back was pressed while it's on screen (see handlers).
+  app.key {char, code, shift}
+      A key was pressed while it's on screen, and no input has the focus.
+  app.failed {effect, reason}
+      An effect that named no answer failed: effect is its name, such as
+      "net.send", and reason why (see reasons).
+  app.allowed {use, on}
+      One of its uses was switched or granted: use is its word, and on
+      true or false (see uses).
+
+THE PHONE
+  phone.signal {level, name}
+      The phone's signal changed: level 0 to 4, and its name, "none",
+      "low", "medium", "high" or "max".
+
+THE ME NETWORK                                              needs me
+  me.connected {network}
+      The phone came into its ME network's range: network is its name.
+  me.disconnected {reason}
+      It left the range ("out_of_range"), or the network lost its power
+      ("no_power").
+  me.job {job, state, target, amount}
+      A crafting job the app started is "done" or "cancelled" (see me).
+
+THE CALL
+  calls.incoming {number, name}                       the call app
+      A call rings the phone: number is the phone calling, and name who's
+      on it.
+  calls.changed                                       needs calls
+      The call's state, its people, their levels or its video changed.
+  calls.key {sneak}                                   the call app
+      The holder pressed the Phone key while a call rings or runs: sneak
+      is whether they sneaked as they did (see system).
+
+THE REST
+  contacts.changed                                    needs contacts
+      The holder's contacts changed: who's in reach moved.
+  history.changed                                     needs history
+      A call went into the history, or missed calls were seen.
+  settings.changed                                    needs settings
+      A switch, the call app or the blocked list changed.
+  apps.changed                                        needs apps
+      An app was installed, updated, uninstalled or switched.
+  store.changed {downloading, progress}               needs store
+      A download moved on, or an install finished: downloading is the id
+      of the app coming down, while one does, and progress 0 to 1.
+
+  mod is the system's namespace too, with no messages: a service answers
+  in the app's own message (see mod).
+
+SEE ALSO
+  handlers, uses, system

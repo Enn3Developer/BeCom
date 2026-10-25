@@ -1,0 +1,105 @@
+NAME
+  manifest - becom.app: an app's name, what it may do, and its files
+
+SYNOPSIS
+  local app = becom.app {
+    api = 1, id = "notes", name = "Notes", version = "2.0",
+    about = "A note kept on the phone.", accent = 0x2a6aaa,
+    uses = { "storage", "notify" },
+    icon = { "........", "..aaaa..", ".a....a.", ".a.ff.a.",
+             ".a....a.", ".a.ff.a.", "..aaaa..", "........" },
+  }
+  ...
+  return app
+
+DESCRIPTION
+  The manifest is the first statement of an app's main.lua, and the file
+  ends with return app. The server reads the manifest without running the
+  app, for the install prompt and the App Store, so it's written out
+  plainly: text in quotes, numbers (0x hex too), true and false, and tables
+  of those. No variables, calls, sums or joined text: anything else refuses
+  the install, naming the line. The app sees the same table, read-only, as
+  app.manifest.
+
+FIELDS
+  api       Required, and 1.
+  id        Required: 1 to 32 of a-z, 0-9 and _, the same in every version.
+            It may not start with becom_, which is for BeCom's own apps, nor
+            be one of the system's namespaces: app, phone, me, mod, calls,
+            contacts, history, settings, apps, store.
+  name      Required: 1 to 32 characters, shown under the app's tile.
+  version   Up to 16 characters; "1.0" when it's left out.
+  about     Up to 256 characters, for the App Store and Settings.
+  accent    The colour behind the app's icon and its title bar, 0x000000
+            to 0xffffff.
+  uses      What the app may do beyond its screen, as words: see uses. An
+            app that doesn't say gets none of it, and an unknown word
+            refuses the install.
+  icon      8 rows of 8 characters, each a Minecraft colour code: 1 dark
+            blue, 2 dark green, 3 dark aqua, 4 dark red, 5 dark purple,
+            6 gold, 7 grey, 8 dark grey, 9 blue, a green, b aqua, c red,
+            d light purple, e yellow, f white; . or 0 for none.
+
+  Any other field refuses the install.
+
+FILES
+  An app is one .lua file, or a folder: main.lua, and the modules it pulls
+  in with require. becom install and becom publish take either, and one
+  file is installed as main.lua.
+
+    chat/
+      main.lua          the manifest, then require the rest
+      history.lua       a module
+      ui/compose.lua    require("ui.compose")
+
+  require(name) runs the module once, with the app and its name as its
+  arguments (local app = ... at its top), and returns what it returned, or
+  true. Modules require each other the same way. It finds only the app's
+  own files: any other name throws.
+
+  Everything loads before the app starts: main.lua runs, every module it
+  requires runs, and theirs. Only then does the app hear app.start. So:
+    - handlers, app.view and app.hud are defined while the app loads, in
+      any of its files; defining one later throws;
+    - a require after that returns what's loaded, and throws for a module
+      that never was: "require at load time: ui.settings";
+    - the same handler defined in two files throws, naming both;
+    - a require cycle throws: "require cycle: net → history → net";
+    - only main.lua calls becom.app.
+  A file nothing requires never runs, and the app's log says "loaded 3 of
+  4 files".
+
+  All of an app's files share its globals: ui, net, phone and the rest, and
+  any global one of them sets. Keep things in locals and module returns.
+  Errors name the file: chat/net.lua:7: attempt to index a nil value.
+
+  A file's name is up to three names deep, each of a-z, 0-9 and _, joined
+  by / and ending in .lua: main.lua, net.lua, ui/compose.lua or
+  ui/pages/home.lua. Nothing but Lua goes in an app: data it ships is a
+  table in a module. An app has at most ${appFiles} files, and ${appSourceKB} KB of
+  them in all.
+
+SIZE
+  An app weighs its files, all together. A download from the App Store
+  takes that long at the route's rate; an install from a computer takes no
+  time. An installed app takes its weight of the phone's ${phoneStorageKB} KB, which
+  the apps' files share too, and an install that doesn't fit is refused
+  with full. A phone holds ${appsPerPhone} apps. BeCom's own apps take no room on
+  a phone that isn't rooted.
+
+INSTALLING AND UPDATING
+  becom install offers an app to a phone (see becom). Its holder sees what
+  it is, who sent it, from where and what it may do, and has ${appOfferSeconds} seconds
+  to accept it. The app's author is the player nearest the computer,
+  within ${appAuthorReach} blocks. becom publish puts an app in the App Store under
+  the name of the player nearest the computer, once they accept on their
+  phone.
+
+  An app with the id of one the phone has, and the same author, updates
+  it; one by someone else is refused, until the old one is uninstalled. An
+  update replaces every file, so a file the new version leaves out is
+  gone. It keeps the app's storage, timers, watches, log and
+  notifications, and starts the app afresh (see state).
+
+SEE ALSO
+  uses, handlers, state, becom

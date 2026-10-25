@@ -1,0 +1,37 @@
+NAME
+  mod - calling mods' services
+
+SYNOPSIS
+  mod.call(name, data [, result])
+
+DESCRIPTION
+  No app can look at the world. A mod that wants its machines on phones
+  offers services instead, which run on the server and may look: a
+  reactor's heat, a machine's queue. An app calls one by its name,
+  "<modid>.<name>", with any plain data, and the answer comes back as the
+  app's own message:
+
+    mod.call("examplemod.reactor", { id = 42 }, "reactor.status")
+
+    function on.reactor.status(state, msg)
+      if msg.ok then state.write().heat = msg.data.heat end
+    end
+
+  The answer adds data, what the service answered. It fails with the
+  reason the service gave, or with one of:
+    unhandled   no service has that name;
+    busy        the app has 64 calls waiting;
+    crashed     the service threw, or answered nothing.
+  A name that isn't one throws.
+
+  A service knows who calls it: the phone's number, the app's id, its
+  holder, and whether they may manage the phone. It decides for itself
+  whom to answer. What a mod's services are called and take is the mod's
+  to say.
+
+  A mod may also post into an app unasked: "the reactor is hot". That
+  comes into the app's inbox.phone, from {number, kind = "phone"} and no
+  app.
+
+SEE ALSO
+  net, handlers, reasons

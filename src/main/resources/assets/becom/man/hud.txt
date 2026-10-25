@@ -1,0 +1,66 @@
+NAME
+  hud - drawing on the holder's HUD
+
+SYNOPSIS
+  function app.hud(state)
+    if not state.ringing then return nil end
+    return {
+      ui.hud { anchor = "corner", border = "good",
+        ui.row { ui.text { text = state.ringing .. " is calling" } },
+        ui.row { ui.keycap { bind = "phone" },
+                 ui.text { text = "Answer", tone = "good" } },
+      },
+    }
+  end
+
+DESCRIPTION
+  An app with the hud use may draw panels on its holder's screen, over
+  the game, with app.hud(state). It runs as view does, whenever the
+  state changed (see state), on screen or not, and returns a list of
+  panels, or nil for none. The holder can switch an app's HUD off, as any
+  use.
+
+  A panel is sent when it changes, and stays on the holder's screen until
+  the app returns another: the phone needn't stay awake to show it, and it
+  costs no battery. The HUD hides behind any open screen but chat, and
+  with F1, as Minecraft's own does.
+
+PANELS
+  ui.hud {... [, anchor, when, border]}
+      A panel, and the widgets in it.
+
+      anchor is where it goes:
+        top_left, top_right, bottom_left, bottom_right
+                      a corner of the screen;
+        corner        the corner the phone's video_corner setting names,
+                      the default (see system);
+        hotbar_right  beside the hotbar, past the phone's signal bars,
+                      stacking to the right;
+        hotbar_above  above the health and armour, centred, stacking up.
+      when is "carried", the default, for while the phone is anywhere on
+      the player, or "held", for only while it's in hand.
+      border is a tone for the panel's edge, plain (grey) by default, or
+      "none" for no box at all.
+
+  Panels at one anchor stack away from it: the call app's first, then the
+  other apps' in the order they were installed, each app's in the order
+  it returned them. At most ${hudPanels} show at each anchor; the rest wait. A held
+  panel takes no place while the phone isn't in hand.
+
+  Only one phone draws: the first the player carries, looking through the
+  hotbar, then the inventory, then the bauble slots. Being held or in a
+  call doesn't move a phone up that order.
+
+WIDGETS
+  A panel holds row, column, text, value, badge, progress, bars, item,
+  face and image (see ui), video if the app has the calls use, and:
+
+  ui.keycap {bind}
+      A key cap that shows the player's own key for bind: "phone", BeCom's
+      Phone key, or "sneak".
+
+  Anything else in a panel throws. The HUD takes no clicks: keys reach
+  apps as calls.key, for the call app.
+
+SEE ALSO
+  ui, state, uses, system

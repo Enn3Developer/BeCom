@@ -271,6 +271,21 @@ public record Tunables(
         return value;
     }
 
+    /** One value as these tunables have it, by its name. */
+    public Object valueOf(String name) {
+        try {
+            for (java.lang.reflect.RecordComponent c : Tunables.class.getRecordComponents()) {
+                if (c.getName()
+                    .equals(name))
+                    return c.getAccessor()
+                        .invoke(this);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        throw new IllegalArgumentException("No tunable named " + name);
+    }
+
     /**
      * Refuses values that would crash the server at start or make it do something every tick, naming the config key.
      *

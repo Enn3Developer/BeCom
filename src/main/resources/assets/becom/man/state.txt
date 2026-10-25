@@ -1,0 +1,81 @@
+NAME
+  state - read-only state, state.write(), and when the page is drawn
+
+SYNOPSIS
+  function on.notes.add(state)
+    local s = state.write()
+    s.count = s.count + 1
+  end
+
+  function app.view(state)
+    return ui.page { ui.value { text = "Count", value = state.count } }
+  end
+
+DESCRIPTION
+  An app's state is a table, {} when the app starts. Its handlers, its
+  view and its hud get it read-only: reading works at any depth, and any
+  write to it, or to a table in it, throws "state is read-only; use
+  state.write()". table.insert and table.remove throw too.
+
+  state.write() returns the state writable, and marks it changed. Calling
+  it is the change: the phone doesn't compare values, so writing the same
+  value still draws again, and a handler that changes nothing shouldn't
+  call it. After the round's handlers, an app whose state changed runs:
+    - view(state), if the app is on screen;
+    - hud(state), if it has one (see hud), on screen or not.
+  However many handlers wrote, each runs once. When nothing wrote, nothing
+  runs; app.open always runs view.
+
+RULES
+  - write() works only in handlers. In view and hud it throws: they draw
+    the state, and change nothing. They can't call effects either.
+  - What write() returns, and every table read through it, is good until
+    its handler returns. Using it later throws "stale write handle".
+  - Writes through it go anywhere in the state: s.lines[#s.lines + 1] = x
+    and table.insert(s.lines, x) both work.
+  - state.write is the state's own, so no field at its top can be called
+    write.
+  - State is plain data: nil, booleans, numbers, text, and tables of
+    those, keyed by booleans, numbers or text. A function, a table with a
+    metatable, or a table that holds itself throws.
+  - The state, or a table in it, written into the state or into storage
+    goes in as the table it shows: storage.write("state", state) works.
+  - rawset on the state is the one hole in all this. Don't.
+
+  What the page doesn't show belongs in locals, upvalues and fields: the
+  phone doesn't see them, and they draw nothing. The one trap is a view
+  that reads something besides its state: when a handler changes that,
+  the page is stale until the next write(). view reads its state, and
+  nothing else.
+
+  Each read of the state goes through a proxy. A loop over a big table is
+  quicker on a local copy.
+
+WHAT LASTS
+  An app's memory is in the phone's computer. It survives the phone
+  sleeping and the server restarting: the computer is saved as it stands,
+  and the app carries on where it was. It's lost, and the app starts
+  afresh, when:
+    - the app is installed, or updated;
+    - it crashed;
+    - the phone ran short of memory, and it was the app used longest ago
+      that wasn't on screen;
+    - BeCom OS changed with a mod update, or the phone's computer couldn't
+      be saved or woken as it was.
+  A fresh start is a new state, {}, and app.start, whose msg.reason says
+  why: "install", "update", "crash", "evicted" or "boot". app.start is
+  where an app fills its state, from storage or with defaults.
+
+  storage, timer.after's timers, me.watch's watches, the log and the
+  notifications are the phone's, and survive all of that. Rooting or
+  unrooting the phone wipes them (see root).
+
+MEMORY
+  A phone's Lua apps share its computer's memory. When less than an eighth
+  of it stays free through ten rounds, the phone stops the app used
+  longest ago that isn't on screen, and so on, ten rounds apart, while
+  memory is short. An app on screen that runs the memory out alone
+  crashes with "out of memory".
+
+SEE ALSO
+  handlers, storage, ui

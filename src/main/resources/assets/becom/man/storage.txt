@@ -1,0 +1,45 @@
+NAME
+  storage - an app's files on the phone
+
+SYNOPSIS
+  storage.read(name)            value | nil | nil, "denied"
+  storage.write(name, value)    true | nil, "full" | nil, "denied"
+  storage.remove(name)          true | nil, "denied"
+  storage.list()                {names...} | nil, "denied"
+  storage.used()                bytes, free | nil, "denied"
+
+DESCRIPTION
+  What must outlast a fresh start goes in storage: the app's own files,
+  on the phone. It needs the storage use, and answers at once, with nil
+  and "denied" while the holder has it switched off.
+
+  A file holds one value of plain data, tables and all, packed and
+  unpacked for the app:
+
+    function on.app.start(state)
+      local saved = storage.read("state") or {}
+      state.write().note = saved.note or ""
+    end
+
+    function on.notes.edit(state, msg)
+      state.write().note = msg.value
+      storage.write("state", state)
+    end
+
+  read gives nil for a file that isn't there, and list the names, in
+  order. A name is up to 64 letters, digits, _, - and ., and a bad one
+  throws.
+
+  The phone's ${phoneStorageKB} KB are shared by its apps' files and the installed
+  apps themselves (see manifest). A write that doesn't fit is refused with
+  full, before anything is written. used() gives this app's bytes, and
+  the bytes the phone has free.
+
+  Files last through sleep, fresh starts, updates and restarts. They go
+  when the app is uninstalled, and when the phone is rooted or unrooted.
+
+  Reading and writing cost nothing; remove costs a tick, as the phone
+  waits on its disk.
+
+SEE ALSO
+  state, uses

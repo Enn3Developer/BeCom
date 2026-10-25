@@ -1,0 +1,47 @@
+NAME
+  reasons - the reason codes, and what each one means
+
+DESCRIPTION
+  When the world says no, an app gets a reason: as msg.reason, with ok =
+  false, in an effect's answer; as app.failed's reason; or after the nil
+  a call returns. They're the same everywhere, for Lua, Java and
+  computers. They're words to branch on, never sentences: an app that
+  shows one words it for its holder.
+
+  denied          It may not: a use it lacks or that's off, the holder's
+                  rights, AE2's security, or the server's config.
+  no_signal       No signal on the way.
+  no_number       The computer has no number yet.
+  no_such_number  No phone or computer has that number.
+  no_such_app     The phone hasn't got that app.
+  unhandled       The receiver has no handler at that path, or no
+                  service has that name.
+  refused         The receiver may not use net; or it's refused, as an
+                  answer that didn't take, a report made already.
+  bad_data        A Java app's types didn't take the data.
+  crashed         The receiver's handler threw, or a service did.
+  unreachable     That number takes nothing of the kind: a desk phone,
+                  for data; a phone that's off, for a call.
+  busy            Too much at once: data on its way, timers, questions,
+                  plans, reads, calls, a download.
+  full            No room: the phone's storage, its apps, the App Store,
+                  the blocked list.
+  not_foreground  Only while the app is on screen.
+  in_call         The phone is in a call already.
+  no_holder       Nobody holds the phone.
+  nothing         Nothing there: nothing seen, no call, no such job, no
+                  such manual page.
+  declined        The holder said no.
+  timeout         No answer in time. It means unknown, not lost.
+  invalid         What was asked isn't one: a bad name or value, an app
+                  that isn't one, an item the game hasn't got.
+  no_mirror       No App Store Mirror in reach.
+  no_me           Not a linked ME Phone, or ME card.
+  out_of_range    Out of the ME network's wireless range.
+  no_power        The ME network has no power.
+  missing         AE2 lacks what a plan needs.
+  no_cpu          No free crafting CPU is big enough.
+  expired         The plan is too old, or the network changed under it.
+
+SEE ALSO
+  net, phone, card

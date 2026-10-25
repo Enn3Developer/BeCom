@@ -96,6 +96,7 @@ con una chiave inglese, più volte, finché non diventa questo. Il suo programma
 | `becom root <numero>` | Chiede al proprietario di un telefono, sul telefono, di fargli il root, che lo cancella |
 | `becom unroot <numero>` | Chiede al proprietario di un telefono, sul telefono, di togliergli il root, che lo cancella |
 | `becom root install <id app> <numero>` | Chiede al proprietario di un telefono con il root di installarci l'app di una mod |
+| `becom man [pagina]` | Il manuale di BeCom, tutta l'API delle app e della scheda, una pagina per volta (in inglese) |
 
 Un telefono con il root si fida delle scelte del suo proprietario. Arriva senza nessuna app, nemmeno Telefono, e ogni
 app può fare ciò che fanno solo le app di BeCom (ricevere chiamate, cambiare le impostazioni del telefono, gestire le
@@ -168,4 +169,5 @@ telefono, ed è nella schermata home. Installarla di nuovo la aggiorna.
   che **Settings › Apps** mostra.
 
 `apps/notes.lua` sul disco degli strumenti è un esempio più completo: file, una domanda, e note mandate da altri
-computer.
+computer. Tutto il resto è nel manuale, in inglese: `becom man`, su un qualsiasi computer con una BeCom Card, ne
+elenca le pagine.

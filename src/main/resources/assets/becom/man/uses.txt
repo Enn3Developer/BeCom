@@ -1,0 +1,49 @@
+NAME
+  uses - what an app may do beyond its screen, and who decides
+
+SYNOPSIS
+  uses = { "net", "notify", "storage" }       in the manifest
+
+DESCRIPTION
+  An app may draw its screen and nothing more, unless its manifest says
+  so. Each word in its uses is one more thing it may do:
+
+  net          send and receive messages over the network (see net)
+  notify       notifications, with its tile's badge and the home cards
+  storage      its own files (see storage)
+  call         phone.call, while it's on screen
+  camera       phone.look, while it's on screen
+  background   wake the phone for its messages, timers and watches
+  me           the ME network an ME Phone is linked to (see me)
+  contacts     read the holder's contacts (see system)
+  history      read the call history, and mark missed calls seen
+  hud          draw on the holder's HUD (see hud)
+  calls        the call: answer, decline and hang up, add people, the
+               cameras, the video                                 root
+  settings     the phone's switches, its call app, its blocked list
+                                                                  root
+  apps         other apps: list them, switch their uses, uninstall
+               them, read their logs and battery                  root
+  store        browse, install from and report to the App Store   root
+
+  The phone lists them before it installs an app. The ordinary ones, all
+  but the root ones, start on, and the holder can switch each one off,
+  and on again, in Settings. The switches are live: the app hears
+  app.allowed {use, on} in its next round, and from then on what it may
+  not do is denied. An app can be denied a use it declared; one it
+  didn't, it never gets.
+
+  Without background, an app runs only while it's on screen, or while
+  the phone is awake for something else, and its messages, timers and
+  watches wait for that (see net).
+
+  The root uses are BeCom's own apps' on a phone that isn't rooted.
+  Another app may declare one, and installs, but there the use shows as
+  "Needs a rooted phone", and is always denied. On a rooted phone, its
+  owner grants them (see root).
+
+  The holder's rights apply as well: whatever an app may do, a teammate
+  holding someone else's phone still can't use its store (see system).
+
+SEE ALSO
+  manifest, root, system

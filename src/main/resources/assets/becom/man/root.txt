@@ -1,0 +1,61 @@
+NAME
+  root - rooting a phone, and what a rooted phone lets its apps do
+
+SYNOPSIS
+  becom root <number>
+  becom unroot <number>
+  becom root install <app id> <number>
+
+DESCRIPTION
+  A phone that isn't rooted trusts only BeCom's own apps with the root
+  uses: the call, the settings, other apps and the App Store. A rooted
+  phone trusts its owner's choices instead: any app, Lua or Java, may have
+  them, once its owner grants them. There's no list of trusted apps
+  anywhere else.
+
+ROOTING
+  becom root <number>, on a computer with a BeCom Card, asks the phone's
+  owner, on the phone, with a prompt that says it wipes everything. Only
+  the owner can answer, holding the phone. becom unroot asks the same, to
+  undo it. A server can switch rooting off (allowRoot is ${allowRoot} here):
+  then becom root is denied before anything is asked. Unrooting always
+  works.
+
+  A root or an unroot wipes the phone:
+    - every app, with its state, files, timers, watches, log and
+      notifications;
+    - the call history and the blocked list;
+    - every setting, back to its default;
+    - every grant of a root use.
+  It keeps its number, its owner, its kind, its charge and its ME link.
+
+  Rooting a rooted phone, or unrooting one that isn't, is invalid.
+
+A ROOTED PHONE
+  It comes with no apps at all, not even Phone or the App Store, and
+  everything on it is installed on purpose:
+    - becom root install <app id> <number> installs a mod's app, BeCom's
+      own included, the owner confirming on the phone: becom root install
+      becom_dialer 1234. Onto a phone that isn't rooted, it's denied;
+    - becom install installs a Lua app, as on any phone;
+    - once an App Store app is on it, the store works too.
+  BeCom's own apps are becom_dialer (Phone), becom_contacts,
+  becom_recent, becom_signal, becom_settings and becom_store.
+
+  Every install starts with its root uses off. On a rooted phone the
+  install prompt lists them as switches, each saying what it lets the app
+  do, and only the owner's answer sets them: a teammate's leaves them as
+  they were. An update turns off a root use the old version didn't have.
+  Later, an app with apps, a Settings app, switches them with apps.allow.
+
+  It takes calls only once it has a call app, which a Settings app
+  chooses (see system). Until then, calls don't ring it.
+
+  It shows it: a # in the status bar, a line in its tooltip, and
+  phone.rooted(). Unrooting brings BeCom's own apps back, freshly
+  installed. If a server switches rooting off, rooted phones stay rooted,
+  with their apps, but root uses are denied until their owners unroot
+  them.
+
+SEE ALSO
+  uses, system, becom, card

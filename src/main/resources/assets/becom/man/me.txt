@@ -1,0 +1,105 @@
+NAME
+  me - reading and crafting on an ME Phone's ME network
+
+SYNOPSIS
+  me.online()                          true, name | false, reason
+  me.items(query, result)              a page of the stock
+  me.find(what, result)                one entry
+  me.status(result)                    power, storage and crafting CPUs
+  me.plan(what, amount, result)        a crafting plan
+  me.craft(plan, result)               a plan started
+  me.jobs(result)                      the app's jobs that still run
+  me.cancel(job [, result])
+  me.watch(what, limit, msg [, key])   a message when an amount crosses
+  me.unwatch(key)
+
+DESCRIPTION
+  An ME Phone linked to an AE2 network, at the network's Security Station,
+  reaches it while it's in the range of one of its wireless access
+  points. me reads the network's stock and crafts on it, as the holder;
+  nothing moves items in or out. It needs the me use, and an app with it
+  works on every phone: on one that isn't a linked ME Phone, me is never
+  online.
+
+  me.online() is a query: true and the network's name, or false and why,
+  "no_me" (not a linked ME Phone), "out_of_range", "no_power", or
+  "denied" (no me use). The app hears me.connected and me.disconnected as
+  that changes. The rest are effects, as a network holds far too much to
+  copy into every round, and they fail with the same reasons while it's
+  not online.
+
+  AE2's security applies too. Reading needs what a wireless terminal
+  needs: the link, the range and the power. me.plan, me.craft and
+  me.cancel need the holder to have the network's CRAFT permission. Where
+  AE2 says no, the answer is denied.
+
+ENTRIES
+  An entry is {key, kind, id, meta, name, amount, craftable}. kind is
+  "item" or "fluid". id is "modid:name" for an item, "fluid:<name>" for a
+  fluid. amount is a count for items, and mB for fluids. key tells apart
+  items that differ only by NBT.
+
+  what is an entry's key, or an id: "minecraft:iron_ingot",
+  "gregtech:gt.metaitem.01:11305", "fluid:water". An id names the item
+  without NBT. A what that names nothing the game has is invalid.
+
+READING
+  me.items(query, result)
+      A page of the stock. Each of query's fields may be left out: kind,
+      "item" or "fluid"; search, text the names hold, in any case;
+      craftable, true or false; sort, "amount" (the default) or "name";
+      page, from 0, where one past the last is the last; per_page, up to
+      64, and 16 when it's left out. A field that isn't one throws. The
+      answer adds items, a list of entries, and page, pages and total.
+  me.find(what, result)
+      The answer adds entry, its amount 0 when the network has none.
+  me.status(result)
+      The answer adds network, its name; power = {stored, max, usage}, in
+      AE; storage = {items = {bytes_used, bytes_total, types_used,
+      types_total}, fluids = {...}}; and cpus, a list of {name, busy,
+      bytes, co_processors}.
+
+  Each read is of the live stock, and an app reads at most twice a
+  second: busy past that.
+
+CRAFTING
+  me.plan(what, amount, result)
+      Asks AE2 how to craft amount of what. The answer comes once AE2 has
+      worked it out, and adds plan = {id, target, amount, bytes, missing,
+      uses}: target is the entry it makes, and missing and uses lists of
+      {entry, amount}. A plan with anything missing can't start. A what
+      AE2 can't plan at all fails with missing, and one it hasn't planned
+      in 60 seconds with timeout. An app has one plan in the works at a
+      time, and busy past that.
+  me.craft(plan, result)
+      Starts a plan, by its id or the plan itself, on a free CPU big
+      enough for it. The answer adds job. It fails with missing, no_cpu,
+      or expired: the plan is more than 60 seconds old, or the network
+      changed under it.
+  me.jobs(result)
+      The answer adds jobs: the app's that still run, as {job, target,
+      amount, progress}, progress 0 to 1.
+  me.cancel(job [, result])
+      Cancels one; nothing when it isn't the app's, or has ended.
+
+  The app hears me.job as its jobs end. Jobs started from a terminal are
+  no app's. A job carries on through a server restart, but no app hears
+  of it after one.
+
+WATCHES
+  me.watch(what, limit, msg [, key])
+      Sends the app msg, with entry added, when the amount of what
+      crosses limit, {below = n} or {above = n}: once as it crosses, and
+      again only after it was back. It starts armed, so one set past its
+      limit fires at the first check. A key replaces the app's watch under
+      it.
+  me.unwatch(key)
+      Takes it away.
+
+  The phone checks watches every ${meWatchSeconds} seconds, while it's in range. A
+  watch is kept as a timer.after is, through sleep and fresh starts, and
+  with background, one firing wakes the phone, as data does. An app has
+  at most ${meWatches} watches, and one past that throws.
+
+SEE ALSO
+  uses, messages, card

@@ -7,6 +7,7 @@
 --   becom root <number>                   root a phone, which wipes it; its owner confirms on it
 --   becom unroot <number>                 unroot a phone, which wipes it; its owner confirms on it
 --   becom root install <app id> <number>  install a mod's app on a rooted phone; its owner confirms on it
+--   becom man [page]                      BeCom's manual, from the card: its pages, or one of them
 -- An app is a folder with a main.lua and the files it requires, or one .lua file.
 local component = require("component")
 local event = require("event")
@@ -130,6 +131,16 @@ elseif command == "send" and tonumber(args[2]) and args[3] and args[4] then
   local ok, why = answer("becom_sent", request)
   if ok == nil then return end
   print(ok and "Delivered." or ("Not delivered: " .. tostring(why)))
+elseif command == "man" then
+  local text = becom.man(args[2])
+  if not text then fail("No page " .. args[2] .. ". becom man lists them.") end
+  -- Paged as OpenOS's man pages a file.
+  local path = os.tmpname()
+  local file = assert(io.open(path, "w"))
+  file:write(text)
+  file:close()
+  os.execute((os.getenv("PAGER") or "less") .. " " .. path)
+  filesystem.remove(path)
 elseif command == "listen" then
   print("Listening. Ctrl+C stops.")
   while true do
@@ -154,4 +165,5 @@ else
   print("  becom root <phone number>")
   print("  becom unroot <phone number>")
   print("  becom root install <app id> <phone number>")
+  print("  becom man [page]")
 end

@@ -92,6 +92,7 @@ again, until it turns into this one. Its `becom` program does the common jobs:
 | `becom root <number>` | Asks a phone's owner, on it, to root it, which wipes it |
 | `becom unroot <number>` | Asks a phone's owner, on it, to unroot it, which wipes it |
 | `becom root install <app id> <number>` | Asks a rooted phone's owner, on it, to install a mod's app |
+| `becom man [page]` | BeCom's manual, the whole app API and the card's, a page at a time |
 
 A rooted phone trusts its owner's choices. It comes with no apps at all, not even Phone, and any app on it may do what
 only BeCom's own apps can (take calls, change the phone's settings, manage other apps, use the App Store) once its owner
@@ -159,3 +160,4 @@ phone, and it's on the home screen. Installing it again updates it.
   **Settings › Apps** shows.
 
 The tools disk's `apps/notes.lua` is a fuller example: files, a question, and notes sent from other computers.
+Everything else is in the manual: `becom man` on any computer with a BeCom Card lists its pages.

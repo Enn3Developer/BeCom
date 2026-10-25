@@ -1,0 +1,119 @@
+NAME
+  card - the BeCom Card's becom component, for programs on computers
+
+SYNOPSIS
+  local becom = require("component").becom
+
+  becom.number()   becom.signal()   becom.wired()   becom.man([page])
+  becom.send(to, name [, data])   becom.receive()
+  becom.speed(to)   becom.storeSpeed()
+  becom.install(to, app)   becom.publish(app)
+  becom.root(to)   becom.unroot(to)   becom.rootInstall(to, id)
+
+DESCRIPTION
+  A BeCom Card gives a computer a number, and the becom component. The
+  Radio card has the signal a Mobile Phone would have where the computer
+  stands; the Wired card joins the bus its computer's cable is on, at Max;
+  the ME card joins the ME network it's linked to, while the computer is
+  in that network's range. Apps send a computer messages by its number,
+  and it sends them messages, but it takes no calls.
+
+  Its calls answer at once, as a component's do, each costing a tick;
+  becom.man costs none. The world saying no is nil and a reason (see
+  reasons), and for some a sentence for a person after it: what's wrong,
+  for invalid.
+
+THE CARD
+  becom.number()
+      This computer's number, or nil, "no_number" until BeCom gives it
+      one.
+  becom.signal()
+      Its signal: the level, 0 to 4, and its name.
+  becom.wired()
+      Whether it's the Wired card.
+  becom.man([page])
+      A page of this manual, or with none the list of them; nil,
+      "nothing" for a page there isn't.
+
+MESSAGES
+  becom.send(to, name [, data])
+      Sends a message, named "<app id>.<path in its inbox.remote>", with
+      data, to a phone's app, or to a computer. It returns a request id,
+      and the verdict comes as becom_sent; or nil, and why not.
+  becom.receive()
+      The next message waiting, {type, from = {number, kind, app}, data},
+      or nil. Taking it is its answer, ok: one never taken times out at
+      its sender. At most 64 wait, and more are dropped.
+  becom.speed(to)
+      The kbps and the level a send to that number would get now (see
+      net), or nil and why not.
+  becom.storeSpeed()
+      The kbps, the level and the mirror a download from the App Store
+      would get now, or nil, "no_mirror".
+
+  A computer has no handlers: it gets every message for its number,
+  whatever its name, and looks at type itself.
+
+APPS AND ROOT
+  becom.install(to, app)
+      Offers a Lua app to a phone. app is its files, {["main.lua"] = ...,
+      ["ui/compose.lua"] = ...}, or one file's source. It returns a
+      request id, which becom_install answers; or nil, why not, and for
+      invalid what's wrong.
+  becom.publish(app)
+      Asks the player nearest the computer, on their phone, to publish an
+      app to the App Store under their name. becom_publish answers.
+  becom.root(to)
+  becom.unroot(to)
+      Asks a phone's owner, on it, to root or unroot it, which wipes it
+      (see root). becom_root answers.
+  becom.rootInstall(to, id)
+      Asks a rooted phone's owner, on it, to install a mod's app, BeCom's
+      own included. becom_install answers.
+
+THE ME CARD
+  An ME card reads and crafts on its network as an ME Phone's apps do
+  (see me), while the computer is in the network's range. For AE2's
+  security it acts as the first player to hold it after it was linked:
+  until someone has, it's denied.
+
+  becom.meOnline()                 true, the network's name | false, why
+  becom.meItems([query])           {items, page, pages, total}
+  becom.meFind(what)               the entry
+  becom.meStatus()                 the network's power, storage and CPUs
+  becom.mePlan(what, amount)       a request id; becom_me_plan says when
+                                   the plan is ready
+  becom.mePlanResult(request)      the plan
+  becom.meCraft(plan)              the job
+  becom.meJobs()                   the jobs this computer started
+  becom.meCancel(job)              true
+  becom.meWatch(what, limit, key)  true; becom_me_watch fires
+  becom.meUnwatch(key)             whether there was such a watch
+
+  They answer at once, but for plans: mePlanResult is nil, "busy" while
+  AE2 works the plan out, and nil, "nothing" once it's been taken, or for
+  a request there never was. A computer's plans and watches last while it
+  runs.
+
+SIGNALS
+  becom_message(from_number, from_app, type)
+      A message waits: becom.receive() takes it.
+  becom_sent(request, ok, reason)
+      A send's verdict (see net).
+  becom_install(request, number, result, why)
+  becom_publish(request, result, why)
+  becom_root(request, number, result)
+      The answer to an offer. result is "accepted", "declined",
+      "timeout", "denied", "full" or "invalid", and why a sentence for a
+      person, with denied, full and invalid: a program goes by result.
+  becom_me_plan(request, ok, reason)
+      A plan is ready, or failed.
+  becom_me_job(job, state)
+      A job this computer started is "done" or "cancelled".
+  becom_me_watch(key, amount)
+      A watch crossed its limit.
+  becom_me(connected, reason)
+      The ME card came into its network's range, or left it.
+
+SEE ALSO
+  becom, net, me, root

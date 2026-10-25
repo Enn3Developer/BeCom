@@ -1560,7 +1560,20 @@ becom.publish(package)             -- the same. request id | nil, code[, why]
 becom.root(to)                     -- request id | nil, code ("denied" when allowRoot is off)
 becom.unroot(to)                   -- request id | nil, code
 becom.rootInstall(to, appId)       -- a registered Java app, onto a rooted phone. request id | nil, code
+becom.man([page])                  -- a page of BeCom's manual, or with none the list of them | nil, "nothing"
 ```
+
+**The manual** is this API for the people who write apps and programs, a page a topic: `intro`, `manifest`,
+`handlers`, `state`, `messages`, `ui`, `hud`, `net`, `phone`, `timer`, `storage`, `log`, `me`, `mod`, `system`, `uses`,
+`root`, `reasons`, `card`, `becom` and `examples`.
+
+- Each page is plain text, `assets/becom/man/<page>.txt`, laid out for an 80-column screen, and opens with its NAME
+  line, `page - what it covers`, which the list of pages shows. `Manual` owns the pages and their order.
+- `${name}` in a page is the server's tunable of that name, so the limits a page gives are the server's.
+- `becom.man` is a direct callback: it costs no tick, and needs no number.
+- `ManualTest` holds it to the API: every widget with its fields, every system message, reason and use, and every
+  card callback; `manual_test.lua` every function an app calls.
+- The tools disk's `usr/man/becom` points OpenOS's own `man becom` at it.
 
 With an **ME card**, the computer gets the same ME access as an ME Phone (§6.6). It is online while the *computer* is
 in its network's wireless range, and it acts, for AE2 security, as the player who linked the card.
@@ -1618,6 +1631,7 @@ becom listen                          print messages as they arrive, until Ctrl+
 becom root <number>                   root a phone (wipes it; its owner confirms)
 becom unroot <number>                 unroot a phone (wipes it; its owner confirms)
 becom root install <app id> <number>  install a registered Java app on a rooted phone
+becom man [page]                      the manual: its pages, or one, through the pager
 ```
 
 ## 12. Reason codes

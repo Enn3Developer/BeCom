@@ -1,0 +1,37 @@
+NAME
+  timer - timer.after, timer.every and timer.cancel
+
+SYNOPSIS
+  timer.after(seconds, msg [, key])
+  timer.every(seconds, msg [, key])
+  timer.cancel(key)
+
+DESCRIPTION
+  A timer sends the app one of its own messages later. msg is a name, or a
+  table with a type, as a widget's on is (see ui), and it must have a
+  handler.
+
+  timer.after(seconds, msg [, key])
+      Once, in seconds: above 0, and at most 30 days. The phone keeps it,
+      through sleep, fresh starts and restarts. When it's due while the
+      phone sleeps, an app with background wakes the phone for it, at most
+      once in ${appWakeSeconds} seconds; an app without gets it when the phone next
+      wakes. An app has at most 64, and one past that fails with busy, as
+      app.failed.
+  timer.every(seconds, msg [, key])
+      Again and again, every seconds, and at least 0.25, while the app is
+      on screen. It's the app's own, kept in its memory: a fresh start
+      clears it.
+  timer.cancel(key)
+      Stops the timer with that key, whichever kind it is.
+
+  A key is 1 to 64 characters, and names one timer of either kind: setting
+  a key that's set replaces its timer, of either kind. A timer without a
+  key can't be stopped.
+
+  A timer.after whose message has no handler by the time it's due, after
+  an update, is dropped, and the app hears app.failed. There's no tick:
+  an app that wants one sets a timer.every.
+
+SEE ALSO
+  handlers, uses, state

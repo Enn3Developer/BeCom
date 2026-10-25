@@ -1,0 +1,154 @@
+NAME
+  system - contacts, history, calls, settings, apps and store
+
+DESCRIPTION
+  BeCom's own apps, Phone, Contacts, Recent, Signal, Settings and the App
+  Store, use nothing but this manual's API, and these are the parts of it
+  they need most. Any app may have contacts and history. calls, settings,
+  apps and store are root uses: on a phone that isn't rooted only BeCom's
+  own apps have them, and on a rooted one, the apps its owner grants them
+  to (see root). Without its use, a query gives nil, "denied", and an
+  effect fails with denied.
+
+  The holder's rights apply on top. The history, the blocked list, the
+  phone's settings, its apps and the App Store are for the phone's owner
+  and their team: to anyone else holding it, they're denied. While nobody
+  holds the phone, calls and settings fail with no_holder, and the rest
+  with denied.
+
+CONTACTS                                                needs contacts
+  contacts.list()
+      The phones the holder may call from here, as reach has it now:
+      {number, name, kind} each. name is the phone's owner, and kind
+      "mobile", "me_phone", "telephone", "videophone" or "computer".
+      contacts.changed comes as who's in reach changes.
+
+HISTORY                                                 needs history
+  history.list()
+      The calls, as {time, number, name, direction, unseen, player} each:
+      time in milliseconds; direction "outgoing", "incoming" or "missed";
+      unseen, whether it's a missed call not seen yet; player, the UUID
+      of whoever was on the other phone.
+  history.seen([result])
+      Marks the missed calls seen.
+  history.changed comes as a call goes in, or missed calls are seen.
+
+THE CALL                                                needs calls
+  calls.current()
+      The phone's call, or nil:
+        {state, other = {number, name},
+         members = {{number, name, level, ringing}...},
+         video = {capable, call, front, rear, rear_possible, active}}
+      state is "ringing_in", "ringing_out" or "connected". A call ringing
+      in shows only other, who calls. members are the call's other phones,
+      by who's on them: level is each one's signal, 0 to 4, and ringing
+      whether it rings yet. In video, capable is whether the phone has a
+      camera, call whether the call is a video call, front and rear the
+      holder's cameras, rear_possible whether a rear camera can show
+      anything (two people, on carried phones), and active whether they
+      see anyone now.
+  calls.answer([result])
+  calls.decline([result])
+  calls.hang_up([result])
+      Each fails with nothing when there's no call to answer, decline or
+      hang up.
+  calls.dial(number [, options] [, result])
+      Calls number, on screen or not; options {video = true} makes it a
+      video call. It fails with in_call while the phone is in one, busy,
+      unreachable or invalid.
+  calls.add(number [, result])
+      Adds a phone to the call that's up: nothing without one.
+  calls.cameras(front, rear [, result])
+      Switches the holder's cameras, each true or false: nothing outside
+      a call on a phone with a camera.
+  calls.changed comes whenever any of calls.current() changes.
+
+THE CALL APP
+  A phone's calls are one app's: its call app. On a phone that isn't
+  rooted, that's BeCom's Phone. On a rooted phone it's the app a Settings
+  app chose with settings.set("call_app", id), among those granted calls.
+  Until there is one, calls don't ring the phone: callers hear it's
+  unreachable, and the call goes into its history as missed.
+
+  A call ringing in brings the call app on screen, over whatever was
+  there, and it hears calls.incoming. While the call rings, Home and Back
+  go to it as app.back, and no other app opens. A call going out or
+  connecting brings it on screen too, and the screen opens on it while a
+  call rings or runs. The call app hears calls.changed wherever it is,
+  background or not.
+
+  While a call rings or runs, the Phone key goes to the call app, as
+  calls.key {sneak}. BeCom's Phone answers, declines with sneak, and
+  hangs up a call that's up. The ring and the video corner are the call
+  app's HUD (see hud).
+
+SETTINGS                                                needs settings
+  settings.get()
+      {on, silent, dnd, hidden, saver, warns, camera_key, video_corner,
+      call_app}.
+  settings.set(key, value [, result])
+      on, silent, dnd, hidden, saver, warns and camera_key are true or
+      false; video_corner is "top_left", "top_right", "bottom_left" or
+      "bottom_right"; call_app is an app's id, or "" for none, on a rooted
+      phone. Switching on is the holder's, whoever they are; the rest is
+      the owner's and their team's. A key that isn't one, or a value of
+      the wrong kind, is invalid.
+  settings.blocked()
+      The players the phone blocks: {player, name} each, player a UUID.
+  settings.block(number or player [, result])
+      Blocks the player on a contact's number, or by their UUID. It fails
+      with no_such_number for a number not among the contacts, and with
+      full when the list is.
+  settings.unblock(player [, result])
+  settings.changed comes as a switch, the call app or the list changes.
+
+APPS                                                    needs apps
+  apps.list()
+      The installed apps, as {id, name, version, author, about, accent,
+      icon, runtime, origin, where, uses, allowed, background, missing,
+      slow, woke, eu, size, files, room} each. runtime is "lua" or
+      "java"; origin "system", "store" or "computer", and where, where it
+      came from. uses are the words it declares, allowed those it may use
+      now. missing is a mod's app whose mod is gone; slow, one whose
+      rounds run long. woke and eu are today's wakes and battery; size
+      is its weight, files its files', and room what it could write yet.
+  apps.allow(id, use, on [, result])
+      Switches one of an app's uses: only one it declares, and a root use
+      only on a rooted phone, by its owner (see root).
+  apps.background(id, on [, result])
+      Lets an app that declares background run in the background, or not.
+  apps.uninstall(id [, result])
+      denied for BeCom's own, on a phone that isn't rooted.
+  apps.log(id)
+      That app's log, as {time, level, text} each; nil and "no_such_app"
+      for one the phone hasn't got.
+  apps.battery()
+      {charge, max, standby, call, charging, saving, uses, apps}: the
+      charge and the most, in EU; the minutes it lasts on standby, and in
+      a call; whether it's charging, and in battery saver; and today's
+      drain as {name, share} each, share a percent: by use (standby,
+      calls, video, screen and apps), and by app.
+  The effects fail with no_such_app for an id the phone hasn't got.
+  apps.changed comes as an app is installed, updated, uninstalled or
+  switched.
+
+THE APP STORE                                           needs store
+  store.query(tab, text, page, result)
+      tab is "popular", "new" or "installed"; text, what to look for;
+      page counts from 0. The answer adds apps, page, pages, total,
+      downloading and progress; each app is {id, name, version, author,
+      about, installs, size, installed, icon, accent, uses, days, team,
+      reported, mod}. installed is the version the phone has, or "";
+      days, how long since it was published; team, whether only its
+      author's team sees it; reported, whether the holder reported it;
+      mod, whether it's a mod's. It fails with no_mirror when no App Store
+      Mirror is in reach.
+  store.install(id [, result])
+      Downloads an app, which installs once it's all there: busy while
+      another comes down, no_mirror, no_such_app.
+  store.report(id, why [, result])
+      Reports it to the server's operators: refused once the holder has.
+  store.changed comes as a download moves on, or an install ends.
+
+SEE ALSO
+  uses, root, messages, hud
