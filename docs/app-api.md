@@ -87,8 +87,10 @@ Facts about the platform this design is built around, not preferences:
 - **`LuaRuntime`** is the OC machine and BeCom OS. OC already runs Lua off the server thread, and `becom.round`
   (§10.1) is the round.
 - **`JavaRuntime`** runs a Java app's round on a worker from a small pool (`appThreads`, default 2).
-    - One app's rounds never overlap; two apps' rounds may run in parallel.
-    - A Java app's handlers never race each other, and need no locks for anything the API gives them.
+    - One app has one round in flight at a time, whichever phone it's for: its rounds never overlap, on one phone or
+      across phones. Two apps' rounds may run in parallel.
+    - So a Java app's handlers never race each other, and need no locks for anything the API gives them, nor for the
+      fields of its `PhoneApp`, which every phone shares.
 - **One app, one runtime.** Lua and Java apps talk to each other only through the network. The host doesn't care
   which runtime is on either end.
 - **Latency:** a round trip is one tick, the same for both runtimes. A button press shows its effect on the next
@@ -138,11 +140,15 @@ Mechanics:
 
 The phone's *awake* state belongs to the host, not to the OC machine:
 
-- A phone is awake while an app is on screen, or for `appAwakeSeconds` after a wake. Wakes are throttled by
-  `appWakeSeconds`. This is today's rule.
-- While a phone is asleep, messages for its apps queue in the host, for both runtimes. An app with `background`
-  wakes the phone for them.
-- The OC machine only runs while a **Lua** app needs it. A phone woken only for a Java app never boots OC.
+- A phone is awake while an app is on screen, or for `appAwakeSeconds` after a wake, as long as its holder carries
+  it working: switched on and charged. Wakes are throttled by `appWakeSeconds`, and the battery saver allows none.
+  This is today's rule.
+- While a phone is asleep, messages for its apps queue in the host, for both runtimes, and neither runs a round. An
+  app with `background` wakes the phone for them.
+- The OC machine only runs while the phone is awake and a **Lua** app needs it: one is on screen, messages wait for
+  one, or one took messages less than `appAwakeSeconds` ago. A phone woken only for a Java app never boots OC.
+- A machine that fails to start stays down until the phone sleeps or a Lua app is opened, rather than retrying every
+  tick.
 - **Billing:**
     - Lua apps pay `phoneAppDrain` while the machine runs, split between the apps loaded on it, as today.
     - Java apps pay `appMessageEU` (config, default one tick of `phoneAppDrain`) **per handled message**, its `view`
@@ -163,6 +169,8 @@ The phone's *awake* state belongs to the host, not to the OC machine:
 - A **cold start** means a fresh load. State starts as `{}` and the app gets `app.start`, with `reason` set to
   `"install"`, `"update"`, `"crash"`, `"evicted"` or `"boot"`.
 - For a Java app, *update* means its mod's app version changed between two loads of the world.
+- A Java app's memory is the host's: its state, whether its page is drawn, and its `timer.every`s, kept in BeCom's
+  world data, where Lua's live in the machine. A cold start wipes it, as it drops a Lua app's.
 
 ### 1.5 Lua memory
 
@@ -367,11 +375,15 @@ Manifest.builder("examplemod_notes", "Notes")
 - **Java apps** appear **in the App Store**, listed under their mod's name and marked as mod apps. Holders install
   them like Lua apps, through the same permission prompt. On a rooted phone (§7.1) they can also be installed from
   a computer.
+    - The store lists them while their mod is loaded, and keeps their install counts across restarts.
+    - A mod's app takes its id from a Lua app published under it: the Lua entry goes, and the server log says so.
 - **BeCom's own apps** are preinstalled on every *unrooted* phone and can't be uninstalled there. A rooted phone has
   none (§7.1).
 - **When a mod goes away**, its installed apps stay installed but greyed out ("needs *Example Mod*"). Their state,
   storage, timers and log are kept, and uninstalling still works. When the mod comes back, so do they, with no cold
   start.
+    - Meanwhile messages for them are refused: a sender waiting for an ack hears `no_such_app`. Their timers wait for
+      the mod, and never wake the phone.
 - Every declared ordinary use is **on by default**, and the holder can switch each one off.
 
 ### 3.5 How big an app is
@@ -555,7 +567,7 @@ n = 3}`), copied as given. In Java it's a declared message, with its data bound 
 |---|-----------------------------------------------------|----------------------------------------------------------------------|---|
 |   | `button`, `entry`, `link`, `control`, a `menu` item | nothing extra                                                        |   |
 |   | `toggle`                                            | `value = true/false` (a boolean)                                     |   |
-|   | `input`                                             | `value = "<text>"`, or a number for `kind = "number"`, sent on Enter |   |
+|   | `input`                                             | `value = "<text>"`, an integer for `kind = "number"`, sent on Enter  |   |
 |   | `slider`, `stepper`                                 | `value = <number>`                                                   |   |
 |   | `choice`, `tabs`, `pager`                           | `value = <the chosen option's key, or the page>`                     |   |
 
@@ -586,7 +598,8 @@ the spelling is typed. Nothing below exists for Lua: there, the same messages an
           Codec.field("z", Codec.LONG, Pin::z));
       ```
 
-      BeCom targets Java 8 bytecode, so there are no records; a small immutable class does the job.
+      BeCom is built as modern Java bytecode (`enableModernJavaSyntax = modern`), so a record does the job:
+      `record Pin(long x, long z) {}`.
 - **State fields are `Key<T>`s**, declared once with a codec and a default:
 
   ```java
@@ -833,8 +846,11 @@ timer.cancel(key)
   with `busy`.
 - `after` is kept by the host and survives cold starts. If its message has no handler by the time it fires (after
   an app update), it is dropped and reported as `app.failed`.
-- `every` runs inside the runtime: off `pullSignal`'s timeout in Lua, on the worker's schedule in Java. It needs no
-  round per firing beyond the redraw that follows it.
+- `every` runs inside the runtime: off `pullSignal`'s timeout in Lua; in Java, the host runs the app's round when one
+  is due while it's on screen, its `every`s kept with its state (§1.4). It needs no round per firing beyond the
+  redraw that follows it.
+- Java takes a `Duration`. Whole seconds go out as an integer, as `timer.after(30, ...)` does in Lua, and anything
+  finer as a float.
 
 ### 6.5 `storage`
 
@@ -958,16 +974,10 @@ server thread:
 
 ```java
 // The mod, at init. The handler runs on the SERVER thread, and may look at the world.
-BeComApps.service("examplemod.reactor",call ->{
-Reactor r = Reactors.of(call.holder(), call.data().getLong("id"));
-    return r ==null?Result.
-
-fail(Reason.NOTHING) :Result.
-
-ok(Value.table("heat", r.heat(), "max",r.
-
-maxHeat()));
-  });
+BeComApps.service("examplemod.reactor", call -> {
+    Reactor r = Reactors.of(call.holder(), call.data().getLong("id"));
+    return r == null ? Result.fail(Reason.NOTHING) : Result.ok(Value.table("heat", r.heat(), "max", r.maxHeat()));
+});
 ```
 
 ```lua
@@ -979,14 +989,22 @@ function on.reactor.status(state, msg)
 end
 ```
 
-- A service name is `<modid>.<name>`.
+- A service name is `<modid>.<name>`, its own mod's. `BeComApps.service` throws for any other name, and for one
+  registered already.
 - The service gets the caller: the phone number, the app id, the holder, and whether the holder may manage the
   phone. It decides for itself whom to answer. The host only checks that the name exists, and returns `unhandled`
-  when it doesn't.
+  when it doesn't; a name that isn't one is `invalid`.
 - A service runs on the server thread, at most one call per tick per app. It must be quick; the host times it (§10.3).
-- **The other direction:** mod code on the server thread pushes into an app with
-  `BeComApps.post(number, appId, msg)`. It is thread-safe, and queues a local message for the app's next round. It
-  is how a machine tells an app "the reactor is hot" without being asked.
+    - An app may have 64 calls waiting on a phone; one past that is `busy`.
+    - A service that throws, or answers null, answers `crashed`, and the server log gets its stack trace.
+- **The other direction:** mod code pushes into an app with `BeComApps.post(number, msg, data)`, or
+  `post(number, msg)` for a `Msg<Void>`. It is how a machine tells an app "the reactor is hot" without being asked.
+    - `msg` is one of the app's `Msg.phone` messages: the post lands in its `inbox.phone`, from the phone itself
+      (`from = {number, kind = "phone"}`, no app).
+    - It is thread-safe, and queues the message for the app's next round, waking the phone for an app with
+      `background`.
+    - A phone without the app drops it, as there's no one to tell. Data over `appMessageKB` is dropped, and the
+      server log says so.
 
 ### 6.8 Services of the system uses
 
@@ -1125,7 +1143,7 @@ ui.page { title = "Settings", ...body..., foot = { ui.button { text = "Uninstall
 - `bar = false` drops the app bar, leaving only the status bar over the page, as the incoming-call screen has it.
 - `tone` tints the whole page's background, as the incoming-call screen's dark green (`good`).
 - `foot` is pinned to the bottom of the screen: the dialer's Call, an app's Uninstall, the store's Report.
-- A plain list of widgets is shorthand for `ui.page { title = <the app's name>, ... }`.
+- A plain list of widgets is shorthand for `ui.page { title = <the app's name>, ... }`; in Java, `Ui.page(widgets...)`.
 
 ### 8.2 Layout
 
@@ -1465,6 +1483,10 @@ Rounds:
     - The app shows as crashed, and its messages stop being delivered.
     - Its worker is written off, because a stuck thread can't be stopped safely. The pool replaces it, up to a cap.
     - The stuck thread is lost until it returns by itself, and the server log says which app it was.
+    - Messages waiting for it on every phone are answered `crashed`, and new ones are refused the same way. Its timers
+      wait, and never wake the phone.
+    - If the stuck round does return, the app is no longer hung. What the round did is thrown away, and the app
+      cold-starts with reason `"crash"`.
 - **Services** run on the server thread, so a slow service *does* stall the tick. The host warns about any over
   `appSlowMillis`. A mod's services are its own responsibility, like any of its tile entities.
 - **The honest boundary.** The API's restrictions stop *mistakes*:
@@ -1832,7 +1854,13 @@ Each step leaves the game working.
    fed through an adapter (`FlatTree`) until step 5.
 4. **`JavaRuntime` and the public API**, with one test app and a **conformance suite**: the same scenario run
    against a Lua app and a Java app must produce identical trees, messages, acks and logs. That suite is what keeps
-   parity honest.
+   parity honest. *Done.*
+    - The suite is one app written twice, `ParityApp` and `conformance/parity.lua`. `ConformanceTest` runs the Java
+      one and keeps `src/test/lua/conformance/rounds.lua`: what it was handed and what it did, round by round.
+      BeCom OS's `conformance_test.lua` holds the Lua one to the same.
+    - Each half runs where its runtime is, so the JVM build needs no Lua, and the Lua tests no JVM.
+    - What each runtime tells the host of its own bookkeeping (`started`, `loaded`, `evicted`) isn't the app's doing
+      and differs by design, and so does a crash's trace. Neither is compared.
 5. **The widget renderer**, new code laid out as §8.5 says, with today's paint helpers as the reference for
    measures only, and the **HUD renderer** with it, on the same painters.
 6. **Built-ins, one at a time**, easiest first: Signal (read-only), Recent, Contacts, Settings, App Store, then
