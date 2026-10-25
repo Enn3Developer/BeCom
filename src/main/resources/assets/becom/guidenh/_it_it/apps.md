@@ -89,9 +89,9 @@ con una chiave inglese, più volte, finché non diventa questo. Il suo programma
 | Comando | Cosa fa |
 | --- | --- |
 | `becom number` | Il numero e il segnale di questo computer |
-| `becom install <file> <numero>` | Offre un'app a un telefono e aspetta la risposta |
-| `becom publish <file>` | Chiede al giocatore più vicino, sul suo telefono, di pubblicare un'app a suo nome |
-| `becom send <numero> <app> <testo>` | Manda dati a un'app su un telefono, o a un computer |
+| `becom install <app> <numero>` | Offre un'app, la sua cartella o il suo unico file, a un telefono e aspetta la risposta |
+| `becom publish <app>` | Chiede al giocatore più vicino, sul suo telefono, di pubblicare un'app a suo nome |
+| `becom send <numero> <app.nome> <testo>` | Manda un messaggio a un'app su un telefono, o a un computer |
 | `becom listen` | Stampa i dati man mano che arrivano |
 | `becom root <numero>` | Chiede al proprietario di un telefono, sul telefono, di fargli il root, che lo cancella |
 | `becom unroot <numero>` | Chiede al proprietario di un telefono, sul telefono, di togliergli il root, che lo cancella |
@@ -111,47 +111,61 @@ percorso tra i due capi, e la velocità è quella del capo più lento: 4, 16, 64
 velocità di un bus sul cavo. I messaggi di chi manda partono uno dopo l'altro, a quella velocità. I dati
 prendono ciò che le chiamate lasciano di ogni collegamento: le chiamate vengono sempre prima, e quando riempiono un
 collegamento i dati aspettano. Il Router, la Centrale e ogni dorsale mostrano quanto prendono i dati.
-Un'app in background si sveglia per i dati al massimo una volta al minuto, e fino ad allora i dati la aspettano; i dati
-per un'app non installata, che non usa `net`, o non ammessa in background mentre le app del telefono sono ferme, vanno
-persi. Sotto un'app che mostra dati, lo schermo dice quanto sono vecchi gli ultimi, quando lo sono di qualche secondo.
+Un'app in background si sveglia per i dati al massimo una volta al minuto, e fino ad allora i dati la aspettano. Chi
+manda sa se l'app li ha presi, e se no perché: il telefono non ha l'app, l'app non può usare `net`, o la risposta non è
+arrivata in tempo.
 
 ## Scrivere un'app
 
-Un'app è un solo file Lua, fino a 64 KB. Le righe di commento in cima le danno un nome:
+Un'app è Lua: un solo file `.lua`, o una cartella con un `main.lua` e i file che carica con `require`, fino a 64 KB in
+tutto. Questa conta le pressioni:
 
 ```lua
---@name Notes
---@version 1.0
---@accent 2a6aaa
---@about A note kept on the phone.
---@uses storage, notify
---@icon 0000000000aaaa000a0000a00a0ff0a00a0000a00a0ff0a000aaaa0000000000
+local app = becom.app {
+  api = 1, id = "counter", name = "Counter", accent = 0x2a8a4a,
+  icon = { "........", ".aaaaaa.", ".a....a.", ".a.ff.a.", ".a.ff.a.", ".a....a.", ".aaaaaa.", "........" },
+}
+local on = app.on
+
+function on.counter.add(state)
+  local s = state.write()
+  s.count = (s.count or 0) + 1
+end
+
+function app.view(state)
+  return ui.page {
+    title = "Counter",
+    ui.value { text = "Pressed", value = state.count or 0 },
+    ui.button { text = "Press", on = "counter.add", style = "go" },
+  }
+end
+
+return app
 ```
 
-`--@uses` dice cosa può fare l'app oltre a disegnare il suo schermo, e un'app che non lo dice non ha nulla di questo:
-`net` per mandare e ricevere dati, `notify` per le notifiche, `storage` per i suoi file, `call` per fare chiamate
-mentre è sullo schermo, e `camera` per vedere ciò che guarda chi lo porta mentre è sullo schermo. `--@icon` è di 8 per
-8 celle, una riga alla volta dall'alto, ognuna un codice colore del testo da 1 a f, 0 per nessuno; si vede sul
-riquadro dell'app e nello store.
+Salvala come `counter.lua` su un computer con una BeCom Card, lancia `becom install counter.lua <numero>`, accetta sul
+telefono, ed è nella schermata home. Installarla di nuovo la aggiorna.
 
-Il file restituisce una tabella di funzioni, tutte facoltative: `init()` una volta al caricamento, `draw()` che
-restituisce i widget da mostrare, `on(id, value)` quando si usa un pulsante, un interruttore o un campo, `message(from,
-data)` quando arrivano dati, e `tick()` circa una volta al secondo. `draw()` viene richiamata dopo ognuna di queste.
+- **Il manifesto.** `becom.app { ... }` apre `main.lua`, scritto per esteso: niente variabili né calcoli, perché il
+  server lo legge senza eseguire nulla. `id` va da 1 a 32 tra a-z, 0-9 e _, e resta lo stesso da una versione
+  all'altra; `name` sta sotto il riquadro; `icon` è di 8 righe da 8, ognuna un codice colore di Minecraft da 1 a f, `.`
+  per nessuno.
+- **I messaggi.** Tutto ciò che succede a un'app è un messaggio, che esegue la funzione col suo nome. Il pulsante manda
+  `counter.add`, quindi premerlo esegue `on.counter.add`. Il telefono manda i suoi: `on.app.start` quando l'app si
+  carica, `on.app.open` quando arriva sullo schermo.
+- **Lo stato.** Le funzioni ricevono lo stato dell'app in sola lettura. `state.write()` lo restituisce scrivibile, ed è
+  questo che ridisegna: dopo le funzioni, `view` costruisce la pagina dallo stato, con i widget. `view` legge solo il
+  suo stato, e non cambia nulla.
+- **Gli usi.** `uses = { "net", "notify", "storage" }` nel manifesto dice cos'altro può fare l'app: mandare dati,
+  notificare, tenere file e così via. Il telefono li elenca prima di installare l'app, e ognuno si può disattivare in
+  seguito.
+- **Gli effetti.** `net.send`, `phone.notify`, `timer.after` e simili non aspettano mai. Le loro risposte tornano come
+  messaggi, alla funzione che indichi.
+- **Cosa resta.** Lo stato sopravvive al telefono che dorme e al server che si riavvia, quasi sempre: un aggiornamento,
+  un crash o un telefono a corto di memoria fanno ripartire l'app da zero, con lo stato vuoto. Ciò che deve restare va
+  in `storage`.
+- **Gli errori.** Un errore ferma l'app alla sua riga, e il telefono mostra dove. `print` scrive nel registro dell'app,
+  che **Settings › Apps** mostra.
 
-| Widget | Campi |
-| --- | --- |
-| `heading`, `text` | `text` |
-| `value` | `label`, `value`, `level` |
-| `progress` | `label`, `value` da 0 a 1, `level` |
-| `toggle` | `id`, `label`, `on` |
-| `button` | `id`, `label`, `style`: `go` o `danger` |
-| `item` | `label`, `item`, `value` |
-| `input` | `id`, `hint` |
-
-Un `level` è `low`, `medium`, `high` o `max`, e colora il widget come un segnale. La tabella globale `phone` contiene il
-resto: `number()`, `signal()`, `foreground()`, `redraw()`, `send(number, data)`, `notify(title, text)`, `call(number)`
-e `camera()` (solo sullo schermo), `uptime()`, e `read`, `write`, `remove`, `list` e `used()` per i file dell'app.
-`camera()` restituisce una tabella per il blocco o la creatura che guarda chi lo porta, fino a 16 blocchi: il suo
-`kind`, `name`, `x`, `y`, `z` e `distance`. La memoria di un telefono è di 256 KB, e un'app ne tiene al massimo 64 KB.
-Ciò che un'app non può fare restituisce nil e il motivo. Il
-disco degli strumenti contiene `apps/notes.lua`, un breve esempio di tutto questo.
+`apps/notes.lua` sul disco degli strumenti è un esempio più completo: file, una domanda, e note mandate da altri
+computer.

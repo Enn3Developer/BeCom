@@ -85,9 +85,9 @@ again, until it turns into this one. Its `becom` program does the common jobs:
 | Command | What it does |
 | --- | --- |
 | `becom number` | This computer's number and signal |
-| `becom install <file> <number>` | Offers an app to a phone, and waits for the answer |
-| `becom publish <file>` | Asks the nearest player, on their phone, to publish an app under their name |
-| `becom send <number> <app> <text>` | Sends data to an app on a phone, or to a computer |
+| `becom install <app> <number>` | Offers an app, its folder or its one file, to a phone, and waits for the answer |
+| `becom publish <app>` | Asks the nearest player, on their phone, to publish an app under their name |
+| `becom send <number> <app.name> <text>` | Sends a message to an app on a phone, or to a computer |
 | `becom listen` | Prints data as it arrives |
 | `becom root <number>` | Asks a phone's owner, on it, to root it, which wipes it |
 | `becom unroot <number>` | Asks a phone's owner, on it, to unroot it, which wipes it |
@@ -105,46 +105,57 @@ Apps and computers send each other data by number, up to 8 KB at a time. Data tr
 path between them, and its speed is the slower end's rate: 4, 16, 64 or 256 KB/s by radio from Low to Max, or a
 bus's rate on cable. A sender's messages go one after another at that rate. Data takes what calls leave of each link: calls
 always come first, and when they fill a link, data waits. The Router, the Exchange and every backhaul show what
-data takes. An app in the background wakes for data at most once a minute, and data waits for it until then; data for
-an app that isn't installed, doesn't use `net`, or isn't allowed in the background while the phone's apps are stopped,
-is dropped. Under an app that shows data, the screen says how old the last data is once it's a few seconds old.
+data takes. An app in the background wakes for data at most once a minute, and data waits for it until then. The
+sender hears whether the app took it, and if not, why: the phone hasn't got the app, the app may not use `net`, or no
+answer came in time.
 
 ## Writing an app
 
-An app is one Lua file, up to 64 KB. Comment lines at the top name it:
+An app is Lua: one `.lua` file, or a folder with a `main.lua` and the files it `require`s, up to 64 KB in all. This one
+counts presses:
 
 ```lua
---@name Notes
---@version 1.0
---@accent 2a6aaa
---@about A note kept on the phone.
---@uses storage, notify
---@icon 0000000000aaaa000a0000a00a0ff0a00a0000a00a0ff0a000aaaa0000000000
+local app = becom.app {
+  api = 1, id = "counter", name = "Counter", accent = 0x2a8a4a,
+  icon = { "........", ".aaaaaa.", ".a....a.", ".a.ff.a.", ".a.ff.a.", ".a....a.", ".aaaaaa.", "........" },
+}
+local on = app.on
+
+function on.counter.add(state)
+  local s = state.write()
+  s.count = (s.count or 0) + 1
+end
+
+function app.view(state)
+  return ui.page {
+    title = "Counter",
+    ui.value { text = "Pressed", value = state.count or 0 },
+    ui.button { text = "Press", on = "counter.add", style = "go" },
+  }
+end
+
+return app
 ```
 
-`--@uses` says what the app may do beyond drawing its screen, and an app that doesn't say gets none of it: `net` to
-send and receive data, `notify` for notifications, `storage` for its own files, `call` to place calls while it's on
-screen, and `camera` to see what the holder looks at while it's on screen. `--@icon` is 8 by 8 cells, a row at a time
-from the top, each a text colour code from 1 to f, 0 for none; it shows on the app's tile and in the store.
+Save it as `counter.lua` on a computer with a BeCom Card, run `becom install counter.lua <number>`, accept on the
+phone, and it's on the home screen. Installing it again updates it.
 
-The file returns a table of functions, all optional: `init()` once when it loads, `draw()` returning the widgets to
-show, `on(id, value)` when a button, toggle or input is used, `message(from, data)` when data arrives, and `tick()` about
-once a second. `draw()` runs again after each of these.
+- **The manifest.** `becom.app { ... }` opens `main.lua`, written out plainly: no variables and no sums, as the server
+  reads it without running anything. `id` is 1 to 32 of a-z, 0-9 and _, and stays the same from one version to the
+  next; `name` is under the tile; `icon` is 8 rows of 8, each a Minecraft colour code from 1 to f, `.` for none.
+- **Messages.** Everything that happens to an app is a message, which runs the function named after it. The button
+  sends `counter.add`, so pressing it runs `on.counter.add`. The phone sends its own: `on.app.start` runs when the app
+  loads, `on.app.open` when it comes on screen.
+- **State.** Handlers get the app's state read-only. `state.write()` returns it writable, and that is what redraws:
+  after the handlers, `view` builds the page from the state, out of widgets. `view` reads only its state, and changes
+  nothing.
+- **Uses.** `uses = { "net", "notify", "storage" }` in the manifest says what else the app may do: send data, notify,
+  keep files, and so on. The phone lists them before it installs the app, and each can be switched off later.
+- **Effects.** `net.send`, `phone.notify`, `timer.after` and the like never wait. Their answers come back as messages,
+  to the handler you name.
+- **What lasts.** The state survives the phone sleeping and the server restarting, mostly: an update, a crash or a
+  phone short of memory starts the app afresh, with its state empty. What must last goes in `storage`.
+- **Mistakes.** A mistake stops the app at its line, and the phone shows where. `print` writes to the app's log, which
+  **Settings › Apps** shows.
 
-| Widget | Fields |
-| --- | --- |
-| `heading`, `text` | `text` |
-| `value` | `label`, `value`, `level` |
-| `progress` | `label`, `value` from 0 to 1, `level` |
-| `toggle` | `id`, `label`, `on` |
-| `button` | `id`, `label`, `style`: `go` or `danger` |
-| `item` | `label`, `item`, `value` |
-| `input` | `id`, `hint` |
-
-A `level` is `low`, `medium`, `high` or `max`, and colours the widget like a signal. The global `phone` table holds the
-rest: `number()`, `signal()`, `foreground()`, `redraw()`, `send(number, data)`, `notify(title, text)`, `call(number)`
-and `camera()` (only on screen), `uptime()`, and `read`, `write`, `remove`, `list` and `used()` for the app's own files.
-`camera()` returns a table for the block or creature the holder looks at, up to 16 blocks away: its `kind`, `name`,
-`x`, `y`, `z` and `distance`. A phone's storage is 256 KB, and an app keeps 64 KB of it at most. What an app may not do
-returns nil and the reason.
-The tools disk holds `apps/notes.lua`, a short example of all of it.
+The tools disk's `apps/notes.lua` is a fuller example: files, a question, and notes sent from other computers.
