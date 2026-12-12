@@ -1,17 +1,22 @@
 package com.enn3developer.becom.client;
 
+import java.util.function.Consumer;
+
+import com.enn3developer.becom.client.audio.LineProfile;
+import com.enn3developer.becom.client.audio.LineStage;
 import com.enn3developer.becom.logic.SignalLevel;
 import com.enn3developer.becom.voice.CallGroup;
 import com.enn3developer.becom.voice.RadioGroup;
 import com.enn3developer.gtnhvoice.api.client.GtnhVoiceClient;
+import com.enn3developer.gtnhvoice.api.client.IPcmChain;
 import com.enn3developer.gtnhvoice.api.client.IPlaybackFrame;
 import com.enn3developer.gtnhvoice.api.client.IVoiceAddon;
 
 /**
  * How BeCom audio sounds on the listener's client: one playback chain with a branch per level
  * and kind of group, picking frames by the group that routed them and the level the server said this player hears
- * that source at. These are starting recipes, to be tuned by ear; Max is left clean, and radios stop at
- * Medium. Last, frames from a walkie or loudspeaker fade with distance, hiss and all.
+ * that source at, each through a line of its {@link LineProfile}. Max is left clean, and radios stop at Medium. Last,
+ * frames from a walkie or loudspeaker fade with distance, hiss and all.
  */
 public final class ClientAudio {
 
@@ -34,34 +39,18 @@ public final class ClientAudio {
             .playbackChain(
                 // The talking animation first, so it measures the voice as it arrived.
                 chain -> chain.stage(TalkMeter::new)
-                    .when(
-                        frame -> callLevel(frame) == SignalLevel.LOW,
-                        low -> low.bandPass(300, 3000)
-                            .mulaw()
-                            .downsampleHold(4)
-                            .noise(0.03))
-                    .when(
-                        frame -> callLevel(frame) == SignalLevel.MEDIUM,
-                        medium -> medium.bandPass(250, 4000)
-                            .mulaw()
-                            .noise(0.012))
-                    .when(
-                        frame -> callLevel(frame) == SignalLevel.HIGH,
-                        high -> high.bandPass(150, 7000)
-                            .noise(0.004))
-                    .when(
-                        frame -> radioLevel(frame) == SignalLevel.LOW,
-                        low -> low.bandPass(400, 2800)
-                            .softClip()
-                            .mulaw()
-                            .noise(0.05))
-                    .when(
-                        frame -> radioLevel(frame) == SignalLevel.MEDIUM,
-                        medium -> medium.bandPass(300, 3400)
-                            .softClip()
-                            .noise(0.02))
+                    .when(frame -> callLevel(frame) == SignalLevel.LOW, line(LineProfile.CALL_LOW))
+                    .when(frame -> callLevel(frame) == SignalLevel.MEDIUM, line(LineProfile.CALL_MEDIUM))
+                    .when(frame -> callLevel(frame) == SignalLevel.HIGH, line(LineProfile.CALL_HIGH))
+                    .when(frame -> radioLevel(frame) == SignalLevel.LOW, line(LineProfile.RADIO_LOW))
+                    .when(frame -> radioLevel(frame) == SignalLevel.MEDIUM, line(LineProfile.RADIO_MEDIUM))
                     .stage(DistanceFade::new))
             .done();
+    }
+
+    /** A branch that runs a source's frames through its own line of this profile. */
+    private static Consumer<IPcmChain> line(LineProfile profile) {
+        return branch -> branch.stage(() -> new LineStage(profile));
     }
 
     private static SignalLevel callLevel(IPlaybackFrame frame) {
