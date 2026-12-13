@@ -15,41 +15,28 @@ quest_ids:
 
 # Radio
 
-Da MV, le radio condividono 16 canali aperti: chiunque sia sintonizzato sente quello che si dice, e nessuno può essere
-bloccato. Tieni premuto il tasto per parlare della radio, <KeyBind id="key.becom.radio">Bloc Maiusc</KeyBind>, per
-parlare.
+Sbloccate in **MV**, le radio offrono **16 canali vocali aperti**. Chiunque sia sintonizzato sullo stesso canale sente tutto ciò che viene detto, e nessuno può essere bloccato. Tieni premuto <KeyBind id="key.becom.radio">Bloc Maiusc</KeyBind> (push-to-talk) per parlare.
 
 ## Walkie-talkie
 
-Il <ItemLink id="becom:walkie_talkie" showIcon="left">Walkie-talkie</ItemLink> va con la sua batteria MV: si carica in
-un charger o in un battery buffer GT di livello MV o superiore. Funziona dall'inventario o da uno slot bauble. Clic
-destro per scegliere un canale o spegnerlo, oppure accovacciati e usa la rotellina tenendolo in mano per cambiare
-canale: per un attimo, una striscia sopra la barra degli strumenti mostra i canali ai due lati, "3 ◂ 4 ▸ 5". Mentre
-parli con lui, una spia TX rossa e il suo canale compaiono sopra la barra degli strumenti.
+Il <ItemLink id="becom:walkie_talkie" showIcon="left">Walkie-talkie</ItemLink> è una radio portatile con batteria MV integrata (si ricarica in qualsiasi caricatore o battery buffer GT di livello **MV o superiore**).
 
-Da solo arriva a circa 80 blocchi in campo aperto, e molto più lontano attraverso le antenne. Chiunque sia entro 6
-blocchi da un walkie che riceve lo sente anche lui. Consuma un po' in attesa e di più mentre riceve o trasmette. Uno
-scarico si spegne, e resta spento anche dopo la ricarica finché non lo riaccendi.
+- **Funziona dall'inventario o da uno slot bauble.** Se si scarica del tutto, si spegne e dopo la ricarica va riacceso a mano.
+- **Cambiare canale:** fai clic destro per scegliere il canale o spegnerlo, oppure **accovacciati + rotellina** mentre lo tieni in mano per cambiare al volo (sopra la hotbar compare una barra con i canali).
+- **Trasmettere:** tieni premuto push-to-talk — mentre parli, sopra la hotbar compaiono una spia **TX** rossa e il numero del canale.
+- **Portata e audio:** arriva a circa **80 blocchi** diretti in campo aperto, e molto più lontano tramite le [Antenne](antennas.md). Chiunque sia entro **6 blocchi** da un walkie-talkie che riceve sente anche lui l'audio.
 
 ## Ricetrasmettitore
 
-Il <ItemLink id="becom:machine:25007" showIcon="left">Ricetrasmettitore</ItemLink> è una radio su un blocco,
-a MV e 32 EU/t. Stagli entro 2 blocchi e tieni premuto il tasto per parlare per trasmettere con lui invece che con il
-tuo walkie. Il suo altoparlante riproduce il suo canale a chiunque sia entro 16 blocchi. Da solo arriva a circa 125
-blocchi in campo aperto.
+Il <ItemLink id="becom:machine:25007" showIcon="left">Ricetrasmettitore</ItemLink> è una stazione radio fissa da base (MV, 32 EU/t).
 
-## Chi senti
+- Avvicinati entro **2 blocchi** e tieni premuto push-to-talk per trasmettere con lui al posto del walkie-talkie.
+- Il suo altoparlante diffonde il canale a chiunque sia entro **16 blocchi**.
+- Arriva a circa **125 blocchi** diretti in campo aperto, e oltre tramite antenne.
 
-Senti ogni trasmettitore per il migliore di due percorsi: dritto da radio a radio, o attraverso le antenne tra voi, che
-ripetono ogni canale ([Antenne](antennas.md)). Le radio arrivano al massimo al livello Medio.
+## Come funziona la ricezione radio
 
-Quando due parlano insieme, senti solo il più forte. Chi stai sentendo tiene il canale fino a un attimo dopo che ha
-smesso; un altro prende il suo posto solo se il suo segnale verso di te è più forte di almeno 3 dB.
-
-A cielo aperto, con 5 satelliti in orbita sopra la tua dimensione, le radio si raggiungono anche attraverso i
-satelliti, a qualsiasi distanza ([Lo spazio e le altre dimensioni](space.md)). Con soli 5, quel collegamento sta proprio
-al limite del livello Basso, e la pioggia o un tetto sopra una delle due radio lo tagliano; 14 satelliti lo tengono al
-Medio. La radio non lascia mai la sua dimensione.
-
-Quando sei entro 16 blocchi da qualcuno, senti la sua voce direttamente, come la riproduce GTNH Voice, e BeCom si fa da
-parte.
+- **Vince il percorso migliore:** senti sempre chi parla attraverso il segnale più forte — diretto radio-a-radio, tramite [Antenne](antennas.md) o tramite satelliti. La qualità radio arriva al massimo al livello **Medio**.
+- **Uno alla volta:** se due persone parlano contemporaneamente, senti solo il segnale più forte. Finché qualcuno sta parlando, un altro giocatore gli passa davanti solo se il suo segnale è più forte di almeno **3 dB**.
+- **Ponte satellitare:** a cielo aperto, con almeno **5 satelliti** in orbita sopra la tua dimensione, le radio si raggiungono a qualsiasi distanza ([Lo spazio e le altre dimensioni](space.md)). Con 5 satelliti il segnale è proprio al limite del Basso (pioggia o un tetto lo tagliano); **14 satelliti** lo tengono stabile al Medio. La radio resta sempre nella propria dimensione.
+- **Distanza ravvicinata:** entro **16 blocchi** senti i giocatori direttamente tramite GTNH Voice, senza interferenze di BeCom.

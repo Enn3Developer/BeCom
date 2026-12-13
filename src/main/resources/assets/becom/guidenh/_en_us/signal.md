@@ -8,61 +8,42 @@ navigation:
 
 # How signal works
 
-A call or a radio channel travels hop by hop: Telephone to Router to the next router, a walkie to an antenna to the next
-antenna, a phone up to the satellites. Each hop has a signal-to-noise ratio, its SNR, in decibels (dB). The link is as
-good as its weakest hop, and no better than the devices at either end allow.
+Every call or radio transmission travels hop by hop (for example: phone → antenna → antenna → satellite). Each wireless hop has a signal strength measured in **dB (SNR)**. Your connection is always as good as its **weakest hop**, capped by what the devices at each end support.
 
-## Levels
+## Signal levels
 
-| Level | SNR | What you hear |
+| Level | Minimum SNR | Audio quality |
 | --- | --- | --- |
-| None | below 6 dB | Nothing: a new link can't start |
-| Low | 6 dB | Narrow, gritty and noisy, but you can make it out |
-| Medium | 12 dB | Band-limited, with a little noise |
-| High | 18 dB | Wide, with faint noise |
-| Max | 24 dB | Clean |
+| **None** | Below 6 dB | No connection; new links cannot start |
+| **Low** | 6 dB | Narrow, gritty, and noisy, but intelligible |
+| **Medium** | 12 dB | Clearer, band-limited, light static |
+| **High** | 18 dB | Wide and crisp, faint noise |
+| **Max** | 24 dB | Crystal clean |
 
-A link reaches a level at its threshold and leaves it only 2 dB below, so it doesn't flicker between two: a link at
-Low stays audible down to 4 dB. Links are looked at again once a second.
+**Device quality caps:** Telephone (**Low**), Radios (**Medium**), Mobile Phone & Videophone (**High**), ME Phone (**Max**). A call between two phones uses the lower cap of the two.
 
-Each device caps what it hears and sends: a Telephone at Low, radios at Medium, a Mobile Phone and a Videophone at
-High, an ME Phone at Max. A call between two phones takes the lower cap of the two.
+## Breaking up & dropping
 
-## Breaking up and dropping
+- **Static & dropouts:** Between **6 and 12 dB**, parts of speech cut out (up to 30% at 6 dB, smoothing out by 12 dB).
+- **Anti-flicker buffer:** Once a link reaches a level, it stays there until signal drops **2 dB below** the threshold (so Low stays audible down to 4 dB). Below 4 dB, audio goes silent.
+- **Grace period:** If a link stays below **6 dB** for ~3–4 seconds:
+  - A 1-on-1 call hangs up (in a group call, only the disconnected player drops out).
+  - A ringing phone stops ringing.
+  - A radio channel simply goes quiet until signal returns to 6 dB.
 
-Between 6 and 12 dB the signal breaks up: short bursts of voice go missing, 30% of it at 6 dB, less as the signal
-rises, and none from 12. Below 4 dB you hear nothing.
+## Wired vs. wireless
 
-When a link falls below 6 dB, a 3-second count starts. Links are looked at once a second, so it runs out after 3 or 4
-seconds. Then:
+- **Wired cables** are digital and lose **0 dB**. Only cable length and bandwidth limit them ([The wired network](wired.md)).
+- **Wireless hops** start from a link budget and lose dB to five factors:
 
-- a call between two phones ends; in a group call, a phone cut off from everyone else leaves, and the others carry on;
-- a phone still ringing stops;
-- on a radio channel nothing ends: that link stays silent until it's back at 6 dB.
+| Factor | Effect |
+| --- | --- |
+| **Distance** | Loses **6 dB** every time distance doubles (so +6 dB budget = 2× range on open ground). |
+| **Terrain** | Hills or buildings blocking the straight line between ends (up to **40 dB**). |
+| **Cover** | Light-blocking blocks overhead (roofs, leaves, water — **glass doesn't count**). Costs **1.5 dB/block** on radio (VHF) and **2.5 dB/block** on phones (UHF), up to 40 dB. Deep underground, signal vanishes. |
+| **Weather** | **3 dB** in rain, **6 dB** in a thunderstorm (where rain/snow falls; deserts stay clear). Affects phone band and satellite hops only. |
+| **Noise** | Flat **10 dB** penalty in skylight-free dimensions like the Nether (where terrain and cover aren't counted). |
 
-## Wires
+**VHF vs. UHF:** Radios use the VHF band, which bends around hills better. Phones use UHF, which needs a clearer line of sight.
 
-Cable is digital and loses nothing: a call on the wired network is as good as its phones, and only its radio hops, if
-it has any, cost it signal. What a bus limits is room for calls, and its length: see [The wired network](wired.md).
-
-## Radio
-
-A radio hop starts from its link budget and loses:
-
-- **Distance:** 20 · log10 of the distance in blocks. Each doubling of the distance costs 6 dB, so 6 dB more budget
-  doubles the range on open ground.
-- **Terrain:** the worst hill or building between the two ends, by how far it rises above the straight line between
-  them. Up to 40 dB.
-- **Cover:** an end with something over it loses 1.5 dB a block on the radio band and 2.5 on the phone band, up to 40
-  dB. The blocks counted run from the end's eyes, or the top of an antenna's head, up to the top of the highest
-  light-blocking block above it: roofs, leaves and water count, glass doesn't. A roof costs a few dB; deep under rock,
-  the link is gone.
-- **Weather:** 3 dB in rain and 6 in a thunderstorm, where rain or snow falls on either end. Deserts stay clear. Only
-  the phone band and satellite hops feel it.
-- **Noise:** 10 dB in a dimension without a sky, like the Nether, where terrain and cover aren't counted.
-
-The radio band (VHF), which radios use, bends around hills better; the phone band (UHF), which calls use, needs a
-clearer line of sight.
-
-Antennas map the land around them when they form, and every 5 minutes after that, which is why a new hill can take a
-while to show up in a link.
+> Antennas rescan nearby terrain every **5 minutes**, so newly built structures may take a few minutes to affect your signal.

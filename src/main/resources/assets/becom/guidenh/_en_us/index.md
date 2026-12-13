@@ -7,47 +7,40 @@ navigation:
 
 # Better Communications
 
-Better Communications adds telephones, radios, mobile phones and satellites to GregTech. Every call and every radio
-channel is real voice, carried by GTNH Voice. How well you hear someone depends on the path between you: how far it
-runs, the hills in the way, how deep underground each end stands, and the weather.
+Better Communications brings telephones, radios, mobile phones, and satellites to GregTech. Every call and radio channel uses real voice chat via **GTNH Voice**. How clearly you hear someone depends on the path between you: distance, hills or buildings in the way, how deep underground you are, and the weather.
 
-The quest book's **Better Communications** tab takes you through the machines in order. This guide holds the details.
-Point at a BeCom item or quest and hold <KeyBind id="key.guidenh.open_guide">G</KeyBind> to open its page.
+Follow the **Better Communications** tab in your quest book to progress step by step, and use this guide whenever you need details. Point at any BeCom item or quest and hold <KeyBind id="key.guidenh.open_guide">G</KeyBind> to jump straight to its page.
 
-The numbers in this guide are BeCom's defaults, and a server can change them. Machine tooltips show the server's own
-values.
+> Numbers in this guide are BeCom's defaults — your server may configure them differently. Check machine tooltips for your server's exact values.
 
-## The tiers
+## Progression by tier
 
-| Tier | What it brings | Read |
+| Tier | What you unlock | Guide page |
 | --- | --- | --- |
-| LV | Telephones on cable, and the first antenna, T1 | [The wired network](wired.md), [Antennas](antennas.md) |
-| MV | The T2 antenna, walkie-talkies, the Transceiver, the Signal Analyzer, the Videophone and the Portal Relay | [Antennas](antennas.md), [Radios](radios.md), [The Signal Analyzer](analyzer.md), [Phones](phones.md), [Space and other dimensions](space.md) |
-| HV | The T3 antenna, the Mobile Phone, the App Store Mirror and the BeCom Cards, satellites and their Launch Pad, the Satellite Dish and the Rocket Radio Receiver | [Antennas](antennas.md), [Phones](phones.md), [Phone apps](apps.md), [Space and other dimensions](space.md) |
-| EV | The ME Phone, the ME Bridge, the ME App Store Mirror and the BeCom Card (ME) | [Phones](phones.md), [Phone apps](apps.md) |
+| **LV** | Wired Telephones, Routers, Exchanges, and the T1 Antenna | [The wired network](wired.md), [Antennas](antennas.md) |
+| **MV** | T2 Antenna, Walkie-Talkies, Transceiver, Signal Analyzer, Videophone, and Portal Relay | [Antennas](antennas.md), [Radios](radios.md), [The Signal Analyzer](analyzer.md), [Phones](phones.md), [Space and other dimensions](space.md) |
+| **HV** | T3 Antenna, Mobile Phone, App Store Mirror, BeCom Cards, Satellites, Launch Pad, Satellite Dish, and Rocket Radio Receiver | [Antennas](antennas.md), [Phones](phones.md), [Phone apps](apps.md), [Space and other dimensions](space.md) |
+| **EV** | ME Phone, ME Bridge, ME App Store Mirror, and BeCom Card (ME) | [Phones](phones.md), [Phone apps](apps.md) |
 
-What goes into all of it, and how BeCom crafts: [Parts and recipes](parts.md).
+For crafting rules and intermediate components, see [Parts and recipes](parts.md).
 
-## The numbers behind a link
+## Signal quality at a glance
 
-Every link in BeCom ends at one of five levels, from None to Max. [How signal works](signal.md) shows where the level
-comes from, and [the Signal Analyzer](analyzer.md) shows it for wherever you stand.
+Every connection in BeCom ends up at one of five quality levels, from **None** to **Max**. See [How signal works](signal.md) for how signal is calculated, and use the [Signal Analyzer](analyzer.md) to check reception wherever you stand.
 
-## WAILA and the scanner
+## Checking machines (WAILA & Scanner)
 
-Look at a BeCom machine with WAILA, or right-click it with a GT scanner, and its first line is its state, in colour:
-green when it works, or red with what stops it, such as **Not formed**, **Switched off** with a soft mallet, or
-**No power**. In WAILA, a Telephone says **Ringing** or **Handset lifted** in orange, otherwise **Ready**. Short rows
-follow, each a grey label and a white value: "Mast 24 blocks", "Calls 9 of 12",
-"Bus Phone Cable, 14 / 128 blocks, 12 / 16 KB/s".
+Look at any BeCom machine with WAILA, or right-click it with a GregTech Scanner, to see its status:
 
-## Machines in the rain
+- **Green** means it's working; **red** tells you what's wrong (for example **Not formed**, **Switched off**, or **No power**).
+- A **Telephone** shows **Ringing** or **Handset lifted** in orange, or **Ready** otherwise.
+- Below the status line you'll see key stats such as mast height, active calls, or cable bus usage.
 
-GTNH keeps GregTech's rain hazards on, and they reach BeCom's machines as they reach any GT machine that stores
-power: one left in the rain can catch fire or explode. That's the Router, the Transceiver, the Videophone, the ME
-Bridge and the Portal Relay, and the energy hatches of antennas, the Satellite Launch Pad and the Satellite Dish.
-Controllers, Line Hatches and other hatches are safe.
+## Rain hazards
 
-A machine's top is in the rain when nothing stands above it, and a side when nothing stands beside it at its height or
-higher. A cover on that face keeps the rain off. The side a cable comes in by needs none: the cable shields it. Covers
-don't count against the open sky the pad and the dish need.
+Just like other GregTech machines that store power, BeCom machines can **catch fire or explode in the rain**:
+
+- **Affected:** Router, Transceiver, Videophone, ME Bridge, Portal Relay, and the **Energy Hatches** of Antennas, the Satellite Launch Pad, and the Satellite Dish.
+- **Safe:** Multiblock controllers, Line Hatches, and other non-energy hatches.
+
+A face is exposed if nothing covers it from above (for the top) or beside it at the same height or higher (for sides). Place a **cover** on any exposed face to waterproof it — cables already shield the face they connect to, and covers don't block the open sky needed by the Launch Pad or Satellite Dish.

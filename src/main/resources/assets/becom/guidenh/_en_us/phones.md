@@ -21,71 +21,58 @@ quest_ids:
 
 # Phones
 
-Any phone can call any other phone the network has a path to. A call's level is its weakest hop, capped by both
-phones. Calls take up to 8 people: anyone in one can add a phone from the keypad or contacts.
+Any phone on your network can call any other phone it can reach. Up to **8 players** can join the same call — anyone already in the call can add more people from the keypad or contacts.
+
+Call quality is always limited by the weakest link along the route and by the two phones in the call.
 
 ## Mobile Phone
 
-<ItemLink id="becom:mobile_phone" showIcon="left">Mobile Phone</ItemLink> gets its service from antennas on the phone
-band, about 64 blocks from a T1 on open ground, and from satellites under open sky ([Space and other
-dimensions](space.md)). Its calls go up to High. It takes its number, and its owner, as soon as someone carries it, and
-works from the inventory or a bauble slot. Its battery holds 1,200,000 EU and drains 4 EU/t on standby, 16 in a call:
-charge it in a GT charger or battery buffer of HV or better. A flat phone switches off, and stays off once charged until
-you switch it back on.
+The <ItemLink id="becom:mobile_phone" showIcon="left">Mobile Phone</ItemLink> lets you make and receive calls anywhere you have signal — either from antennas (about 64 blocks from a T1 in open terrain) or from satellites under an open sky ([Space and other dimensions](space.md)). Call quality goes up to **High**.
 
-- **Phone key,** <KeyBind id="key.becom.phone">N</KeyBind>: answers a ringing phone, hangs up during a call, and opens
-  the phone screen otherwise. Sneak and press it to turn a call down. It also answers a ringing Telephone within its
-  cord, or a Videophone you're standing at.
-- **Ringing:** a carried phone rings from its holder, and players nearby hear it. A notice in the top right corner, or
-  by the video window, names the caller, with the keys to press: N answers, Shift+N declines. In silent mode only you
-  feel it, as a buzz.
-- **Bars** right of the hotbar show your service while you hold a phone, or the call's level during one, with the
-  level's name above them in its colour: "No service" and an x when there's none.
-- **Settings:** power, silent mode, do-not-disturb, hiding from contacts and the block list.
-- **Signal:** what a [Signal Analyzer](analyzer.md) reads for phones where you stand: what serves you and how far
-  away, what the link starts with, what each loss takes off it, and how far you are from the next level.
+**Getting started**
+- Pick it up to claim it: it gets its 6-digit number and owner the first time you carry it.
+- Keep it in your inventory or a bauble slot — you don't need to hold it to receive calls.
+- Charge it in any **HV or higher** GregTech charger or battery buffer (holds 1,200,000 EU; uses 4 EU/t on standby, 16 EU/t in a call). If it runs out of power, you'll need to turn it back on manually after recharging.
+
+**Controls & HUD**
+- Press <KeyBind id="key.becom.phone">N</KeyBind> to answer a call, hang up, or open the phone screen. Sneak + <KeyBind id="key.becom.phone">N</KeyBind> declines an incoming call. This key also answers a nearby ringing Telephone or Videophone.
+- When your phone rings, nearby players can hear it unless **Silent mode** is on (in silent mode, only you feel the vibration). An on-screen notice shows who's calling and the keys to answer or decline.
+- Holding the phone shows your signal bars next to the hotbar (or the current call's quality during a call).
+- Use **Settings** for power, silent mode, do-not-disturb, unlisted mode, and blocked players.
+- Use **Signal** to see what's serving you and what's weakening your reception, just like a [Signal Analyzer](analyzer.md).
 
 ## Videophone
 
-<ItemLink id="becom:machine:25009" showIcon="left">Videophone</ItemLink> is a speakerphone with a screen for
-wired networks, at MV and 32 EU/t. Give it Phone Cable to a Router, like a Telephone. Everyone within 4 blocks is
-in its call and on its screen, and its loudspeaker carries the call 16 blocks. It hangs up by itself 30 seconds after
-the last person walks away.
+The <ItemLink id="becom:machine:25009" showIcon="left">Videophone</ItemLink> is a wall-mounted speakerphone with a screen for wired networks (MV, 32 EU/t). Connect it to a Router with Phone Cable just like a Telephone.
 
-Right-click it to use it: a Telephone's display and keys ([The wired network](wired.md)) under a screen for the video,
-with three speed-dial keys, M1 to M3. As it's a speakerphone, its wide key also answers and hangs up, and its
-**Camera** key switches its camera on or off for video calls.
+- Right-click it to dial, answer, hang up, toggle the **Camera**, or use its 3 speed-dial keys (M1–M3).
+- Everyone within **4 blocks** is automatically in the call and on camera; the speaker can be heard up to **16 blocks** away.
+- It hangs up automatically 30 seconds after everyone walks away.
 
 ## Video calls
 
-Mobile Phones, ME Phones and Videophones show video. The front camera shows your character, moving as you move and
-nodding as you talk. The rear camera shows what you see, from a Mobile or ME Phone, in calls of two people at High or
-better, and starts switched off. A Videophone has no rear camera, but shows the other side's.
+Mobile Phones, ME Phones, and Videophones all support video calls:
+- **Front camera:** shows your character moving and nodding as you speak.
+- **Rear camera:** shows your first-person view (Mobile and ME Phones only, in 1-on-1 calls at **High** quality or better; starts off by default). Videophones can still watch the other player's rear camera.
 
-| Level | Front camera | Rear camera |
+During a call, a small video window appears in the corner. Open the phone's **Video** tab to view it full-size, toggle cameras, or hide the window.
+
+| Signal level | Front camera | Rear camera |
 | --- | --- | --- |
-| Low | Frozen, "Weak signal"; the voice goes on | Off |
-| Medium | 48 pixels tall, 5 pictures a second, noisy | Off |
-| High | 96 pixels tall, 12 a second, a little noise | 2 pictures a second |
-| Max | 192 pixels tall, every frame, clean | 5 pictures a second |
+| **Low** | Frozen ("Weak signal"); voice keeps working | Off |
+| **Medium** | Low-res (48px), 5 fps, noisy | Off |
+| **High** | Clearer (96px), 12 fps, slight noise | 2 fps |
+| **Max** *(ME Phones only)* | Sharp (192px), full framerate, clean | 5 fps |
 
-Only a call between two ME Phones reaches Max: every other phone stops at High.
+## ME Phone & ME Bridge
 
-During a call, a small window in a corner shows the other side. The phone screen's Video tab shows it full size,
-switches each camera, and hides or shows the window.
+The <ItemLink id="becom:me_phone" showIcon="left">ME Phone</ItemLink> is a Mobile Phone tied into your AE2 network. Link it at an **ME Security Terminal** (just like a Wireless Terminal) and charge it in an **ME Charger**.
 
-## ME Phone
+- Inside your ME Wireless Access Points' range, it gets **Max** signal — and ME Phones on the same ME network can call each other with no antennas at all.
+- Outside ME range, it falls back to normal Mobile Phone behavior (antennas and satellites, up to High quality).
+- Its apps can browse your ME storage and request autocrafting while in range (respecting your AE2 security and Craft permissions).
 
-<ItemLink id="becom:me_phone" showIcon="left">ME Phone</ItemLink> is a Mobile Phone with an ME network's link. Link it
-at an ME Security Terminal, like a Wireless Terminal: it has service at Max wherever that network's wireless access
-points reach. Out of that range it is a Mobile Phone: antennas and satellites serve it, at a Mobile Phone's signal, up
-to High. ME Phones on one ME network call each other with no antenna. It charges in an ME charger.
-
-Its apps can read the network's stock and craft on it while it's in range, as you could from a Wireless Terminal: AE2's
-security applies to you as the phone's holder, and crafting needs its Craft permission.
-
-To call any other phone, the ME network needs an
-<ItemLink id="becom:machine:25008" showIcon="left">ME Bridge</ItemLink>: put it on ME cable, where it takes
-one channel, and cable it, on any face, to a Router or an Exchange: the cable's tier sets its rate. It runs on
-its ME network's power, 64 AE/t and 16 more for each call, joins the two networks at Max, and carries 8 calls at once. An ME network carries calls across every dimension it reaches, through a Quantum Network
-Bridge, and one ME Bridge serves all of it.
+To call regular phones outside your ME network, place an <ItemLink id="becom:machine:25008" showIcon="left">ME Bridge</ItemLink>:
+- Attach it to an ME cable (uses 1 channel) and wire any face to a Router or Exchange (the cable's tier sets its bandwidth).
+- Powered by your ME network (64 AE/t + 16 AE/t per active call), it handles up to **8 calls** at Max quality.
+- If your ME network spans dimensions via a Quantum Network Bridge, a single ME Bridge covers all of them.

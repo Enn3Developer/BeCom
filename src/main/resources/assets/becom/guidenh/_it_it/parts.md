@@ -10,39 +10,32 @@ item_ids:
 
 # Componenti e ricette
 
-BeCom fabbrica come fa GregTech:
+BeCom segue le convenzioni di crafting di GregTech:
+- **Componenti intermedi:** si fanno nell'**Assembler**, oppure nel **Circuit Assembler** un livello di tensione più in basso.
+- **Macchine piazzabili:** si fanno al banco attorno a uno scafo del loro livello, oppure costano meno nell'**Assembler** (metà circuiti, cavi GT, piastre e cavi BeCom).
+- **Dispositivi portatili, Line Hatch, Rack di commutazione e tutto ciò che è ME:** solo nell'**Assembler**.
 
-- **I componenti** vengono dall'Assembler, o dal Circuit Assembler un livello di tensione sotto quello del componente.
-- **Quel che piazzi** si fabbrica al banco attorno a uno scafo di macchina del suo livello. Lo fa anche l'Assembler, alla
-  tensione del suo livello, e un po' più a buon mercato: metà dei circuiti, dei cavi GT, delle piastre e dei cavi BeCom.
-- **I dispositivi portatili, le Line Hatch, i Rack di commutazione e tutto ciò che è ME** vengono solo dall'Assembler.
+I **fluidi sostitutivi** seguono le regole standard di GTNH (controlla NEI per tutte le opzioni):
 
-I fluidi accettano i sostituti di GTNH, e NEI mostra ogni alternativa:
-
-| Fluido | Uno qualsiasi tra |
+| Fluido | Alternative accettate |
 | --- | --- |
-| Plastica | Polietilene; Politetrafluoroetilene a metà; Polibenzimidazolo a un sedicesimo |
-| Gomma | Gomma; Gomma stirene-butadiene a tre quarti; Gomma siliconica a metà |
-| Lega per saldatura | Lega per saldatura; Stagno al doppio; Piombo al quadruplo |
+| **Plastica** | Polietilene; PTFE (½ quantità); PBI (1/16 quantità) |
+| **Gomma** | Gomma; Gomma stirene-butadiene (¾ quantità); Gomma siliconica (½ quantità) |
+| **Lega per saldatura** | Lega per saldatura; Stagno (2× quantità); Piombo (4× quantità) |
 
-## Cavo
+## Cavi
 
-Il cavo si posa un blocco alla volta, su bus fino a 128, 512 e 4096 blocchi. Così ogni fabbricazione ne dà quattro, con
-un quarto dell'isolante che prende un cavo GT.
+Dato che i cavi di comunicazione coprono lunghe distanze, ogni ricetta nell'Assembler produce **4 cavi** usando solo un quarto dell'isolante rispetto ai cavi GT:
 
-| Cavo | Assembler | Quattro prendono |
+| Cavo | Livello | Ricetta (ne produce 4) |
 | --- | --- | --- |
-| <ItemLink id="becom:phone_cable:0" showIcon="left">Cavo telefonico</ItemLink> | LV | 8 fili sottili di rame, 144 L di gomma |
-| <ItemLink id="becom:phone_cable:1" showIcon="left">Cavo coassiale</ItemLink> | MV | 4 fili sottili di rame ricotto, una lamina d'alluminio, 144 L di plastica |
-| <ItemLink id="becom:phone_cable:2" showIcon="left">Cavo in fibra</ItemLink> | HV | 4 fibre di vetro, 144 L di plastica |
+| <ItemLink id="becom:phone_cable:0" showIcon="left">Cavo telefonico</ItemLink> | LV | 8 fili sottili di rame + 144 L Gomma |
+| <ItemLink id="becom:phone_cable:1" showIcon="left">Cavo coassiale</ItemLink> | MV | 4 fili sottili di rame ricotto + 1 lamina d'alluminio + 144 L Plastica |
+| <ItemLink id="becom:phone_cable:2" showIcon="left">Cavo in fibra</ItemLink> | HV | 4 fibre di vetro + 144 L Plastica |
 
-## Audio
+## Componenti audio
 
-Un <ItemLink id="becom:part:0" showIcon="left">Altoparlante</ItemLink> e un
-<ItemLink id="becom:part:1" showIcon="left">Microfono</ItemLink> sono ciascuno un magnete, una bobina e una membrana.
-Insieme su un filo, in un guscio di plastica, fanno una <ItemLink id="becom:part:2" showIcon="left">Cornetta</ItemLink>.
-La Cornetta va nel Telefono e nel Videotelefono. L'Altoparlante e il Microfono vanno anche nel Walkie-talkie, nel
-Ricetrasmettitore e nel Telefono cellulare.
+<ItemLink id="becom:part:0" showIcon="left">Altoparlante</ItemLink> e <ItemLink id="becom:part:1" showIcon="left">Microfono</ItemLink> si usano direttamente nel Walkie-talkie, nel Ricetrasmettitore e nel Telefono cellulare. Combinali su un filo per ottenere la <ItemLink id="becom:part:2" showIcon="left">Cornetta</ItemLink>, usata nel Telefono e nel Videotelefono.
 
 <RecipeFor id="becom:part:0" />
 <RecipeFor id="becom:part:1" />
@@ -50,9 +43,9 @@ Ricetrasmettitore e nel Telefono cellulare.
 
 ## Moduli RF
 
-Un Modulo RF è l'emitter e il sensor di un livello sulla sua scheda: il cuore di tutto ciò che trasmette.
+Ogni Modulo RF unisce l'Emitter e il Sensor di un livello su una scheda: è il cuore di tutto ciò che trasmette via radio:
 
-| Modulo | Va in |
+| Modulo | Usato in |
 | --- | --- |
 | <ItemLink id="becom:part:3" showIcon="left">Modulo RF (LV)</ItemLink> | Testa d'antenna T1 |
 | <ItemLink id="becom:part:4" showIcon="left">Modulo RF (MV)</ItemLink> | Testa d'antenna T2, Ricetrasmettitore, Walkie-talkie, Ripetitore di portale, Scheda BeCom (radio) |
@@ -64,15 +57,13 @@ Un Modulo RF è l'emitter e il sensor di un livello sulla sua scheda: il cuore d
 <RecipeFor id="becom:part:5" />
 <RecipeFor id="becom:part:6" />
 
-## Commutazione
+## Componenti di commutazione
 
-Ogni livello commuta a modo suo.
-
-| Componente | Livello | Va in |
+| Componente | Livello | Usato in |
 | --- | --- | --- |
-| <ItemLink id="becom:part:7" showIcon="left">Commutatore crossbar</ItemLink>: relè, barre incrociate | LV | Router, Rack di commutazione (LV), Centrale |
-| <ItemLink id="becom:part:8" showIcon="left">Scheda di commutazione</ItemLink>: chip logici | MV | Router (MV), Rack di commutazione (MV), Ripetitore di portale |
-| <ItemLink id="becom:part:9" showIcon="left">Commutatore di pacchetto</ItemLink>: un system on a chip e la sua memoria | HV | Router (HV), Rack di commutazione (HV), Ripetitore di portale (HV ed EV), Mirror dell'App Store |
+| <ItemLink id="becom:part:7" showIcon="left">Commutatore crossbar</ItemLink> | LV | Router, Rack di commutazione (LV), Centrale |
+| <ItemLink id="becom:part:8" showIcon="left">Scheda di commutazione</ItemLink> | MV | Router (MV), Rack di commutazione (MV), Ripetitore di portale |
+| <ItemLink id="becom:part:9" showIcon="left">Commutatore di pacchetto</ItemLink> | HV | Router (HV), Rack di commutazione (HV), Ripetitore di portale (HV ed EV), Mirror dell'App Store |
 
 <RecipeFor id="becom:part:7" />
 <RecipeFor id="becom:part:8" />

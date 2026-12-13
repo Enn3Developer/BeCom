@@ -16,43 +16,31 @@ quest_ids:
 
 # Antennas
 
-An antenna serves every radio and phone in its reach, ME Phones in their ME network's range aside, repeats all 16 radio channels, links to other
-antennas, and routes the buses cabled to its Line Hatches.
+Antennas bring your network over the air. A working antenna:
+- Gives service to **walkie-talkies** (radio band) and **phones** (phone band) within range *(except ME Phones already inside their ME network)*.
+- Repeats all **16 radio channels**.
+- Automatically links to **other antennas** in range (separately for radio and phone calls, as long as signal is at least Low).
+- Acts as a **Router** for any cable buses attached to its Line Hatches — so wiring a Telephone or Router to an antenna bridges your wired and wireless networks.
 
-## Building one
+## Tiers & specs
 
-An antenna is built like a real radio mast. The head tops a mast of frame boxes standing on a pad of machine casings,
-with antennas hanging under the head and an equipment shelter in front of the pad, where the energy hatch goes. T1 and
-T2 are guyed masts, held up by three guys of frame boxes running down to casing anchors at the back and sides; T3 is a
-self-supporting lattice tower. The higher the head, the further it sees: a tall mast on a hill covers far more than the
-same antenna in a valley. NEI's preview shows each one block by block.
-
-| Antenna | Head | Build | Casings | Mast | Power | Calls | Reach on open ground |
+| Antenna | Controller | Structure | Casings | Mast height | Power | Calls | Open-ground reach |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 (late LV) | <ItemImage id="becom:machine:25004">Antenna T1 Head</ItemImage> | Guyed mast, one dipole | LV Machine Casings | 6 to 32 Steel Frame Boxes | 24 EU/t | 4 | about 64 blocks |
-| T2 (mid MV) | <ItemImage id="becom:machine:25005">Antenna T2 Head</ItemImage> | Taller guyed mast, two crossed dipoles | MV Machine Casings | 8 to 32 Aluminium Frame Boxes | 96 EU/t | 8 | about 128 blocks |
-| T3 (mid HV) | <ItemImage id="becom:machine:25006">Antenna T3 Head</ItemImage> | Lattice tower, panel antennas | HV Machine Casings | 10 to 32 Stainless Steel Frame Boxes | 384 EU/t | 16 | about 256 blocks |
+| **T1** (LV) | <ItemImage id="becom:machine:25004">Antenna T1 Head</ItemImage> | Guyed mast, 1 dipole | LV Machine Casings | 6–32 Steel Frames | 24 EU/t | 4 | ~64 blocks |
+| **T2** (MV) | <ItemImage id="becom:machine:25005">Antenna T2 Head</ItemImage> | Taller guyed mast, 2 crossed dipoles | MV Machine Casings | 8–32 Aluminium Frames | 96 EU/t | 8 | ~128 blocks |
+| **T3** (HV) | <ItemImage id="becom:machine:25006">Antenna T3 Head</ItemImage> | Lattice tower, panel antennas | HV Machine Casings | 10–32 Stainless Steel Frames | 384 EU/t | 16 | ~256 blocks |
 
-An antenna works only while it's loaded and powered. Its Energy Hatches overclock it the way GT's multiblocks
-overclock a recipe, by themselves, as far as their power goes: each overclock is twice the calls for four times the
-power, with the same reach. With too little power or voltage it stays off and says why.
+## Building tips
 
-## What it does
+- **Height matters:** The head sits at the top of the mast. Building a tall mast on a hilltop gives dramatically better coverage than placing the same antenna in a valley.
+- **Check NEI** for the exact block-by-block layout. T1 and T2 use three guy lines anchored to casing pads; T3 is a self-supporting lattice tower. The **Energy Hatch** and any **Line Hatches** go in the equipment shelter in front of the base.
+- **Power & overclocking:** Antennas must be chunk-loaded and powered to work. Supplying extra power via Energy Hatches automatically overclocks them (**2× calls for 4× power**, same reach).
 
-- **Serves devices** in its reach on both bands: walkie-talkies on the radio band, phones on the phone band.
-- **Links to other antennas** wherever their signal reaches at least Low, separately for each band: radio channels
-  travel between antennas on the radio band, calls on the phone band.
-- **Routes buses:** through the Line Hatches in its shelter, it's the router of every bus they join. A Telephone
-  cabled to one gets its calls through the antenna, and a Router cabled to one joins its buses to the antenna: their
-  calls go over the air, to every phone the antennas reach.
+## Antenna screen & team locking
 
-## Its screen
+Right-click the **Antenna Head** to open its screen:
+- View linked antennas and connected Line Hatch buses.
+- Inspect a **coverage map** showing expected ground-level signal around the tower, for either radios or phones.
+- **Team lock:** The owner, their team (ServerUtilities *My Team*, excluding allies and the `"singleplayer"` team on dedicated servers), or a server operator can lock the antenna to their team. Locked antennas only serve team members' devices, but still relay network calls between antennas.
 
-Right-click the head for its screen: the antennas it links to and the buses its Line Hatches join, and a coverage map of
-the signal a player standing on the ground would get around it, for radios or for calls. The owner, their team or a
-server operator can lock it to the owner's team: it then serves only that team's devices, but still carries calls
-along its links. Teams are ServerUtilities' teams, made with its My Team button beside the inventory. A team's allies
-aren't part of it, and on a dedicated server the "singleplayer" team doesn't count.
-
-An antenna maps the land around it when it forms, and again every 5 minutes. A new building in the way shows up at
-the next look.
+> Antennas scan the surrounding terrain when formed and refresh every **5 minutes** — newly built walls or hills show up on the next scan.

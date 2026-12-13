@@ -21,74 +21,58 @@ quest_ids:
 
 # Telefoni
 
-Ogni telefono può chiamare ogni altro telefono verso cui la rete ha un percorso. Il livello di una chiamata è quello del
-suo salto più debole, limitato da entrambi i telefoni. Le chiamate prendono fino a 8 persone: chiunque sia in una può
-aggiungere un telefono dalla tastiera o dai contatti.
+Qualsiasi telefono sulla tua rete può chiamare qualunque altro telefono raggiungibile. Una chiamata può includere fino a **8 giocatori**: chiunque sia già in chiamata può aggiungere altri contatti dalla tastiera o dalla rubrica.
+
+La qualità della chiamata dipende sempre dal tratto più debole del percorso e dal limite dei due telefoni collegati.
 
 ## Telefono cellulare
 
-Il <ItemLink id="becom:mobile_phone" showIcon="left">Telefono cellulare</ItemLink> prende il servizio dalle antenne
-sulla banda telefonica, circa 64 blocchi da una T1 in campo aperto, e dai satelliti a cielo aperto ([Lo spazio e le
-altre dimensioni](space.md)). Le sue chiamate arrivano fino al livello Alto. Prende il suo numero, e il suo
-proprietario, appena qualcuno lo porta con sé, e funziona dall'inventario o da uno slot bauble. La sua batteria tiene
-1.200.000 EU e consuma 4 EU/t in attesa, 16 in chiamata: si carica in un charger o in un battery buffer GT di livello HV
-o superiore. Un telefono scarico si spegne, e resta spento anche dopo la ricarica finché non lo riaccendi.
+Il <ItemLink id="becom:mobile_phone" showIcon="left">Telefono cellulare</ItemLink> ti permette di chiamare e ricevere ovunque ci sia campo — tramite antenne (circa 64 blocchi da una T1 in campo aperto) oppure tramite satelliti a cielo aperto ([Lo spazio e le altre dimensioni](space.md)). La qualità arriva fino al livello **Alto**.
 
-- **Tasto Telefono,** <KeyBind id="key.becom.phone">N</KeyBind>: risponde a un telefono che squilla, riaggancia durante
-  una chiamata, e altrimenti apre lo schermo del telefono. Accovacciati e premilo per rifiutare una chiamata. Risponde
-  anche a un Telefono che squilla entro la sua cornetta, o a un Videotelefono vicino a cui ti trovi.
-- **Squillo:** un telefono portatile squilla da chi lo porta, e lo sentono anche i giocatori vicini. Un avviso in alto
-  a destra, o accanto alla finestra video, dice chi chiama, con i tasti da premere: N risponde, Maiusc+N rifiuta. In
-  modalità silenziosa lo senti solo tu, come una vibrazione.
-- **Tacche** a destra della barra degli strumenti mostrano il tuo servizio mentre tieni in mano un telefono, o il
-  livello della chiamata durante una chiamata, con sopra il nome del livello nel suo colore: "No service" e una x
-  quando non ce n'è.
-- **Settings:** accensione, modalità silenziosa, non disturbare, nascondersi dai contatti e la lista dei bloccati.
-- **Signal:** quello che un [Analizzatore di segnale](analyzer.md) legge per i telefoni dove ti trovi: cosa ti serve e
-  quanto è lontano, da quanto parte il collegamento, quanto toglie ogni perdita e quanto manca al livello successivo.
+**Per iniziare**
+- Ti basta tenerlo nell'inventario una volta: ottiene subito il suo numero a 6 cifre e diventa tuo.
+- Funziona sia dall'inventario che da uno slot bauble, senza bisogno di tenerlo in mano per ricevere chiamate.
+- Si ricarica in un qualsiasi caricatore o battery buffer GregTech di livello **HV o superiore** (batteria da 1.200.000 EU; consuma 4 EU/t in standby e 16 EU/t in chiamata). Se si scarica del tutto, dopo la ricarica dovrai riaccenderlo a mano.
+
+**Comandi e interfaccia**
+- Premi <KeyBind id="key.becom.phone">N</KeyBind> per rispondere, riagganciare o aprire lo schermo del telefono. Premi **Maiusc + <KeyBind id="key.becom.phone">N</KeyBind>** per rifiutare una chiamata. Lo stesso tasto risponde anche a un Telefono fisso o a un Videotelefono vicino che sta squillando.
+- Quando squilla, lo sentono anche i giocatori vicini, a meno che non attivi la **modalità silenziosa** (in quel caso senti solo la vibrazione). Un avviso a schermo mostra chi chiama e i tasti per rispondere o rifiutare.
+- Tenendolo in mano vedi le tacche del segnale accanto alla hotbar (o la qualità della chiamata in corso).
+- In **Settings** trovi accensione, modalità silenziosa, non disturbare, modalità non in elenco e lista bloccati.
+- In **Signal** vedi a cosa sei agganciato e cosa ti sta indebolendo il segnale, esattamente come con l'[Analizzatore di segnale](analyzer.md).
 
 ## Videotelefono
 
-Il <ItemLink id="becom:machine:25009" showIcon="left">Videotelefono</ItemLink> è un vivavoce con uno schermo
-per le reti cablate, a MV e 32 EU/t. Collegalo con Cavo telefonico a un Router, come un Telefono. Chiunque
-sia entro 4 blocchi è nella sua chiamata e sul suo schermo, e il suo altoparlante porta la chiamata a 16 blocchi.
-Riaggancia da solo 30 secondi dopo che l'ultima persona se ne va.
+Il <ItemLink id="becom:machine:25009" showIcon="left">Videotelefono</ItemLink> è un vivavoce con schermo pensato per le reti cablate (MV, 32 EU/t). Si collega a un Router con Cavo telefonico, esattamente come un Telefono fisso.
 
-Clic destro per usarlo: il display e i tasti di un Telefono ([La rete cablata](wired.md)) sotto uno schermo per il
-video, con tre tasti di chiamata rapida, da M1 a M3. Visto che è un vivavoce, il suo tasto largo serve anche a
-rispondere e a riagganciare, e il suo tasto **Camera** accende o spegne la sua fotocamera per le videochiamate.
+- Fai clic destro per comporre un numero, rispondere, riagganciare, accendere o spegnere la **Camera** o usare i 3 tasti rapidi (M1–M3).
+- Chiunque si trovi entro **4 blocchi** entra automaticamente nella chiamata e nell'inquadratura; l'altoparlante si sente fino a **16 blocchi**.
+- Riaggancia da solo 30 secondi dopo che tutti si sono allontanati.
 
 ## Videochiamate
 
-I Telefoni cellulari, i Telefoni ME e i Videotelefoni mostrano il video. La fotocamera frontale mostra il tuo
-personaggio, che si muove quando ti muovi e annuisce quando parli. La fotocamera posteriore mostra quello che vedi, da
-un Telefono cellulare o da un Telefono ME, nelle chiamate tra due persone al livello Alto o meglio, e parte spenta. Il
-Videotelefono non ha fotocamera posteriore, ma mostra quella dell'altra parte.
+Telefoni cellulari, Telefoni ME e Videotelefoni supportano le videochiamate:
+- **Fotocamera frontale:** mostra il tuo personaggio, che si muove e annuisce mentre parli.
+- **Fotocamera posteriore:** mostra ciò che vedi in prima persona (solo su Telefono cellulare e Telefono ME, nelle chiamate 1-a-1 con segnale **Alto** o superiore; parte spenta). Il Videotelefono può comunque vedere la fotocamera posteriore dell'altro giocatore.
 
-| Livello | Fotocamera frontale | Fotocamera posteriore |
+Durante una chiamata compare una piccola finestra video in un angolo. Dalla scheda **Video** del telefono puoi ingrandirla a tutto schermo, gestire le fotocamere o nasconderla.
+
+| Livello segnale | Fotocamera frontale | Fotocamera posteriore |
 | --- | --- | --- |
-| Basso | Bloccata, "Segnale debole"; la voce continua | Spenta |
-| Medio | Alta 48 pixel, 5 immagini al secondo, disturbata | Spenta |
-| Alto | Alta 96 pixel, 12 al secondo, un po' disturbata | 2 immagini al secondo |
-| Massimo | Alta 192 pixel, ogni fotogramma, pulita | 5 immagini al secondo |
+| **Basso** | Bloccata ("Segnale debole"); la voce continua | Spenta |
+| **Medio** | Bassa risoluzione (48px), 5 fps, disturbata | Spenta |
+| **Alto** | Più nitida (96px), 12 fps, leggero rumore | 2 fps |
+| **Massimo** *(solo Telefoni ME)* | Nitida (192px), fluida, pulita | 5 fps |
 
-Solo una chiamata tra due Telefoni ME arriva al Massimo: ogni altro telefono si ferma all'Alto.
+## Telefono ME e Ponte ME
 
-Durante una chiamata, una piccola finestra in un angolo mostra l'altra parte. La scheda Video dello schermo del
-telefono la mostra a tutto schermo, accende o spegne ogni fotocamera, e nasconde o mostra la finestra.
+Il <ItemLink id="becom:me_phone" showIcon="left">Telefono ME</ItemLink> è un Telefono cellulare integrato nella tua rete AE2. Collegalo a un **Terminale di sicurezza ME** (come un Terminale wireless) e ricaricalo in un **Caricatore ME**.
 
-## Telefono ME
+- Nel raggio dei tuoi Punti d'accesso wireless ME ha segnale **Massimo**, e i Telefoni ME sulla stessa rete si chiamano tra loro senza bisogno di antenne.
+- Fuori dal raggio ME funziona come un normale Telefono cellulare (antenne e satelliti, fino a segnale Alto).
+- Quando è in rete, le sue app possono leggere le scorte e avviare crafting automatici (rispettando i tuoi permessi di sicurezza e Craft di AE2).
 
-Il <ItemLink id="becom:me_phone" showIcon="left">Telefono ME</ItemLink> è un Telefono cellulare collegato a una rete ME.
-Collegalo a un Terminale di sicurezza ME, come un Terminale wireless: ha servizio al livello Massimo ovunque arrivino i
-Punti d'accesso wireless ME di quella rete. Fuori da quella portata è un Telefono cellulare: lo servono antenne e
-satelliti, con il segnale di un Telefono cellulare, fino all'Alto. I Telefoni ME della stessa rete ME si chiamano senza
-antenne. Si carica in un Caricatore.
-
-Le sue app possono leggere le scorte della rete e craftare su di essa finché è nella portata, come faresti da un
-Terminale wireless: la sicurezza di AE2 vale per te che tieni il telefono, e per craftare serve il suo permesso Craft.
-
-Per chiamare qualsiasi altro telefono, la rete ME vuole un
-<ItemLink id="becom:machine:25008" showIcon="left">Ponte ME</ItemLink>: mettilo su un cavo ME, dove prende
-un canale, e collegalo con il cavo, su qualsiasi faccia, a un Router o a una Centrale: il livello del cavo ne decide la velocità. Va con l'energia della sua rete ME, 64 AE/t e 16 in più per chiamata, unisce le due reti al livello Massimo e porta 8 chiamate insieme. Una rete ME porta le chiamate in ogni dimensione che raggiunge, attraverso un Quantum
-Network Bridge, e un solo Ponte ME la serve tutta.
+Per chiamare telefoni esterni alla rete ME, ti serve un <ItemLink id="becom:machine:25008" showIcon="left">Ponte ME</ItemLink>:
+- Collegalo a un cavo ME (usa 1 canale) e cabla una faccia qualsiasi a un Router o a una Centrale (il livello del cavo decide la banda).
+- Usa l'energia della rete ME (64 AE/t + 16 AE/t per chiamata attiva) e gestisce fino a **8 chiamate** a qualità Massima.
+- Se la tua rete ME attraversa più dimensioni con un Quantum Network Bridge, un solo Ponte ME copre tutto.

@@ -12,43 +12,25 @@ quest_ids:
 
 # L'Analizzatore di segnale
 
-Tieni in mano un <ItemLink id="becom:signal_analyzer" showIcon="left">Analizzatore di segnale</ItemLink> e una
-sovrimpressione mostra il tuo segnale, riletto ogni secondo. Non vuole corrente. Gli operatori del server possono
-stampare la stessa lettura in chat con `/becom signal`.
+Tieni in mano un <ItemLink id="becom:signal_analyzer" showIcon="left">Analizzatore di segnale</ItemLink> per vedere in sovrimpressione la tua ricezione wireless, aggiornata ogni secondo. Non consuma energia. *(Gli operatori del server possono anche usare `/becom signal` in chat.)*
 
-Legge due bande:
+Misura entrambe le bande wireless nel punto in cui ti trovi:
+- **Radio (VHF):** ciò che riceverebbe un Walkie-talkie da antenne e satelliti.
+- **Telefoni (UHF):** ciò che riceverebbe un Telefono cellulare.
 
-- **Radio (VHF):** quello che avrebbe un walkie-talkie dalle antenne e dai satelliti dove ti trovi.
-- **Telefoni (UHF):** quello che avrebbe un Telefono cellulare.
+## Vista rapida vs. vista dettagliata
 
-## Leggere una banda
+**A colpo d'occhio:** ogni banda mostra le tacche di segnale, l'SNR in dB (colorato per livello) e la **perdita maggiore** — il primo problema da risolvere. Se nulla ti ostacola, mostra invece cosa ti sta servendo (antenna T1/T2/T3 o satelliti). *"Nessun servizio"* indica che un telefono qui non ha campo (nota: i Walkie-talkie possono comunque parlare tra loro direttamente fino a ~80 blocchi, cosa che l'analizzatore non mostra).
 
-A colpo d'occhio è una riga per banda: quattro tacche di segnale e l'SNR, colorati secondo il livello, poi la **perdita
-maggiore**, la prima da sistemare, con la sua icona. Se non c'è niente in mezzo dice invece chi ti serve: un'antenna T1,
-T2 o T3, o i satelliti. "Nessun servizio" vuol dire che qui un telefono non ha servizio. Un walkie raggiunge comunque le
-altre radio dritto, per circa 80 blocchi, e l'analizzatore non lo mostra.
+**Tieni premuto Accovacciati** per il dettaglio completo:
+- Mostra l'antenna che ti serve (con distanza e freccia direzionale) oppure i satelliti in orbita.
+- Disegna una barra per il **bilancio iniziale** (T1: 42 dB, T2: 48 dB, T3: 54 dB; oppure forza dei satelliti), seguita da tutte le perdite ordinate dalla più grande, e quanti dB mancano per salire al livello successivo ([Come funziona il segnale](signal.md)).
 
-**Accovacciati** per vedere ogni termine. Ogni banda dice chi la serve (un'antenna, con quanto è lontana e una freccia
-che la indica, o i satelliti in cielo), poi disegna una barra per quello con cui parte il collegamento, una per ogni
-perdita che ne toglie qualcosa, dalla maggiore, e quello che resta al livello che ne esce. L'ultima riga dice quanti dB
-mancano al livello successivo ([Come funziona il segnale](signal.md)):
+## Risolvere i problemi di segnale
 
-- **Bilancio:** quello da cui parte l'antenna: 42 dB per una T1, 48 per una T2, 54 per una T3.
-- **Distanza:** cresce di 6 dB ogni volta che la distanza raddoppia. Avvicinati, o usa un'antenna più forte.
-- **Terreno:** una collina o un edificio tra te e l'antenna. Alza l'antenna su un albero più alto, o mettila sulla
-  collina.
-- **Copertura:** quello che hai sopra la testa. Esci all'aperto, o porta un'antenna giù da te.
-- **Meteo:** pioggia o temporale dove sei tu o l'antenna, sulla banda telefonica, e su entrambe le bande dai satelliti.
-  Passa.
-- **Rumore:** 10 dB in una dimensione senza cielo.
-
-Dai satelliti, la prima barra è quanto danno, secondo quanti sono in orbita, e quanto ne tolgono copertura e meteo.
-
-## Leggerlo in pratica
-
-- **Basso e disturbato:** guarda la perdita maggiore. Terreno vuol dire che l'antenna deve stare più in alto; distanza
-  vuol dire che serve un'antenna di livello più alto o una seconda a metà strada.
-- **Nessuno sotto terra:** la copertura è oltre quello che qualsiasi antenna può recuperare. Porta giù un cavo dalla Line
-  Hatch di un'antenna in superficie, e chiama da un Telefono collegato.
-- **Bene fuori, niente dentro:** è la copertura. Conta ogni blocco dai tuoi occhi fino alla cima del tetto: sotto un
-  tetto di un blocco sopra una stanza alta due, circa 3,5 dB sulla banda telefonica, e di più con un soffitto più alto.
+- **La perdita maggiore è il terreno:** c'è una collina o un edificio in mezzo. Alza l'antenna su un albero più alto o spostala in cima a un'altura.
+- **La perdita maggiore è la distanza:** avvicinati, passa a un'antenna di livello superiore o metti un'antenna intermedia a metà strada.
+- **Nessun segnale sotto terra (Copertura):** la roccia sopra di te blocca più dB di quanto qualsiasi antenna possa compensare. Porta giù un cavo dalla Line Hatch di un'antenna in superficie e piazza un Telefono fisso.
+- **Prende fuori, cade dentro:** la copertura conta ogni blocco dai tuoi occhi fino alla cima del tetto (anche un tetto di 1 blocco sopra una stanza alta 2 costa ~3,5 dB sui telefoni, e soffitti più alti costano ancora di più). Esci all'aperto, usa lucernari in vetro o avvicina un'antenna.
+- **Perdita da meteo:** pioggia o temporale su di te o sull'antenna (colpisce telefoni e satelliti). Passerà da sola.
+- **Rumore (10 dB):** penalità fissa nelle dimensioni senza cielo, come il Nether.

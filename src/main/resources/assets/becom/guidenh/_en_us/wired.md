@@ -29,117 +29,80 @@ quest_ids:
 
 # The wired network
 
-The first tier, from LV: Telephones on a building's cable, and cable between buildings. Wire is digital: it loses
-nothing, rain or shine, and what it gives you is room for calls.
+Your first communications network starts at **LV** with wired Telephones and cables. Wired links are digital — they never lose signal quality, rain or shine. What matters on wire is **cable length** and **bandwidth** (how many calls fit at once).
 
-## Telephone and cable
+## Telephone
 
-<ItemLink id="becom:telephone" showIcon="left">Telephone</ItemLink> is a block. It gets its six-digit number when you
-place it, and it's yours. Right-click it to pick up the handset: if exactly one other phone is in reach it rings that
-one straight away; otherwise the phone screen opens to dial. Walk more than about a block away, or right-click again,
-and you hang up. Picking up a ringing Telephone answers it. Sneak and right-click to open its screen without lifting the
-handset, for its settings and recent calls. A Telephone sounds narrow and gritty: its calls never go above Low.
+The <ItemLink id="becom:telephone" showIcon="left">Telephone</ItemLink> is a placed landline block. It gets its own 6-digit number as soon as you place it, and belongs to you.
 
-Its screen has a display, a keypad and four speed-dial keys, M1 to M4. Click a speed-dial key to dial the number stored
-on it; right-click it to store the number typed on the keypad, or to empty it when nothing is typed. Only the owner,
-their team or a server operator can store one. Under them, **Redial** calls the last number you called, **Calls** steps
-through the recent calls, with an orange light for missed ones, and **Menu** steps through **Do not disturb**,
-**Unlisted** and the blocked list. On a recent call, **Dial** calls it back and **C** twice blocks whoever was on the
-other end; in the menu, **Dial** switches the setting shown and **C** unblocks the player shown.
+- **Right-click** to pick up the handset (or answer if it's ringing). If there's only one other reachable phone on the network, it rings that phone immediately; otherwise, the dial screen opens.
+- **Walk away** (more than about 1 block) or **right-click again** to hang up.
+- **Sneak + right-click** to open its screen without lifting the handset (for settings and call history).
+- Audio quality is capped at **Low** (narrow and gritty, like an old landline).
 
-There are three cables. Each joins only cable of its own tier, and a bus of it carries its rate up to its reach, and
-nothing past it:
+**Keypad & menu**
+- **M1–M4 (Speed dial):** Left-click to call the stored number. Right-click to save the number you typed (or clear the slot if empty). Only the owner, their team, or a server operator can edit speed dials.
+- **Redial** calls your last dialed number.
+- **Calls** cycles through recent calls (an orange light marks missed calls). Press **Dial** to call back, or press **C** twice to block that caller.
+- **Menu** cycles through **Do not disturb**, **Unlisted**, and your **Blocked** list. Press **Dial** to toggle a setting, or **C** to unblock a player.
 
-| Cable | Tier | Rate | Longest bus |
+## Cables & buses
+
+There are three tiers of communication cable. Each only connects to cables of the **same tier**, works like a GregTech cable (use **Wire Cutters** to open or close sides), and isn't washed away by water.
+
+| Cable | Tier | Bandwidth | Max bus length |
 | --- | --- | --- | --- |
 | <ItemLink id="becom:phone_cable:0" showIcon="left">Phone Cable</ItemLink> | LV | 16 KB/s | 128 blocks |
 | <ItemLink id="becom:phone_cable:1" showIcon="left">Coaxial Cable</ItemLink> | MV | 64 KB/s | 512 blocks |
 | <ItemLink id="becom:phone_cable:2" showIcon="left">Fibre Cable</ItemLink> | HV | 256 KB/s | 4096 blocks |
 
-A voice call takes 2 KB/s, a video call 8 KB/s. Cable joins like GT's: placed against a block, it joins that block, and
-GT wire cutters open and close its sides. It opens a side only toward something that takes it, and water doesn't wash
-it away.
+A voice call uses **2 KB/s**, and a video call uses **8 KB/s**.
 
-## Buses
-
-A bus is a run of cable of one tier, joined side to side, and everything it reaches: phones, routers and gateways. It
-works only with a working router on it, and only up to its cable's longest bus; past that it carries nothing. Everything
-on a bus shares its rate. A call between two phones on one bus crosses it twice, in and out of the router.
-
-A router ends a bus: cable on another of its faces is another bus, counted from zero again. A bus between two routers
-joins them, so calls cross from one to the other; that's how a network reaches the next building. Past what a bus of
-Fibre reaches, calls go by radio, through antennas, or through an ME network.
+**How buses work:**
+- A **bus** is a continuous run of same-tier cable along with everything attached to it.
+- Every bus needs a working **Router** (or Exchange/Antenna) on it, and stops working completely if it exceeds its cable's max length.
+- Everything on the same bus shares its bandwidth (a call between two phones on the same bus uses the bus twice — to the router and back).
+- A Router **ends** a bus: cable attached to another face starts a fresh bus from 0 blocks. Run a cable between two Routers to link separate buildings.
 
 ## Router
 
-A <ItemLink id="becom:machine:25003" showIcon="left">Router</ItemLink> routes the calls of every bus joining it. It
-takes cable up to its tier, on any face: the LV one Phone Cable, 8 calls at once on 8 EU/t, the
-<ItemLink id="becom:machine:25002" showIcon="left">Router (MV)</ItemLink> up to Coaxial, 16 calls on 32 EU/t, the
-<ItemLink id="becom:machine:25013" showIcon="left">Router (HV)</ItemLink> up to Fibre, 32 calls on 128 EU/t.
+A <ItemLink id="becom:machine:25003" showIcon="left">Router</ItemLink> connects and routes calls across all buses attached to its faces. It accepts any cable up to its own tier:
 
-Right-click it for its screen: the calls it carries, a row for each bus joining it, with its cable, its length against
-the longest bus and what it carries, then what's on those buses: each phone by number with what it's doing, then the
-routers and gateways. WAILA shows the same rows. The Satellite Dish, the Satellite Launch Pad, the ME Bridge and the
-Portal Relay show a status line on top, green when the machine works and red with the reason when it doesn't, then
-labelled rows, such as their calls and backhaul. Anything wrong is listed under the rows, below a rule: in red, or in
-orange for a warning.
+| Router | Accepts cables up to | Max calls | Power |
+| --- | --- | --- | --- |
+| <ItemLink id="becom:machine:25003" showIcon="left">Router</ItemLink> (LV) | Phone Cable | 8 | 8 EU/t |
+| <ItemLink id="becom:machine:25002" showIcon="left">Router (MV)</ItemLink> | Coaxial Cable | 16 | 32 EU/t |
+| <ItemLink id="becom:machine:25013" showIcon="left">Router (HV)</ItemLink> | Fibre Cable | 32 | 128 EU/t |
+
+Right-click a Router to inspect active calls, each connected bus (cable type, length, and load), and every phone or gateway on those buses. Any errors appear in red (or orange for warnings) at the bottom.
 
 ## Line Hatch
 
-A multiblock joins buses through its Line Hatches:
-<ItemLink id="becom:machine:25016" showIcon="left">Line Hatch (LV)</ItemLink>,
-<ItemLink id="becom:machine:25017" showIcon="left">Line Hatch (MV)</ItemLink> and
-<ItemLink id="becom:machine:25018" showIcon="left">Line Hatch (HV)</ItemLink>. Each takes one cable, on its front face,
-up to its tier's, and joins that bus to the multiblock it's part of: an Exchange or an antenna as its router, a
-Satellite Dish as its backhaul. Its lamp is lit while that multiblock works. Out of a formed one, it joins nothing.
+Multiblocks connect to cable buses through **Line Hatches**: <ItemLink id="becom:machine:25016" showIcon="left">Line Hatch (LV)</ItemLink>, <ItemLink id="becom:machine:25017" showIcon="left">Line Hatch (MV)</ItemLink>, and <ItemLink id="becom:machine:25018" showIcon="left">Line Hatch (HV)</ItemLink>.
+
+Each hatch takes one cable on its **front face** (up to its tier) and links that bus to its multiblock — routing calls for an Exchange or Antenna, or acting as backhaul for a Satellite Dish. Its lamp lights up when the multiblock is running.
 
 ## Exchange
 
-An <ItemLink id="becom:machine:25001" showIcon="left">Exchange</ItemLink> is a big router: a hall of switching racks. It
-switches calls between every bus its Line Hatches join.
+An <ItemLink id="becom:machine:25001" showIcon="left">Exchange</ItemLink> is a multiblock switching hall for large networks — essentially a high-capacity Router you can expand.
 
-The hall is 3 blocks wide, 5 tall and 5 to 19 deep:
+**Building the hall (3 wide × 5 tall × 5–19 deep)**
+- Build a front wall (with the controller centered on the second row) and a back wall out of casings.
+- Between them, place **1 to 8 rack slices**, separated by frame posts, with a line of Frame Boxes along the top ridge.
+- Every casing and frame must match a **single tier** (LV + Steel, MV + Aluminium, or HV + Stainless Steel). Mixing tiers prevents it from forming; upgrading requires recasing.
+- Place at least one **Energy Hatch** and one **Line Hatch** on the end walls, roof, or floor.
+- The **Structure Projector** supports it: stack size (or the length channel) sets the number of slices, and the casing channel sets the tier.
 
-- **A front cap** with the controller in the middle of its second row, and **a back cap**, each a wall of casings.
-- **1 to 8 rack slices**, with a slice of frame posts before and after each. A rack slice's side walls take 4 racks,
-  two on each side.
-- **A cable ladder** of frame boxes along the ridge, over every slice.
+**Switching Racks & capacity**
+Each rack slice holds up to **4 Switching Racks** (two per side wall), up to the hall's tier:
+- <ItemLink id="becom:machine:25019" showIcon="left">Switching Rack (LV)</ItemLink>: 8 calls (+4 EU/t)
+- <ItemLink id="becom:machine:25020" showIcon="left">Switching Rack (MV)</ItemLink>: 16 calls (+16 EU/t)
+- <ItemLink id="becom:machine:25021" showIcon="left">Switching Rack (HV)</ItemLink>: 32 calls (+64 EU/t)
 
-Its tier is its casings': all LV, MV or HV Machine Casings, with Steel, Aluminium or Stainless Steel Frame Boxes to
-match. A mixed hall doesn't form. Its racks and Line Hatches go up to that tier, so an MV hall takes LV and MV racks,
-and cable up to Coaxial. Upgrading it means recasing it.
+Base power is **24 EU/t** (LV), **96 EU/t** (MV), or **384 EU/t** (HV), plus the racks. Like GT multiblocks, extra Energy Hatch power automatically **overclocks** the Exchange — with perfect overclocks (**4× calls for 4× power**). Rack lamps light up from front to back as calls fill them. Right-click the controller to view call load, rack layout, and every Line Hatch bus.
 
-Energy Hatches and Line Hatches go on the caps, the roof and the floor; it needs at least one of each. The Structure
-Projector builds it: its stack size, or the length channel, sets the slices, and the machine casing channel the tier.
+## Numbers, privacy & teams
 
-**Switching Racks** are hatches on its side walls:
-<ItemLink id="becom:machine:25019" showIcon="left">Switching Rack (LV)</ItemLink> switches 8 calls at once,
-<ItemLink id="becom:machine:25020" showIcon="left">Switching Rack (MV)</ItemLink> 16 and
-<ItemLink id="becom:machine:25021" showIcon="left">Switching Rack (HV)</ItemLink> 32. The hall switches as many calls as
-its racks add up to; with none it switches nothing. Racks fill from the front, and a rack's lamps are lit while calls use
-it, so you can see from outside how busy it is. When every way between two phones is full, the next caller hears busy.
-Calls already going keep their way.
-
-It draws for its tier and its racks: 24 EU/t for an LV hall, 96 for MV and 384 for HV, and 4, 16 or 64 EU/t more for
-each LV, MV or HV rack. Its Energy Hatches run it the way GT's multiblocks run a recipe: their average voltage, and all
-their amps, one for a lone hatch. Below what it draws, or more than a tier under its hall's voltage, it stays off and
-says why. Past that, it overclocks by itself as far as their power goes, and its overclocks are perfect: four times the
-calls for four times the power.
-
-Right-click its controller for its own screen, in place of GT's terminal: its tier and whether it works, then its calls,
-"9 of 72", with a bar, its data in KB/s over how many routes, and how many numbers it reaches through how many
-exchanges. Its racks show as the hall holds them, a column a slice, the left wall over the right: a free slot is a dashed
-"+", and a rack's lamp is lit while it's in use. Then a row for each Line Hatch: what's on its bus, its length, its cable
-and what it carries, or in red why it carries nothing. While it isn't formed, the screen says why.
-
-## Numbers and contacts
-
-Every phone has a six-digit number: a Telephone or a Videophone from when it's placed, a carried phone from when someone
-first carries it. It belongs to whoever placed it, or first carried it. A Telephone's screen has a keypad, speed dial
-and its recent and missed calls; a carried phone's also has contacts, listed by their owners' names. Their settings hold
-do-not-disturb, hiding from contacts and a block list, which only the owner, their team or a server operator can change.
-A caller gets at most 5 attempts a minute.
-
-Teams are ServerUtilities' teams, made with its My Team button beside the inventory: a team's owner, moderators and
-members count, its allies don't. On a dedicated server, the "singleplayer" team a world first played alone keeps doesn't
-count, since anyone there may join it. Without ServerUtilities, only the owner and operators can change them.
+- Every phone gets a unique **6-digit number** (when placed for wired phones, or when first carried for mobile phones) and belongs to its owner.
+- Settings like **Do not disturb**, **Unlisted**, and **Blocked** can only be changed by the owner, their team, or a server operator. Callers are limited to 5 attempts per minute.
+- **Teams** use ServerUtilities (*My Team* next to your inventory): owners, moderators, and members count, while allies do not. On dedicated servers, the default `"singleplayer"` team is ignored.

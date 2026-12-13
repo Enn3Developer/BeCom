@@ -25,113 +25,76 @@ quest_ids:
 
 # Lo spazio e le altre dimensioni
 
-## Satelliti
+Le antenne coprono solo aree locali in una singola dimensione. Per coprire un intero mondo — o chiamare amici nel Nether, nell'End o su altri pianeti — ti servono **satelliti** e **Ripetitori di portale**.
 
-Un <ItemLink id="becom:satellite" showIcon="left">Satellite</ItemLink> va in orbita su un
-<ItemLink id="becom:satellite_rocket" showIcon="left">Razzo per satelliti</ItemLink>, da una
-<ItemLink id="becom:machine:25010" showIcon="left">Rampa di lancio per satelliti</ItemLink>: un complesso di
-lancio di Clean Stainless Steel Machine Casing e Stainless Steel Frame Box. Una rampa 7 per 7 intorno a una fossa di
-scarico, con il controller sul bordo anteriore e accanto l'energy hatch e il maintenance hatch; una torre di servizio
-dietro la rampa, con un bus d'ingresso per i razzi alla base e due bracci mobili che sporgono sulla rampa; un serbatoio
-del propellente accanto, con un portello d'ingresso per il carburante; e i parafulmini sugli angoli anteriori. Un lancio
-dura 30 s a 480 EU/t con 1.000 L di carburante, e mette un satellite sopra la dimensione della rampa. Il razzo sta nella
-fossa durante il conto alla rovescia e decolla quando finisce. I problemi di manutenzione lo allungano, e qualsiasi
-blocco che ferma la luce sopra la fossa mette il lancio in pausa finché non si libera; il vetro no. La sua energy hatch la manda
-in overclock come le strutture di GT con una ricetta: ogni overclock è metà del tempo per quattro volte l'energia.
+## Satelliti e Rampa di lancio
 
-I satelliti scendono dopo circa 100 giorni di Minecraft, un quinto in più o in meno: circa 33 ore di server acceso.
-Dormire la notte non li fa scendere prima. Continua a lanciarne.
+Combina un <ItemLink id="becom:satellite" showIcon="left">Satellite</ItemLink> con i pezzi del razzo di Galacticraft per costruire un <ItemLink id="becom:satellite_rocket" showIcon="left">Razzo per satelliti</ItemLink>, poi lancialo da una <ItemLink id="becom:machine:25010" showIcon="left">Rampa di lancio per satelliti</ItemLink>.
 
-Lo schermo della rampa dice **Lancio in corso**, con i secondi e una barra di avanzamento, **In pausa** o **Pronta**,
-poi i razzi in attesa, il carburante in litri e per quanti lanci basta, e i satelliti di ogni dimensione, con le loro
-chiamate e quando scende il prossimo. La sua scheda **Orbita**, accanto a **Lanci**, ha una tabella dei cieli:
-**Sopra**, **Su**, **Livello**, **Chiamate** e **Chi lo usa**: parabole, collegamenti dai ricevitori di altri pianeti e
-telefoni a cielo aperto. Sotto c'è una previsione del cielo della rampa per i prossimi 60 giorni, se non sale altro,
-con il numero sotto cui il suo livello scende, e un avviso in rosso quando succederà: "Scende a Basso tra 29 giorni,
-quando ne cadono 3 insieme: il cielo porta allora 26 chiamate, non 36."
+**Costruire e usare la Rampa di lancio**
+- Costruita in **Clean Stainless Steel Machine Casing** e **Stainless Steel Frame Box** (controlla NEI per la rampa 7×7, la fossa di scarico, la torre di servizio, il serbatoio e i parafulmini).
+- **Hatch:** Energy Hatch e Maintenance Hatch sul bordo anteriore accanto al controller; Input Bus (per i razzi) alla base della torre di servizio; Input Hatch (per il carburante) sul serbatoio del propellente.
+- **Cielo aperto:** qualsiasi blocco che blocca la luce sopra la fossa mette il lancio in pausa *(il vetro va bene)*.
+- **Costo del lancio:** **30 secondi** a **480 EU/t** e **1.000 L** di carburante per satellite. Va in overclock come i multiblocchi GT (**metà tempo per 4× energia**); i problemi di manutenzione lo rallentano.
+- **Durata in orbita:** i satelliti rientrano dopo circa **100 giorni di Minecraft** (~33 ore di server acceso; dormire non accelera il rientro), quindi continua a lanciarne di nuovi.
 
-## Salti ai satelliti
+Apri lo schermo della rampa per vedere lo stato del lancio, il carburante e la scheda **Orbita** — con la costellazione di ogni dimensione, le chiamate attive e una previsione a 60 giorni che ti avvisa prima che il livello del segnale cali.
 
-Con 5 satelliti sopra una dimensione, ogni Telefono cellulare e ogni radio sotto il suo cielo aperto li raggiunge, al
-livello Basso. I Telefoni ME li usano solo fuori dalla portata della loro rete ME. Più satelliti danno un segnale più
-forte:
+## Copertura satellitare
 
-| Satelliti | Livello |
+Quando ci sono satelliti in orbita sopra una dimensione, ogni Telefono cellulare, Walkie-talkie e Ricetrasmettitore a **cielo aperto** può agganciarli (i Telefoni ME li usano solo fuori dalla portata ME; le dimensioni senza cielo, come il Nether, non possono avere satelliti).
+
+| Satelliti in orbita | Livello segnale |
 | --- | --- |
-| 5 | Basso |
-| 14 | Medio |
-| 37 | Alto |
-| 100 | Massimo, e non di più oltre |
+| **5** | Basso *(proprio al limite — pioggia o un tetto lo tagliano)* |
+| **14** | Medio *(stabile)* |
+| **37** | Alto |
+| **100** | Massimo *(tetto massimo)* |
 
-Un tetto indebolisce un salto ai satelliti della sua copertura, la pioggia di 3 dB e un temporale di 6 dove cade pioggia
-o neve, e sotto terra sparisce. Con soli 5 satelliti il salto sta proprio al limite del livello Basso, quindi una
-qualsiasi di queste cose lo taglia; 14 lo tengono al Medio. Le radio a cielo aperto si sentono attraverso i satelliti, a
-qualsiasi distanza. Le dimensioni senza cielo, come il Nether, non ne hanno.
-
-Ogni satellite porta 2 chiamate, condivise da tutto ciò che sta sotto quel cielo: telefoni, parabole e ricevitori. 18
-satelliti portano 36 chiamate insieme, e la chiamata successiva trova occupato finché una non finisce.
+- **Capacità:** ogni satellite gestisce **2 chiamate simultanee**, condivise da tutto ciò che usa il cielo di quella dimensione (telefoni, parabole e ricevitori planetari).
+- **Meteo e copertura:** i tetti indeboliscono il segnale; la pioggia costa **3 dB** e i temporali **6 dB**. Sotto terra il segnale satellitare sparisce.
+- **Radio:** a cielo aperto, le radio si raggiungono a qualsiasi distanza nella stessa dimensione tramite i satelliti (senza però attraversare dimensioni).
 
 ## Parabola satellitare
 
-Una <ItemLink id="becom:machine:25011" showIcon="left">Parabola satellitare</ItemLink> collega la sua rete a
-ogni altra parabola della sua dimensione, attraverso i satelliti, e nell'Overworld a ogni pianeta con un Ricevitore
-radio per razzi. È una stazione di terra a 384 EU/t: una parabola di Clean Stainless Steel Machine Casing rivolta dritta in
-alto, larga 7 al bordo, con un illuminatore tenuto sopra di lei da quattro sostegni di Stainless Steel Frame Box, su un
-piedistallo. Il controller sta in un basamento ai suoi piedi, con accanto l'energy hatch, il maintenance hatch e una Line
-Hatch. Vuole cielo aperto sopra tutta la parabola. Collega con un cavo la sua Line Hatch a un Router o a una Centrale:
-quel bus è la sua dorsale, e il livello del suo cavo ne decide la velocità. La pioggia sulla parabola toglie 3 dB al suo salto, un temporale 6, e
-ogni problema di manutenzione 2 dB.
+Una <ItemLink id="becom:machine:25011" showIcon="left">Parabola satellitare</ItemLink> collega la tua rete cablata a ogni altra Parabola satellitare nella stessa dimensione — e nell'Overworld anche a qualsiasi pianeta con un Ricevitore radio per razzi.
 
-Una parabola porta al massimo 32 chiamate, il doppio per ogni overclock che le danno le sue energy hatch, come nelle
-strutture di GT, a quattro volte l'energia; e mai più di quante ne stiano nel livello del suo salto: un salto al Basso
-porta 4 KB/s, posto per 2 chiamate, al Medio 16 KB/s, all'Alto 64 e al Massimo 256, a 2 KB/s per chiamata.
+- **Struttura:** una parabola di Clean Stainless Steel larga 7 rivolta verso l'alto, con un illuminatore su quattro sostegni in Stainless Steel Frame Box e un basamento ai piedi con controller, Energy Hatch, Maintenance Hatch e **una sola Line Hatch**. Richiede cielo aperto sopra l'intera parabola.
+- **Dorsale (Backhaul):** collega la Line Hatch con un cavo a un Router o a una Centrale (il livello del cavo determina la banda).
+- **Energia e capacità:** **384 EU/t** per un massimo di **32 chiamate** (overclock **2× chiamate per 4× energia**), limitato anche dal livello del segnale satellitare (Basso: 4 KB/s / 2 chiamate, Medio: 16 KB/s, Alto: 64 KB/s, Massimo: 256 KB/s).
+- **Meteo e manutenzione:** la pioggia costa **3 dB**, i temporali **6 dB** e ogni problema di manutenzione **2 dB**. Fai clic destro sul controller per verificare segnale, cielo, manutenzione e dorsale.
 
-Il suo schermo mostra il suo salto in dB, con le tacche di segnale e il suo livello, e quante delle sue chiamate sono in
-uso. Poi vengono i satelliti sopra di lei e quante chiamate del cielo sono in uso, **Cielo** libero in verde o
-coperto in rosso, **Manutenzione** con i problemi e i dB che costano, e la sua dorsale (**Backhaul**).
+## Ricevitore radio per razzi (altri pianeti)
 
-## Ricevitore radio per razzi
+Per collegare una luna, un pianeta o una stazione spaziale all'Overworld:
+1. Parcheggia un razzo di Galacticraft *(costruito con dei bauli per avere una stiva)* su una piattaforma di lancio di Galacticraft.
+2. Metti un <ItemLink id="becom:rocket_radio_receiver" showIcon="left">Ricevitore radio per razzi</ItemLink> nella sua stiva *(se sei appena atterrato, prendi il razzo dalla sua cassa e piazzalo prima su una piattaforma)*.
+3. Tieni caricato il chunk del razzo.
 
-Metti un <ItemLink id="becom:rocket_radio_receiver" showIcon="left">Ricevitore radio per razzi</ItemLink> nella stiva di
-un razzo di Galacticraft fermo su una piattaforma di lancio di Galacticraft, su una luna, un pianeta o una stazione
-spaziale. Il razzo diventa lì un'antenna T1, con una portata di circa 64 blocchi, e il collegamento di quel mondo con i
-satelliti dell'Overworld, al livello Alto. Porta 4 chiamate insieme. Il razzo ha una stiva solo se è costruito con dei bauli, e conta solo finché
-il suo chunk è caricato. Un razzo su cui voli tu arriva come oggetto nella sua Cassa del razzo: piazzalo su una
-piattaforma e mettici dentro il ricevitore.
-
-Il collegamento vuole almeno 5 satelliti sopra l'Overworld, e una chiamata che ci passa non va meglio del salto ai
-satelliti dal lato dell'Overworld: i telefoni sotto il cielo aperto dell'Overworld, e le reti con una parabola,
-raggiungono il pianeta. I pianeti si raggiungono tra loro allo stesso modo, attraverso l'Overworld, con un ricevitore su
-ciascuno. Il razzo non prende cavi: per portare dentro la rete cablata di un pianeta, collegala con il cavo alla Line Hatch di
-un'antenna a portata del razzo.
+Il razzo parcheggiato diventa un'**antenna T1** (~64 blocchi di portata, **4 chiamate**) collegata ai satelliti dell'Overworld a qualità **Alta** (servono almeno **5 satelliti** sopra l'Overworld).
+- I telefoni nell'Overworld a cielo aperto e le reti con una Parabola satellitare possono chiamare quel pianeta; due pianeti con ricevitori si chiamano tra loro passando per l'Overworld.
+- I razzi non accettano cavi direttamente: per collegare la rete cablata di un pianeta, piazza un'antenna a portata del razzo e cabla la base alla sua Line Hatch.
 
 ## Ripetitore di portale
 
-Un <ItemLink id="becom:machine:25012" showIcon="left">Ripetitore di portale</ItemLink> funziona entro 4
-blocchi da un portale del Nether, un portale dell'End, un portale del Twilight Forest o un portale di Personal Space,
-Collegalo con il cavo, su qualsiasi faccia, a un Router o a una Centrale della tua rete. Poi attraversa il portale e
-metti un ripetitore dall'altra parte, collegato a uno di là: i due si accoppiano da soli, e la coppia unisce le due reti al livello Alto. Il suo
-schermo dice **Non accoppiato** finché non succede.
+Un <ItemLink id="becom:machine:25012" showIcon="left">Ripetitore di portale</ItemLink> unisce le reti attraverso portali del **Nether**, dell'**End**, del **Twilight Forest** e di **Personal Space** a qualità **Alta**.
 
-Ne esistono tre livelli, e una coppia lavora al livello del ripetitore più basso:
+**Come accoppiarli:**
+1. Piazza un Ripetitore di portale entro **4 blocchi** da un portale e collegalo su qualsiasi faccia a un Router o a una Centrale.
+2. Attraversa il portale, piazza un secondo ripetitore entro 4 blocchi dall'uscita e collegalo a un Router o a una Centrale da quel lato.
+3. Si accoppiano automaticamente appena entrambi sono alimentati ai due lati dello stesso portale.
 
-| Ripetitore | Corrente | Chiamate | Velocità |
+| Ripetitore | Energia | Chiamate max | Banda |
 | --- | --- | --- | --- |
-| <ItemLink id="becom:machine:25012" showIcon="left">Ripetitore di portale</ItemLink> | 32 EU/t, MV | 16 | 64 KB/s |
-| <ItemLink id="becom:machine:25014" showIcon="left">Ripetitore di portale (HV)</ItemLink> | 128 EU/t, HV | 32 | 128 KB/s |
-| <ItemLink id="becom:machine:25015" showIcon="left">Ripetitore di portale (EV)</ItemLink> | 512 EU/t, EV | 64 | 256 KB/s |
+| <ItemLink id="becom:machine:25012" showIcon="left">Ripetitore di portale</ItemLink> (MV) | 32 EU/t | 16 | 64 KB/s |
+| <ItemLink id="becom:machine:25014" showIcon="left">Ripetitore di portale (HV)</ItemLink> | 128 EU/t | 32 | 128 KB/s |
+| <ItemLink id="becom:machine:25015" showIcon="left">Ripetitore di portale (EV)</ItemLink> | 512 EU/t | 64 | 256 KB/s |
 
-I due ripetitori devono stare ai due lati dello stesso portale. Attraverso il Nether, quello lontano sta dove porta il
-portale, a un ottavo della distanza dal centro del mondo; attraverso il Twilight Forest, vicino allo stesso punto. Un
-ripetitore di Personal Space nell'Overworld deve stare vicino a un portale che porta nella dimensione del ripetitore
-lontano.
+La coppia lavora sempre al livello del ripetitore **più basso**.
 
-## Chiamate tra dimensioni
+## Riepilogo: chiamate tra dimensioni
 
-- L'Overworld e un pianeta: attraverso i satelliti, verso un Ricevitore radio per razzi lì.
-- Due pianeti: attraverso i satelliti dell'Overworld, con un ricevitore su ciascuno.
-- L'Overworld e il Nether, l'End, il Twilight Forest o una dimensione personale: attraverso una coppia di Ripetitori di
-  portale.
-- Catene più lunghe combinano queste, dal Nether attraverso l'Overworld fino a un pianeta.
-
-Ogni altra dimensione per ora non si raggiunge. I canali radio restano nella loro dimensione.
+- **Overworld ↔ Pianeta:** satelliti sull'Overworld + un **Ricevitore radio per razzi** sul pianeta.
+- **Pianeta ↔ Pianeta:** attraverso i satelliti dell'Overworld, con un ricevitore su ciascun pianeta.
+- **Overworld ↔ Nether / End / Twilight Forest / Personal Space:** una coppia di **Ripetitori di portale** ai due lati del portale.
+- **Catene più lunghe:** puoi combinarli (es. Nether → Overworld → Luna). Le altre dimensioni non sono ancora raggiungibili e i canali radio restano sempre nella propria dimensione.
