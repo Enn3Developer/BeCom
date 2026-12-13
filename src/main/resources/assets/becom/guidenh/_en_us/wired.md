@@ -97,7 +97,7 @@ Each rack slice holds up to **4 Switching Racks** (two per side wall), up to the
 - <ItemLink id="becom:machine:25020" showIcon="left">Switching Rack (MV)</ItemLink>: 16 calls (+16 EU/t)
 - <ItemLink id="becom:machine:25021" showIcon="left">Switching Rack (HV)</ItemLink>: 32 calls (+64 EU/t)
 
-Base power is **24 EU/t** (LV), **96 EU/t** (MV), or **384 EU/t** (HV), plus the racks. Like GT multiblocks, extra Energy Hatch power automatically **overclocks** the Exchange — with perfect overclocks (**4× calls for 4× power**). Rack lamps light up from front to back as calls fill them. Right-click the controller to view call load, rack layout, and every Line Hatch bus.
+Base hall power is **16 EU/t** (LV), **64 EU/t** (MV), or **256 EU/t** (HV) — so one full 4-rack slice uses exactly **1 A** of its tier (32 / 128 / 512 EU/t). Your Energy Hatches must cover the hall's peak load, but idle racks draw nothing: each rack only pulls its EU/t while active calls are using it (matching the rack lamps lighting up from front to back). Right-click the controller to view call load, rack layout, and every Line Hatch bus.
 
 ## Numbers, privacy & teams
 

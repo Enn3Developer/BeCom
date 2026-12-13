@@ -97,7 +97,7 @@ Ogni sezione ospita fino a **4 Rack di commutazione** (due per parete laterale),
 - <ItemLink id="becom:machine:25020" showIcon="left">Rack di commutazione (MV)</ItemLink>: 16 chiamate (+16 EU/t)
 - <ItemLink id="becom:machine:25021" showIcon="left">Rack di commutazione (HV)</ItemLink>: 32 chiamate (+64 EU/t)
 
-Il consumo base è **24 EU/t** (LV), **96 EU/t** (MV) o **384 EU/t** (HV), più i rack. Come i multiblocchi GT, fornire energia extra manda automaticamente la Centrale in **overclock perfetto** (**4× chiamate per 4× energia**). Le spie dei rack si accendono dal davanti verso il fondo man mano che vengono usati. Fai clic destro sul controller per vedere carico, stato dei rack e bus delle Line Hatch.
+Il consumo base della sala è **16 EU/t** (LV), **64 EU/t** (MV) o **256 EU/t** (HV) — così una sezione piena da 4 rack usa esattamente **1 A** del suo livello (32 / 128 / 512 EU/t). Gli Energy Hatch devono coprire il carico massimo della sala, ma i rack inattivi non consumano nulla: ogni rack assorbe i suoi EU/t solo mentre gestisce chiamate attive (in sincrono con le spie dei rack che si accendono dal davanti verso il fondo). Fai clic destro sul controller per vedere carico, stato dei rack e bus delle Line Hatch.
 
 ## Numeri, privacy e squadre
 

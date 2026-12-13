@@ -362,9 +362,9 @@ public class MTEExchange extends MTEEnhancedMultiBlockBase<MTEExchange>
         super.onStructureCheckFinished(tile);
         lineHatches.finished(tile, mMachine);
         slots = mMachine ? slotsOf(tile) : new MTEHatchRack[0];
-        // Its racks count toward what it draws, so its hatches are weighed once they're in their slots.
+        // Its racks count toward peak load, so hatches must cover full capacity (without auto-overclocking).
         Tunables t = BeComConfig.get();
-        fit = mMachine ? EnergyHatches.fit(this, t.exchangePower(tier), power(t)) : EnergyHatches.Fit.NONE;
+        fit = mMachine ? EnergyHatches.fitNoOverclock(this, t.exchangePower(tier), maxPower(t)) : EnergyHatches.Fit.NONE;
         if (mMachine) {
             // The hatches took the LV casing's look while the check found them; they take the hall's now.
             int casing = Tiers.casing(tier)
@@ -484,24 +484,35 @@ public class MTEExchange extends MTEEnhancedMultiBlockBase<MTEExchange>
         }
         if (--mUpdate == 0 || --mStartUpCheck == 0 || tick % (TICKS_PER_SECOND * 5) == 0) refreshStructure();
         Tunables t = BeComConfig.get();
-        working = mMachine && tile.isAllowedToWork() && fit.runs() && EnergyHatches.drain(this, fit.power(power(t)));
+        int activeCalls = becom.calls.callsAt(world.provider.dimensionId, pos());
+        working = mMachine && tile.isAllowedToWork() && fit.runs()
+            && EnergyHatches.drain(this, activePower(t, activeCalls));
         int switching = 0;
         if (working) for (MTEHatchRack rack : slots) if (rack != null && rack.isValid()) switching += rack.calls();
-        // Its overclocks are perfect: four times the calls for four times the power.
-        calls = switching << 2 * fit.overclocks();
+        calls = switching;
         if (working) becom.network.exchange(world, pos(), calls);
         tile.setActive(working);
-        if (tick % TICKS_PER_SECOND == 0)
-            lightRacks(working ? becom.calls.callsAt(world.provider.dimensionId, pos()) : 0);
+        if (tick % TICKS_PER_SECOND == 0) lightRacks(working ? activeCalls : 0);
     }
 
-    /**
-     * What it draws before overclocks: its hall's tier's power, which sets the voltage it needs, and each rack's own,
-     * the way a GT recipe's parallels add to it.
-     */
-    private long power(Tunables t) {
+    /** Peak power draw when every installed rack is active: hall base plus all racks. */
+    private long maxPower(Tunables t) {
         long power = t.exchangePower(tier);
         for (MTEHatchRack rack : slots) if (rack != null && rack.isValid()) power += t.rackPower(rack.tier());
+        return power;
+    }
+
+    /** Live power draw: hall base plus only the racks currently carrying calls, matching {@link #lightRacks}. */
+    private long activePower(Tunables t, int activeCalls) {
+        long power = t.exchangePower(tier);
+        int remaining = activeCalls;
+        for (MTEHatchRack rack : slots) {
+            if (rack == null || !rack.isValid()) continue;
+            if (remaining > 0) {
+                power += t.rackPower(rack.tier());
+                remaining -= rack.calls();
+            }
+        }
         return power;
     }
 
@@ -510,7 +521,7 @@ public class MTEExchange extends MTEEnhancedMultiBlockBase<MTEExchange>
         for (MTEHatchRack rack : slots) {
             if (rack == null || !rack.isValid()) continue;
             rack.light(now > 0);
-            now -= rack.calls() << 2 * fit.overclocks();
+            now -= rack.calls();
         }
     }
 
@@ -744,7 +755,7 @@ public class MTEExchange extends MTEEnhancedMultiBlockBase<MTEExchange>
                     counts[rack.ordinal()],
                     rack.voltage(),
                     BeComConfig.get()
-                        .rackCalls(rack) << 2 * fit.overclocks());
+                        .rackCalls(rack));
             }
         }
         InfoLines.overclock(info, fit, 4);

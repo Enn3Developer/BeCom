@@ -66,6 +66,19 @@ final class EnergyHatches {
         return new Fit(overclocks, Problem.NONE, 0, gives);
     }
 
+    /**
+     * Checks that the machine's hatches cover {@code base} voltage and {@code power} peak EU/t without overclocking.
+     */
+    static Fit fitNoOverclock(MTEMultiBlockBase machine, long base, long power) {
+        long voltage = machine.getAverageInputVoltage();
+        long amps = machine.mEnergyHatches.size() == 1 ? 1 : machine.getMaxInputAmps();
+        long gives = voltage * amps;
+        if (power > gives) return new Fit(0, Problem.POWER, power, gives);
+        if (base > OverclockCalculator.getMaxAllowedRecipeEUt(voltage, 1))
+            return new Fit(0, Problem.VOLTAGE, lowestTier(base), voltage);
+        return new Fit(0, Problem.NONE, 0, gives);
+    }
+
     /** The lowest voltage tier GT runs {@code eut} on, one tier's skip allowed. */
     private static int lowestTier(long eut) {
         int tier = 0;

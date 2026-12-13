@@ -117,7 +117,7 @@ public record Tunables(
         d.put("routerCallsLV", 8);
         d.put("routerCallsMV", 16);
         d.put("routerCallsHV", 32);
-        d.put("exchangePower", 24);
+        d.put("exchangePower", 16);
         d.put("rackPower", 4);
         d.put("rackCallsLV", 8);
         d.put("rackCallsMV", 16);
