@@ -75,8 +75,11 @@ class AntennaTerrainUpdateTest {
 
         AntennaNetwork.Best before = reactive.best(0, device, UUID.randomUUID(), t.uhf());
         assertNotNull(before);
-        assertEquals(0.0, before.losses()
-            .terrain(), 1e-9);
+        assertEquals(
+            0.0,
+            before.losses()
+                .terrain(),
+            1e-9);
 
         // Build a tall wall in chunk (2, 0) between the two antennas and the device.
         terrain.wallHeight = 90.0;
@@ -121,8 +124,9 @@ class AntennaTerrainUpdateTest {
             AntennaNetwork.Best pBest = periodic.best(0, device, user, band);
             assertNotNull(rBest);
             assertNotNull(pBest);
-            assertEquals(pBest.antenna()
-                .ref(),
+            assertEquals(
+                pBest.antenna()
+                    .ref(),
                 rBest.antenna()
                     .ref());
             assertEquals(pBest.losses(), rBest.losses());
@@ -130,9 +134,10 @@ class AntennaTerrainUpdateTest {
         // Verify the wall actually affected antenna A's path to the device.
         RadioModel.Losses aToDeviceReactive = reactive.reach(0, device, user, t.uhf(), false)
             .stream()
-            .filter(b -> b.antenna()
-                .ref()
-                .equals(aRef))
+            .filter(
+                b -> b.antenna()
+                    .ref()
+                    .equals(aRef))
             .findFirst()
             .orElseThrow()
             .losses();

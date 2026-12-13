@@ -32,7 +32,8 @@ public final class HeightCaches {
     }
 
     private final Map<Integer, HeightCache> caches = new HashMap<>();
-    // Chunks whose blocks changed this tick; re-read on the next tick once BreakEvent/PlaceEvent have updated heightMap.
+    // Chunks whose blocks changed this tick; re-read on the next tick once BreakEvent/PlaceEvent have updated
+    // heightMap.
     private final Map<Integer, Set<Long>> dirtyChunks = new HashMap<>();
     private long tick;
 

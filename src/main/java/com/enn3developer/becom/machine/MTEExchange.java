@@ -364,7 +364,8 @@ public class MTEExchange extends MTEEnhancedMultiBlockBase<MTEExchange>
         slots = mMachine ? slotsOf(tile) : new MTEHatchRack[0];
         // Its racks count toward peak load, so hatches must cover full capacity (without auto-overclocking).
         Tunables t = BeComConfig.get();
-        fit = mMachine ? EnergyHatches.fitNoOverclock(this, t.exchangePower(tier), maxPower(t)) : EnergyHatches.Fit.NONE;
+        fit = mMachine ? EnergyHatches.fitNoOverclock(this, t.exchangePower(tier), maxPower(t))
+            : EnergyHatches.Fit.NONE;
         if (mMachine) {
             // The hatches took the LV casing's look while the check found them; they take the hall's now.
             int casing = Tiers.casing(tier)
@@ -485,7 +486,8 @@ public class MTEExchange extends MTEEnhancedMultiBlockBase<MTEExchange>
         if (--mUpdate == 0 || --mStartUpCheck == 0 || tick % (TICKS_PER_SECOND * 5) == 0) refreshStructure();
         Tunables t = BeComConfig.get();
         int activeCalls = becom.calls.callsAt(world.provider.dimensionId, pos());
-        working = mMachine && tile.isAllowedToWork() && fit.runs()
+        working = mMachine && tile.isAllowedToWork()
+            && fit.runs()
             && EnergyHatches.drain(this, activePower(t, activeCalls));
         int switching = 0;
         if (working) for (MTEHatchRack rack : slots) if (rack != null && rack.isValid()) switching += rack.calls();
