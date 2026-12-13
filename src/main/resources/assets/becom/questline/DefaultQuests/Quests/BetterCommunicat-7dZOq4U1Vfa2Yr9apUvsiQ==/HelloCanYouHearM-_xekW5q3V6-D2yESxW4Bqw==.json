@@ -1,18 +1,14 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": 8024860905125797659,
-      "questIDLow:4": -7614520314337960905
-    },
-    "1:10": {
-      "questIDHigh:4": 79365213721482471,
-      "questIDLow:4": -5444110621092156459
+      "questIDHigh:4": -1139541603846564679,
+      "questIDLow:4": -7700651647434607278
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "Time for your first call! Cable two Telephones to a powered Router, or each to a Router of its own with cable between the two.%n%nPick up the handset. If there's only one other phone in reach, it rings right away. Otherwise, dial its number or pick a contact.%n%nDon't expect hi-fi: a Telephone sounds narrow and gritty. But it carries your voice as far as the cable goes.%n%nMore in the guide: [guide page=becom:wired.md]The wired network[/guide].",
+      "desc:8": "Moment of truth! Wire two Telephones to a powered Router, right-click one to lift the handset, and call a friend.%n%nWait until you hear it: landline Telephones actually sound gritty and lo-fi over voice chat \u2014 like a real old-school phone!%n%nIf only one other phone is on the network, lifting the handset rings it automatically.%n%nMore in the guide: [guide page=becom:wired.md]The wired network[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,

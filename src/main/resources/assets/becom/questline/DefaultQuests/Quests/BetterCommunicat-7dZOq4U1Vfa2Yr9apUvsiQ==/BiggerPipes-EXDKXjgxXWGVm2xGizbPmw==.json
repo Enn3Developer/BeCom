@@ -1,14 +1,14 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": 79365213721482471,
-      "questIDLow:4": -5444110621092156459
+      "questIDHigh:4": 999082999515141095,
+      "questIDLow:4": -8275097584676031454
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "Phone Cable carries 16 KB/s, enough for 8 calls, on buses up to 128 blocks. Coaxial carries 64 KB/s on buses up to 512 blocks, and you make it in the Assembler from fine annealed copper wire, aluminium foil and plastic. At HV, Fibre carries 256 KB/s up to 4096 blocks.%n%nEach cable joins only cable of its own tier, and a router takes it only up to the router's tier: Coaxial needs an MV Router, or an MV Line Hatch, at least.%n%nMore in the guide: [guide page=becom:wired.md]The wired network[/guide].",
+      "desc:8": "Running cable between distant buildings? Phone Cable tops out at 128 blocks.%n%nUpgrade your backbone to Coaxial Cable and an MV Router: 4\u00d7 the bandwidth (64 KB/s) and runs up to 512 blocks \u2014 and later at HV, Fibre Cable stretches all the way to 4,096 blocks!%n%nMore in the guide: [guide page=becom:wired.md]The wired network[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
@@ -64,6 +64,24 @@
           "Damage:2": 1,
           "OreDict:8": "",
           "id:8": "becom:phone_cable"
+        }
+      },
+      "taskID:8": "bq_standard:retrieval"
+    },
+    "1:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 1,
+      "index:3": 1,
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 25002,
+          "OreDict:8": "",
+          "id:8": "becom:machine"
         }
       },
       "taskID:8": "bq_standard:retrieval"

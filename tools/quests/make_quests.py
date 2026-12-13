@@ -41,14 +41,19 @@ TIER = {
 
 MACHINE = "becom:machine"
 
-# Some big steps offer their coins as a choice, against something for the next step: a Router to take
-# the first network to the next building, a walkie for whoever answered on the radio, a rocket to keep the satellites
-# up.
-# GTNH's own quests never put coins in a choice, so these are BeCom's own picks.
+# Big steps that offer their coins as a choice against a practical machine/item for the next step.
 COIN_CHOICE = {
     "first_call": (MACHINE, 25003, 1),
-    "radio_contact": ("becom:walkie_talkie", 0, 1),
     "five_satellites": ("becom:satellite_rocket", 0, 1),
+}
+
+# Practical bonus items given alongside the lootbag to nudge players to try the feature right away.
+BONUS_REWARDS = {
+    "phone_cable": [("becom:phone_cable", 0, 16)],
+    "first_phone_setup": [("becom:telephone", 0, 1)],
+    "antenna_t1": [(MACHINE, 25016, 1)],
+    "walkie_talkie": [("becom:walkie_talkie", 0, 1)],
+    "first_satellite": [("becom:satellite_rocket", 0, 1)],
 }
 
 # Each quest points to its page of the guide, by a [guide] link at the end of its text,
@@ -66,36 +71,33 @@ GUIDE_LINK = ("More in the guide: [guide page=becom:{page}]{title}[/guide].",
               "Altro nella guida: [guide page=becom:{page}]{title}[/guide].")
 GUIDE_PAGE = {
     "phone_cable": "wired.md",
-    "telephone": "wired.md",
-    "router": "wired.md",
-    "line_hatch": "wired.md",
+    "first_phone_setup": "wired.md",
     "first_call": "wired.md",
-    "coaxial": "wired.md",
     "exchange": "wired.md",
-    "antenna_t1": "antennas.md",
-    "antenna_t2": "antennas.md",
-    "antenna_t3": "antennas.md",
-    "transceiver": "radios.md",
+    "coaxial": "wired.md",
+    "video_call": "phones.md",
     "walkie_talkie": "radios.md",
     "radio_contact": "radios.md",
+    "antenna_t1": "antennas.md",
     "signal_analyzer": "analyzer.md",
-    "videophone": "phones.md",
-    "video_call": "phones.md",
+    "antenna_t2": "antennas.md",
+    "antenna_t3": "antennas.md",
     "mobile_phone": "phones.md",
     "mobile_call": "phones.md",
-    "me_phone": "phones.md",
-    "me_bridge": "phones.md",
-    "me_bridge_call": "phones.md",
+    "group_call": "phones.md",
+    "app_mirror": "apps.md",
+    "first_app": "apps.md",
+    "computer_data": "apps.md",
+    "phone_root": "apps.md",
     "portal_relay": "space.md",
-    "satellite_rocket": "space.md",
     "first_satellite": "space.md",
     "five_satellites": "space.md",
     "satellite_dish": "space.md",
     "rocket_receiver": "space.md",
     "call_between_dimensions": "space.md",
-    "app_mirror": "apps.md",
-    "me_mirror": "apps.md",
-    "me_card": "apps.md",
+    "me_phone": "phones.md",
+    "me_bridge_call": "phones.md",
+    "me_apps": "apps.md",
 }
 
 
@@ -104,454 +106,372 @@ def with_guide(key, desc, language):
     # Paragraphs are split with %n%n, as in GTNH's own quest language files: BetterQuesting formats them into breaks.
     return desc + "%n%n" + GUIDE_LINK[language].format(page=page, title=GUIDE[page][language])
 
+
 LINE = {
     "key": "line",
     "name": "Better Communications",
-    "desc": "Telephones on cable, radios, mobile phones and satellites, carried by voice chat.",
+    "desc": "Real voice calls, radios, mobile apps, and interplanetary satellites — built right into GregTech.",
     "icon": ("becom:telephone", 0),
 }
 
-# Each quest: key, tier, title, description, icon, prerequisites, tasks, big step (adds coins), position, and optionally
-# "logic": "OR" when any one prerequisite unlocks it. Tasks are ("item", id, damage, count) or ("becom", QuestTask name).
+# Each quest: key, tier, title, description, icon, prerequisites, tasks, big step (adds coins), position,
+# and optionally "logic": "OR" or "visibility": "HIDDEN".
+# Tasks: ("item", id, damage, count), ("any_item", [(id, damage, count), ...]), or ("becom", QuestTask name).
 QUESTS = [
+    # --- Spine: LV starter (y = 96) ---
     {
         "key": "phone_cable",
         "tier": "LV",
         "name": "Wired for Sound",
-        "desc": "Every phone network starts with a wire. Phone Cable is a twisted pair of fine copper wire in rubber, "
-        "and the Assembler makes four at a time.%n%nPlaced against a block, it joins that block, and GT wire cutters open and close "
-        "its sides. It runs from a Telephone to a Router, up to 128 blocks of it. Wire is digital: it loses nothing on "
-        "the way, rain or shine. Make a couple to get started.",
+        "desc": "Tired of running across the base just to ask your friend if they stole your steel? Time to wire up a real phone line.%n%n"
+        "Craft some Phone Cable in the Assembler (4 per recipe). It works just like a GregTech cable, never loses quality in the rain, and runs up to 128 blocks per bus.%n%n"
+        "Here's a starter bundle of extra cable on the house so you can wire your whole base right away.",
         "icon": ("becom:phone_cable", 0),
         "pre": [],
-        "tasks": [("item", "becom:phone_cable", 0, 2)],
+        "tasks": [("item", "becom:phone_cable", 0, 4)],
         "big": False,
-        "pos": (0, 48),
+        "pos": (0, 96),
     },
     {
-        "key": "telephone",
+        "key": "first_phone_setup",
         "tier": "LV",
-        "name": "Ring, Ring",
-        "desc": "A Handset, which is a loudspeaker and a microphone on a cord, with a note block for the bell, a "
-        "circuit, a steel body and a Phone Cable to the wall: that's a Telephone. Craft it, or make it a little "
-        "cheaper in the Assembler.%n%nRight-click it to pick up the handset. It's yours, and so is its "
-        "six-digit number.",
+        "name": "Ring, Ring!",
+        "desc": "Every phone network needs two things: a Router to switch calls (just 8 EU/t of LV power) and a Telephone at the end of the line.%n%n"
+        "Craft both — we'll throw in a second Telephone as a reward so you can hand it to a friend, wire both to your Router, and test the line!",
         "icon": ("becom:telephone", 0),
         "pre": ["phone_cable"],
-        "tasks": [("item", "becom:telephone", 0, 1)],
+        "tasks": [("item", "becom:telephone", 0, 1), ("item", MACHINE, 25003, 1)],
         "big": False,
-        "pos": (48, 24),
-    },
-    {
-        "key": "router",
-        "tier": "LV",
-        "name": "End of the Line",
-        "desc": "Every building's network starts at a Router. Give it LV power, just 8 EU/t, and cable your "
-        "Telephones to it, on any face. The LV Router takes Phone Cable and switches 8 calls at once; the MV one "
-        "takes Coaxial too and switches 16, the HV one Fibre and 32.%n%nThe cable on each of its faces is a bus, and "
-        "everything on a bus shares its rate. A bus works only with a working router on it, and up to 128 blocks of "
-        "Phone Cable. A router starts the count again, so cable between two routers joins them, building to "
-        "building.",
-        "icon": (MACHINE, 25003),
-        "pre": ["phone_cable"],
-        "tasks": [("item", MACHINE, 25003, 1)],
-        "big": False,
-        "pos": (48, 72),
-    },
-    {
-        "key": "line_hatch",
-        "tier": "LV",
-        "name": "Plug and Play",
-        "desc": "A multiblock takes cable through its Line Hatches. Each takes one cable, on its front face, and "
-        "joins that bus to its machine: an Exchange or an antenna routes its calls, and a Satellite Dish makes it "
-        "its backhaul.%n%nAn LV hatch takes Phone Cable, an MV one Coaxial too and an HV one Fibre. Its lamp is lit "
-        "while its machine works.",
-        "icon": (MACHINE, 25016),
-        "pre": ["router"],
-        "tasks": [("item", MACHINE, 25016, 1)],
-        "big": False,
-        "pos": (96, 96),
+        "pos": (48, 96),
     },
     {
         "key": "first_call",
         "tier": "LV",
         "name": "Hello? Can You Hear Me?",
-        "desc": "Time for your first call! Cable two Telephones to a powered Router, or each to a Router of its "
-        "own with cable between the two.%n%nPick up the handset. If there's only one other phone in reach, it rings "
-        "right away. Otherwise, dial its number or pick a contact.%n%nDon't expect hi-fi: a Telephone sounds narrow "
-        "and gritty. But it carries your voice as far as the cable goes.",
+        "desc": "Moment of truth! Wire two Telephones to a powered Router, right-click one to lift the handset, and call a friend.%n%n"
+        "Wait until you hear it: landline Telephones actually sound gritty and lo-fi over voice chat — like a real old-school phone!%n%n"
+        "If only one other phone is on the network, lifting the handset rings it automatically.",
         "icon": ("becom:telephone", 0),
-        "pre": ["telephone", "router"],
+        "pre": ["first_phone_setup"],
         "tasks": [("becom", "FIRST_CALL")],
         "big": True,
-        "pos": (144, 48),
+        "pos": (96, 96),
+    },
+    # --- Lower Wing 1: Wired scaling & Video ---
+    {
+        "key": "exchange",
+        "tier": "LV",
+        "name": "The Switchboard",
+        "desc": "A single Router handles 8 calls, which is fine for a starter base — until the whole server wants in.%n%n"
+        "Build an Exchange: a multiblock switching hall filled with Switching Racks and Line Hatches. As calls flow through, the rack lights actually light up from the front so you can watch your network's traffic in real time!",
+        "icon": (MACHINE, 25001),
+        "pre": ["first_call"],
+        "tasks": [
+            ("item", MACHINE, 25001, 1),
+            ("item", MACHINE, 25019, 1),
+            ("item", MACHINE, 25016, 1),
+        ],
+        "big": True,
+        "pos": (48, 144),
     },
     {
         "key": "coaxial",
         "tier": "MV",
         "name": "Bigger Pipes",
-        "desc": "Phone Cable carries 16 KB/s, enough for 8 calls, on buses up to 128 blocks. Coaxial carries 64 "
-        "KB/s on buses up to 512 blocks, and you make it in the Assembler from fine annealed copper wire, aluminium foil "
-        "and plastic. At HV, Fibre carries 256 KB/s up to 4096 blocks.%n%nEach cable joins only cable of its own "
-        "tier, and a router takes it only up to the router's tier: Coaxial needs an MV Router, or an MV Line Hatch, "
-        "at least.",
+        "desc": "Running cable between distant buildings? Phone Cable tops out at 128 blocks.%n%n"
+        "Upgrade your backbone to Coaxial Cable and an MV Router: 4× the bandwidth (64 KB/s) and runs up to 512 blocks — and later at HV, Fibre Cable stretches all the way to 4,096 blocks!",
         "icon": ("becom:phone_cable", 1),
-        "pre": ["router"],
-        "tasks": [("item", "becom:phone_cable", 1, 4)],
+        "pre": ["exchange"],
+        "tasks": [("item", "becom:phone_cable", 1, 4), ("item", MACHINE, 25002, 1)],
         "big": False,
+        "pos": (48, 192),
+    },
+    {
+        "key": "video_call",
+        "tier": "MV",
+        "name": "Face to Face",
+        "desc": "Voice is nice, but what about live video? Place a Videophone on your wired network, right-click to call a friend, and see their character moving and nodding live on screen!%n%n"
+        "It's a full room speakerphone too: anyone within 4 blocks joins the call and appears on camera automatically.",
+        "icon": (MACHINE, 25009),
+        "pre": ["first_call"],
+        "tasks": [("item", MACHINE, 25009, 1), ("becom", "VIDEO_CALL")],
+        "big": True,
         "pos": (96, 144),
     },
-    {
-        "key": "exchange",
-        "tier": "LV",
-        "name": "Switchboard",
-        "desc": "One Router switches 8 calls. For a whole town, build an Exchange: a hall of Switching Racks, 3 "
-        "wide and 5 tall, with up to 8 slices of 4 racks between its two caps and a ladder of frame boxes along its "
-        "ridge. Build it all of one tier: LV, MV or HV Machine Casings, with Steel, Aluminium or Stainless Steel "
-        "frames.%n%nIt draws power through an Energy Hatch for its tier and its racks, and joins a bus at each Line "
-        "Hatch, on its caps, roof or floor. Each LV rack switches 8 calls at once, MV 16, HV 32; racks and hatches go "
-        "up to the hall's tier.",
-        "icon": (MACHINE, 25001),
-        "pre": ["first_call", "line_hatch"],
-        "tasks": [("item", MACHINE, 25001, 1), ("item", MACHINE, 25019, 1)],
-        "big": True,
-        "pos": (144, 120),
-    },
-    {
-        "key": "antenna_t1",
-        "tier": "LV",
-        "name": "On the Air",
-        "desc": "Time to cut the cord. An Antenna T1 Head tops a guyed mast of 6 to 32 Steel Frame Boxes, a dipole "
-        "under the head and three guys down to LV Machine Casing anchors; its Energy Hatch goes in the equipment "
-        "shelter in front. It uses 24 EU/t.%n%nIt reaches about 64 blocks on open "
-        "ground. Height helps; hills and roofs cost you signal. Antennas find each other on their own, but radio links "
-        "carry little. Put a Line Hatch in its shelter and cable your Router to it: the antenna then carries your "
-        "network's calls over the air, 4 at once.",
-        "icon": (MACHINE, 25004),
-        "pre": ["first_call"],
-        "tasks": [("item", MACHINE, 25004, 1)],
-        "big": True,
-        "pos": (192, 48),
-    },
-    {
-        "key": "transceiver",
-        "tier": "MV",
-        "name": "Base Station",
-        "desc": "A Transceiver is a radio in a block. It runs on MV, 32 EU/t, and reaches about 125 blocks on open "
-        "ground on its own.%n%nStand within 2 blocks of it and hold the radio push-to-talk key (Caps Lock, unless "
-        "you changed it) to talk on its channel. Its loudspeaker plays the channel to everyone within 16 blocks.",
-        "icon": (MACHINE, 25007),
-        "pre": ["first_call"],
-        "tasks": [("item", MACHINE, 25007, 1)],
-        "big": False,
-        "pos": (192, 96),
-    },
-    {
-        "key": "signal_analyzer",
-        "tier": "MV",
-        "name": "Reading the Air",
-        "desc": "Radio is fussy, and the Signal Analyzer tells you why. Hold it to see your signal: its strength in "
-        "dB, its level, the antenna serving you, and what's costing you the most, be it distance, terrain, cover, "
-        "weather or noise.%n%nA link needs 6 dB for Low and 12 for Medium. Below 4 dB it cuts out at once; between "
-        "4 and 6 it holds for 3 seconds, then drops.",
-        "icon": ("becom:signal_analyzer", 0),
-        "pre": ["antenna_t1"],
-        "tasks": [("item", "becom:signal_analyzer", 0, 1)],
-        "big": False,
-        "pos": (240, 24),
-    },
+    # --- Upper Wing 1: Radios & Antennas ---
     {
         "key": "walkie_talkie",
         "tier": "MV",
         "name": "Pocket Radio",
-        "desc": "A radio you can carry. The Walkie-Talkie runs on its own MV battery; charge it like any GT "
-        "tool.%n%nRight-click to pick one of 16 channels or switch it off, or sneak and scroll to change channel. "
-        "Hold push-to-talk to transmit. It reaches about 80 blocks on its own, and much farther through "
-        "antennas.%n%nAnyone within 6 blocks hears what it receives, so it's no good for secrets.",
+        "desc": "Heading out exploring or caving together? Grab a Walkie-Talkie! It gives you 16 open radio channels with push-to-talk (Caps Lock by default) — right-click to pick a channel, or Sneak + scroll to flip channels on the fly.%n%n"
+        "We'll give you a spare Walkie-Talkie so you can toss one straight to a friend. (Want a base-wide speaker too? Check out the Transceiver!)",
         "icon": ("becom:walkie_talkie", 0),
-        "pre": ["transceiver"],
+        "pre": ["first_call"],
         "tasks": [("item", "becom:walkie_talkie", 0, 1)],
         "big": False,
-        "pos": (240, 96),
+        "pos": (96, 48),
     },
     {
         "key": "radio_contact",
         "tier": "MV",
         "name": "Over and Out",
-        "desc": "Now put it to use! Talk to someone over the radio, or hear them: on a walkie, through a "
-        "Transceiver, or through the antennas between you. It has to go over the radio: hearing them in person "
-        "doesn't count.%n%nRadio etiquette: channels are open to anyone tuned in, and when two people talk at once, "
-        "each listener only hears the stronger one. Say \"over\" when you're done.",
+        "desc": "Tune to the same channel, walk out of earshot (more than 16 blocks apart), hold push-to-talk, and say hi over the air!%n%n"
+        "Remember radio etiquette: channels are open to anyone listening, and if two people talk at once, only the stronger signal comes through. Say \"over\" when you're done!",
         "icon": ("becom:walkie_talkie", 0),
         "pre": ["walkie_talkie"],
         "tasks": [("becom", "RADIO_CONTACT")],
         "big": True,
-        "pos": (288, 96),
+        "pos": (96, 0),
+    },
+    {
+        "key": "antenna_t1",
+        "tier": "LV",
+        "name": "On the Air!",
+        "desc": "Time to cut the cord! Build your first Antenna T1 tower — a real guyed radio mast with an equipment shelter at its base.%n%n"
+        "Put it as high up as you can: height is king, while hills and roofs block signal. Use the bonus Line Hatch in its shelter to wire it to your Router, and your whole wired network goes wireless!",
+        "icon": (MACHINE, 25004),
+        "pre": ["first_call"],
+        "tasks": [("item", MACHINE, 25004, 1)],
+        "big": True,
+        "pos": (144, 96),
+    },
+    {
+        "key": "signal_analyzer",
+        "tier": "MV",
+        "name": "Signal Hunter",
+        "desc": "Wonder why your signal dies behind that hill or inside your bunker? Hold a Signal Analyzer to see live VHF/UHF reception bars and your biggest signal killer.%n%n"
+        "Hold Sneak for the full dB breakdown — it even points an arrow straight toward the antenna serving you!",
+        "icon": ("becom:signal_analyzer", 0),
+        "pre": ["antenna_t1"],
+        "tasks": [("item", "becom:signal_analyzer", 0, 1)],
+        "big": False,
+        "pos": (144, 48),
     },
     {
         "key": "antenna_t2",
         "tier": "MV",
-        "name": "A Taller Mast",
-        "desc": "Same idea, more reach. An Antenna T2 Head tops a taller guyed mast of Aluminium Frame "
-        "Boxes, 8 to 32 of them, with two crossed dipoles and MV Machine Casings, and uses 96 EU/t.%n%nIt reaches about 128 blocks, twice a T1: every 6 dB of link budget "
-        "doubles the range on open ground. Antennas repeat all 16 radio channels between them, and carry calls "
-        "between the buses cabled to them.",
+        "name": "Higher Ground",
+        "desc": "Ready to blanket the whole neighborhood? The Antenna T2 doubles your open-ground range to ~128 blocks and handles twice as many calls.%n%n"
+        "Antennas automatically link up with each other across the landscape, repeating all 16 radio channels and carrying phone calls from tower to tower.",
         "icon": (MACHINE, 25005),
         "pre": ["antenna_t1"],
         "tasks": [("item", MACHINE, 25005, 1)],
         "big": False,
-        "pos": (288, 48),
+        "pos": (192, 48),
     },
     {
         "key": "antenna_t3",
         "tier": "HV",
         "name": "Across the Valley",
-        "desc": "An Antenna T3 Head tops a self-supporting lattice tower of Stainless Steel Frame Boxes on HV "
-        "Machine Casings, panel antennas round its top, uses 384 EU/t and reaches about 256 blocks.%n%nBuild it high. It surveys the land around it every five minutes, "
-        "and a hill in the way can cost you more than the distance does.",
+        "desc": "A full self-supporting Stainless Steel lattice tower with panel antennas at the top — reaching ~256 blocks in open terrain and handling 16 calls at once.%n%n"
+        "Stick this on the tallest peak near your base and check its built-in coverage map to see your new empire of signal bars.",
         "icon": (MACHINE, 25006),
         "pre": ["antenna_t2"],
         "tasks": [("item", MACHINE, 25006, 1)],
         "big": True,
-        "pos": (336, 48),
+        "pos": (192, 0),
     },
-    {
-        "key": "videophone",
-        "tier": "MV",
-        "name": "Face to Face",
-        "desc": "A speakerphone with a screen, for the whole team. The Videophone runs on MV, 32 EU/t, and takes "
-        "cable on any face, just like a Telephone.%n%nRight-click it to dial, answer or hang up. "
-        "Everyone within 4 blocks is in the call and on screen, and its loudspeaker carries the call 16 blocks. It "
-        "hangs up by itself 30 seconds after the last person walks away.",
-        "icon": (MACHINE, 25009),
-        "pre": ["first_call"],
-        "tasks": [("item", MACHINE, 25009, 1)],
-        "big": False,
-        "pos": (192, 144),
-    },
-    {
-        "key": "video_call",
-        "tier": "MV",
-        "name": "Seeing Is Believing",
-        "desc": "See someone in a video call, on a Videophone, a Mobile Phone or an ME Phone, with their front "
-        "camera on.%n%nThe front camera shows your character; the rear camera shows what you see, in calls of two "
-        "at High or better. Video needs at least Medium: at Low the picture freezes, but the voice carries "
-        "on.%n%nThe phone screen's Video tab shows the call full size and switches each camera on or off.",
-        "icon": (MACHINE, 25009),
-        "pre": ["videophone"],
-        "tasks": [("becom", "VIDEO_CALL")],
-        "big": True,
-        "pos": (240, 144),
-    },
+    # --- Spine: Mobile Phone (y = 96) ---
     {
         "key": "mobile_phone",
         "tier": "HV",
         "name": "Phone in Your Pocket",
-        "desc": "A phone that goes where you go. The Mobile Phone gets its service from antennas: about 64 blocks "
-        "from a T1 on open ground, twice that from a T2.%n%nIt gets its number the first time you use it, and works "
-        "from your inventory or a bauble slot. The Phone key (N, unless you changed it) answers, hangs up, or opens "
-        "its screen.%n%nIts battery holds 1,200,000 EU and drains 4 EU/t on standby, 16 in a call.",
+        "desc": "Welcome to the modern age! The Mobile Phone works straight from your inventory or a bauble slot — press N (default) to open it, answer calls, or hang up.%n%n"
+        "It supports video calls (even a rear first-person camera in 1-on-1 calls at High signal!), contacts, silent mode, and custom apps. Just remember to charge it in an HV charger!",
         "icon": ("becom:mobile_phone", 0),
         "pre": ["antenna_t1"],
         "tasks": [("item", "becom:mobile_phone", 0, 1)],
         "big": False,
-        "pos": (336, 96),
+        "pos": (192, 96),
     },
     {
         "key": "mobile_call",
         "tier": "HV",
         "name": "Can You Hear Me Now?",
-        "desc": "Make or take a call on a Mobile Phone. Hold it to see your bars.%n%nBad weather hurts: rain costs "
-        "a phone 3 dB of service, a thunderstorm 6. Not sure where you have coverage? An antenna's screen maps "
-        "where its signal reaches.%n%nIn a call, add more phones from the keypad: up to 8 people can talk together.",
+        "desc": "Make or answer your first call on a Mobile Phone! Hold it in your hand to watch your signal bars live next to the hotbar.%n%n"
+        "Watch out for thunderstorms — bad weather actually weakens phone reception!",
         "icon": ("becom:mobile_phone", 0),
         "pre": ["mobile_phone"],
         "tasks": [("becom", "MOBILE_CALL")],
         "big": True,
-        "pos": (384, 96),
+        "pos": (240, 96),
+    },
+    # --- Upper Wing 2: Group Calls, Apps, OpenComputers & Root ---
+    {
+        "key": "group_call",
+        "tier": "HV",
+        "name": "Conference Call!",
+        "desc": "Why talk to one friend when you can call the whole squad?%n%n"
+        "While you're in a call, open the keypad or contacts and add another player — up to 8 people can talk together in a single call! Get at least 3 players on the line to complete this quest.",
+        "icon": ("becom:mobile_phone", 0),
+        "pre": ["mobile_call"],
+        "tasks": [("becom", "GROUP_CALL")],
+        "big": True,
+        "pos": (240, 48),
     },
     {
         "key": "app_mirror",
         "tier": "HV",
-        "name": "Mirror, Mirror",
-        "desc": "The App Store is the whole server's, but a phone only gets to it through an App Store Mirror: an HV "
-        "machine, 64 EU/t, cabled on any face to a bus your phones reach.%n%nWhile a phone has a path to a working "
-        "mirror, its App Store opens and apps download at that path's rate; computers publish through one too. A "
-        "screwdriver keeps a mirror for its owner's team.",
+        "name": "The App Store",
+        "desc": "Surprise: your Mobile Phone isn't just for calls — it runs real Lua apps and has a server-wide App Store!%n%n"
+        "Wire an App Store Mirror to any bus your phones can reach. Once it's powered, open the App Store tile on your phone to browse and download apps over the air!",
         "icon": (MACHINE, 25022),
-        "pre": ["mobile_phone"],
+        "pre": ["mobile_call"],
         "tasks": [("item", MACHINE, 25022, 1)],
         "big": False,
-        "pos": (384, 48),
+        "pos": (288, 48),
     },
     {
-        "key": "me_phone",
-        "tier": "EV",
-        "name": "Wireless Everywhere",
-        "desc": "Got an ME network with wireless access points? Then you already have coverage. An ME Phone is a "
-        "Mobile Phone linked to an ME network.%n%nLink it at a Security Terminal, like a Wireless Terminal. "
-        "Wherever that network's access points reach, boosters included, it has service at Max. Anywhere else it's "
-        "a Mobile Phone, with a Mobile Phone's signal. It charges in an AE2 Charger.%n%nME Phones on the same ME network call each other with no antenna at all.",
-        "icon": ("becom:me_phone", 0),
-        "pre": ["mobile_call"],
-        "tasks": [("item", "becom:me_phone", 0, 1)],
-        "big": False,
-        "pos": (432, 96),
-    },
-    {
-        "key": "me_bridge",
-        "tier": "EV",
-        "name": "Bridging the Networks",
-        "desc": "An ME Bridge joins an ME network to your phone network, so ME Phones can call any phone.%n%nPut it "
-        "on ME cable, where it takes one channel, and cable it, on any face, to a Router or an Exchange: that "
-        "cable carries its calls. It runs on its ME network's power and carries 8 calls at once.",
-        "icon": (MACHINE, 25008),
-        "pre": ["me_phone"],
-        "tasks": [("item", MACHINE, 25008, 1)],
-        "big": False,
-        "pos": (432, 144),
-    },
-    {
-        "key": "me_mirror",
-        "tier": "EV",
-        "name": "Fluix Mirror",
-        "desc": "An ME network can have the App Store to itself. The ME App Store Mirror is an EV multiblock: two "
-        "server cabinets of EV Machine Casings either side of two Fluix Blocks behind Quartz Glass, under a Titanium "
-        "Frame Box.%n%nIts controller is its link to ME: formed, it joins ME cable on any side and takes one channel. "
-        "ME Phones online in that network, in any dimension it reaches, browse and download through it, with no "
-        "cable or router. It draws 1536 EU/t, and more Energy Hatches overclock its rate.",
-        "icon": (MACHINE, 25023),
-        "pre": ["app_mirror", "me_phone"],
-        "tasks": [("item", MACHINE, 25023, 1)],
-        "big": False,
-        "pos": (480, 48),
-    },
-    {
-        "key": "me_card",
-        "tier": "EV",
-        "name": "Plugged into the Network",
-        "desc": "A computer joins an ME network too. The BeCom Card (ME) is the radio card turned to ME: link it in a "
-        "Security Station, like an ME Phone, and while the computer stands in that network's Wireless Access Points' "
-        "reach, it has service at Max.%n%nThrough it, becom publish reaches the ME App Store Mirror, and apps and "
-        "computers trade data over the ME network.",
-        "icon": ("becom:becom_card", 2),
-        "pre": ["me_mirror"],
-        "tasks": [("item", "becom:becom_card", 2, 1)],
-        "big": False,
-        "pos": (528, 48),
-    },
-    {
-        "key": "me_bridge_call",
-        "tier": "EV",
-        "name": "Long Distance",
-        "desc": "Your ME Phone can reach past your ME network. From an ME Phone, call a Telephone, a "
-        "Mobile Phone or a Videophone, through an ME Bridge.",
-        "icon": ("becom:me_phone", 0),
-        "pre": ["me_bridge"],
-        "tasks": [("becom", "ME_BRIDGE_CALL")],
+        "key": "first_app",
+        "tier": "HV",
+        "name": "There's an App for That",
+        "desc": "Time to try it out! Install your first app onto your phone — either by downloading one from the App Store, or by pushing your own Lua app from an OpenComputers computer.%n%n"
+        "You can even check battery usage and toggle permissions for every app under Settings.",
+        "icon": (MACHINE, 25022),
+        "pre": ["app_mirror"],
+        "tasks": [("becom", "APP_INSTALL")],
         "big": True,
-        "pos": (480, 120),
+        "pos": (288, 0),
     },
+    {
+        "key": "computer_data",
+        "tier": "HV",
+        "name": "You've Got Mail",
+        "desc": "Ever wanted your OpenComputers base monitor to ping your phone when a machine blows up or a tank runs dry?%n%n"
+        "Craft a BeCom Card (Radio or Wired), cycle any OC loot disk with a wrench to get the becom tools disk, and send a data message between a computer and a phone (for example with becom send or the Notes example app)!",
+        "icon": ("becom:becom_card", 0),
+        "pre": ["first_app"],
+        "tasks": [
+            ("any_item", [("becom:becom_card", 0, 1), ("becom:becom_card", 1, 1)]),
+            ("becom", "COMPUTER_DATA"),
+        ],
+        "big": True,
+        "pos": (336, 0),
+    },
+    {
+        "key": "phone_root",
+        "tier": "HV",
+        "name": "sudo root",
+        "desc": "You found the secret! Think the stock phone OS is too tame? From a computer with a BeCom Card, run becom root <number> and confirm on your phone.%n%n"
+        "Fair warning: rooting wipes the phone completely blank (no built-in apps at all!) and unlocks full system permissions for custom apps. You can always unroot later with becom unroot <number>.",
+        "icon": ("becom:becom_card", 1),
+        "pre": ["computer_data"],
+        "tasks": [("becom", "PHONE_ROOT")],
+        "big": True,
+        "visibility": "HIDDEN",
+        "pos": (384, 0),
+    },
+    # --- Lower Wing 2: Portals & Space ---
     {
         "key": "portal_relay",
         "tier": "MV",
         "name": "Through the Portal",
-        "desc": "Radio doesn't cross dimensions on its own. A Portal Relay works within 4 blocks of a Nether "
-        "portal, an End portal, a Twilight Forest portal or a Personal Space portal, on 32 EU/t of MV "
-        "power.%n%nCable it, on any face, to a Router or an Exchange of your network. Then go through the "
-        "portal and place a relay by the other side, cabled to one there: the two pair by themselves. The pair joins the two networks at "
-        "High, and carries 16 calls.%n%nHV and EV relays carry 32 and 64; a pair works at "
-        "its lower relay's tier.",
+        "desc": "Radio waves won't cross into the Nether, the End, the Twilight Forest, or a Personal Space dimension on their own — so build a bridge!%n%n"
+        "Place a Portal Relay within 4 blocks of a portal wired to your network, step through, and place a second one on the other side. They pair automatically at High quality!",
         "icon": (MACHINE, 25012),
         "pre": ["first_call"],
         "tasks": [("item", MACHINE, 25012, 2), ("becom", "PORTAL_RELAY_PAIR")],
         "big": True,
-        "pos": (192, 216),
-    },
-    {
-        "key": "satellite_rocket",
-        "tier": "HV",
-        "name": "Payload",
-        "desc": "A Satellite is the HV RF Module with two solar panels and a stainless antenna. Put it on Galacticraft's Tier 1 "
-        "rocket parts in the Assembler, and you've got a Satellite Rocket.%n%nDon't bother with Galacticraft's "
-        "launch pads: this rocket only flies from a Satellite Launch Pad.",
-        "icon": ("becom:satellite_rocket", 0),
-        "pre": ["mobile_call"],
-        "tasks": [("item", "becom:satellite_rocket", 0, 1)],
-        "big": False,
-        "pos": (336, 192),
+        "pos": (144, 192),
     },
     {
         "key": "first_satellite",
         "tier": "HV",
-        "name": "Liftoff",
-        "desc": "3, 2, 1... The Satellite Launch Pad is a whole launch complex: a pad of Clean Stainless "
-        "Steel Machine Casings round a flame pit, a service tower behind it with an Input Bus for rockets in its base, "
-        "a propellant tank with an Input Hatch for rocket fuel, lightning masts, and an Energy Hatch and a "
-        "Maintenance Hatch on the pad's front edge. Keep the sky open over the pit.%n%nA launch takes 30 seconds at 480 EU/t and 1,000 L of fuel, and puts a satellite into orbit over "
-        "the pad's dimension. Build the pad and watch your first satellite go up.",
+        "name": "Liftoff!",
+        "desc": "3, 2, 1... Why stop at radio towers when you can own the sky?%n%n"
+        "Build the Satellite Launch Pad, load a Satellite Rocket and rocket fuel, keep the sky open over the flame pit, and watch your first satellite roar into orbit!%n%n"
+        "We'll give you an extra Satellite Rocket to help you get your constellation going.",
         "icon": (MACHINE, 25010),
-        "pre": ["satellite_rocket"],
+        "pre": ["mobile_call"],
         "tasks": [("item", MACHINE, 25010, 1), ("becom", "FIRST_SATELLITE")],
-        "big": False,
-        "pos": (384, 192),
+        "big": True,
+        "pos": (240, 144),
     },
     {
         "key": "five_satellites",
         "tier": "HV",
         "name": "A Constellation",
-        "desc": "One satellite gets lonely. Put 5 over a dimension and every phone and radio under its open sky "
-        "gets a signal from them, at Low. 14 give Medium, 37 High and 100 Max.%n%nA roof weakens the signal, and "
-        "rain costs a few dB. Satellites come down after about 100 days, so keep launching.",
+        "desc": "One satellite is a start, but 5 in orbit unlock dimension-wide coverage! Every Mobile Phone and radio under open sky can now connect from anywhere in the world.%n%n"
+        "Want stronger signal? 14 satellites give Medium, 37 High, and 100 Max. Keep an eye on the pad's Orbit tab — satellites eventually deorbit after ~100 Minecraft days!",
         "icon": ("becom:satellite", 0),
         "pre": ["first_satellite"],
         "tasks": [("becom", "FIVE_SATELLITES")],
         "big": True,
-        "pos": (432, 192),
+        "pos": (288, 144),
     },
     {
         "key": "satellite_dish",
         "tier": "HV",
         "name": "Dish Network",
-        "desc": "Why run cable when you can bounce off a satellite? A Satellite Dish joins its network to every "
-        "other dish in the same dimension, through the satellites overhead.%n%nIt's a bowl of Clean Stainless Steel "
-        "Machine Casings facing the sky, a feed horn on four struts over it, on a pedestal of Stainless Steel Frame "
-        "Boxes; the Energy Hatch, the Maintenance Hatch and one Line Hatch go in the plinth at its foot, by the "
-        "controller. It uses 384 EU/t.%n%nCable its Line Hatch to a Router or an Exchange: that bus is its backhaul. "
-        "Keep up its maintenance: each problem costs it 2 dB.",
+        "desc": "Tired of laying kilometres of Fibre Cable between bases? Bounce your wired network off space instead!%n%n"
+        "Build a Satellite Dish under open sky and wire its Line Hatch to a Router or Exchange. It links your base to every other Dish in the dimension — and to any planet with a Rocket Radio Receiver.",
         "icon": (MACHINE, 25011),
         "pre": ["five_satellites"],
         "tasks": [("item", MACHINE, 25011, 1)],
         "big": False,
-        "pos": (480, 168),
+        "pos": (336, 144),
     },
     {
         "key": "rocket_receiver",
         "tier": "HV",
-        "name": "Calling Home",
-        "desc": "Your rocket is parked on another planet. Why not make it useful? Put a Rocket Radio Receiver in "
-        "its cargo while it stands on a launch pad, and the rocket becomes an antenna there, linked to the "
-        "Overworld's satellites at High.%n%nThe rocket needs chests to have cargo. Back in the Overworld, phones "
-        "under open sky and networks with a dish can reach it.",
+        "name": "Houston, We Have Signal",
+        "desc": "Your Galacticraft rocket is just sitting on the Moon doing nothing — turn it into an interplanetary relay!%n%n"
+        "Drop a Rocket Radio Receiver into the cargo of a chest-equipped rocket parked on a launch pad on another planet or space station. Instant High-quality link back to the Overworld's satellites!",
         "icon": ("becom:rocket_radio_receiver", 0),
         "pre": ["five_satellites"],
         "tasks": [("item", "becom:rocket_radio_receiver", 0, 1)],
         "big": False,
-        "pos": (480, 216),
+        "pos": (288, 192),
     },
     {
         "key": "call_between_dimensions",
         "tier": "HV",
         "name": "Out of This World",
-        "desc": "Call someone in another dimension: through a pair of Portal Relays to the Nether, the End, the "
-        "Twilight Forest or a personal dimension, or through the Overworld's satellites to a planet with a Rocket "
-        "Radio Receiver.",
+        "desc": "Put your interdimensional network to the test: call a friend who's in another dimension!%n%n"
+        "Whether they're mining in the Nether via Portal Relays or hopping around the Moon via satellites and a Rocket Radio Receiver, you're just one dial away.",
         "icon": ("becom:mobile_phone", 0),
         "pre": ["portal_relay", "rocket_receiver"],
         "logic": "OR",
         "tasks": [("becom", "CALL_BETWEEN_DIMENSIONS")],
         "big": True,
-        "pos": (528, 264),
+        "pos": (216, 240),
+    },
+    # --- Spine endgame: ME / AE2 integration (EV) ---
+    {
+        "key": "me_phone",
+        "tier": "EV",
+        "name": "Wireless Everywhere",
+        "desc": "Already have an AE2 network with Wireless Access Points? Link an ME Phone at your ME Security Terminal and enjoy crystal-clean Max signal everywhere your ME network reaches!%n%n"
+        "Even cooler: ME Phone apps can browse your ME storage and trigger autocrafting straight from your phone. Outside ME range, it seamlessly falls back to antennas and satellites.",
+        "icon": ("becom:me_phone", 0),
+        "pre": ["mobile_call"],
+        "tasks": [("item", "becom:me_phone", 0, 1)],
+        "big": False,
+        "pos": (336, 96),
+    },
+    {
+        "key": "me_bridge_call",
+        "tier": "EV",
+        "name": "Long Distance",
+        "desc": "ME Phones on the same AE2 network can already call each other for free — now connect them to the rest of the world!%n%n"
+        "Place an ME Bridge on an ME cable, wire it to a Router or Exchange, and call any regular phone from your ME Phone.",
+        "icon": (MACHINE, 25008),
+        "pre": ["me_phone"],
+        "tasks": [("item", MACHINE, 25008, 1), ("becom", "ME_BRIDGE_CALL")],
+        "big": True,
+        "pos": (384, 96),
+    },
+    {
+        "key": "me_apps",
+        "tier": "EV",
+        "name": "Fluix App Ecosystem",
+        "desc": "Bring the App Store and OpenComputers straight onto your AE2 grid.%n%n"
+        "Build the ME App Store Mirror (an EV server-cabinet multiblock) and craft a BeCom Card (ME) to publish, download, and exchange data at Max quality anywhere your ME network reaches — even across Quantum Bridges!",
+        "icon": (MACHINE, 25023),
+        "pre": ["me_phone", "app_mirror"],
+        "tasks": [("item", MACHINE, 25023, 1), ("item", "becom:becom_card", 2, 1)],
+        "big": True,
+        "pos": (384, 48),
     },
 ]
 
@@ -611,14 +531,31 @@ def quest_json(q, index):
                 "requiredItems:9": {"0:10": item(id_, damage, count)},
                 "taskID:8": "bq_standard:retrieval",
             }
+        elif task[0] == "any_item":
+            req = {f"{j}:10": item(id_, damage, count) for j, (id_, damage, count) in enumerate(task[1])}
+            tasks[f"{i}:10"] = {
+                "autoConsume:1": 0,
+                "consume:1": 0,
+                "groupDetect:1": 0,
+                "ignoreNBT:1": 1,
+                "index:3": i,
+                "partialMatch:1": 1,
+                "requireOnlyOneItem:1": 1,
+                "requiredItems:9": req,
+                "taskID:8": "bq_standard:retrieval",
+            }
         else:
             tasks[f"{i}:10"] = {"becomTask:8": task[1], "index:3": i, "taskID:8": "becom:event"}
+
+    reward_items = {"0:10": item(LOOTBAG, tier["bag"], 1)}
+    for j, (bid, bdmg, bcnt) in enumerate(BONUS_REWARDS.get(q["key"], []), start=1):
+        reward_items[f"{j}:10"] = item(bid, bdmg, bcnt)
     rewards = {
         "0:10": {
             "ignoreDisabled:1": 0,
             "index:3": 0,
             "rewardID:8": "bq_standard:item",
-            "rewards:9": {"0:10": item(LOOTBAG, tier["bag"], 1)},
+            "rewards:9": reward_items,
         }
     }
     if q["big"] and q["key"] in COIN_CHOICE:
@@ -658,7 +595,7 @@ def quest_json(q, index):
         "snd_complete:8": "random.levelup",
         "snd_update:8": "random.levelup",
         "taskLogic:8": "AND",
-        "visibility:8": "NORMAL",
+        "visibility:8": q.get("visibility", "NORMAL"),
     }
     data = {
         "properties:10": {"betterquesting:10": properties},

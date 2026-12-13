@@ -1,14 +1,14 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": -1168412058152642466,
-      "questIDLow:4": -4629859959720436638
+      "questIDHigh:4": 4699504736794992539,
+      "questIDLow:4": -6381292509383225742
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "3, 2, 1... The Satellite Launch Pad is a whole launch complex: a pad of Clean Stainless Steel Machine Casings round a flame pit, a service tower behind it with an Input Bus for rockets in its base, a propellant tank with an Input Hatch for rocket fuel, lightning masts, and an Energy Hatch and a Maintenance Hatch on the pad's front edge. Keep the sky open over the pit.%n%nA launch takes 30 seconds at 480 EU/t and 1,000 L of fuel, and puts a satellite into orbit over the pad's dimension. Build the pad and watch your first satellite go up.%n%nMore in the guide: [guide page=becom:space.md]Space and other dimensions[/guide].",
+      "desc:8": "3, 2, 1... Why stop at radio towers when you can own the sky?%n%nBuild the Satellite Launch Pad, load a Satellite Rocket and rocket fuel, keep the sky open over the flame pit, and watch your first satellite roar into orbit!%n%nWe'll give you an extra Satellite Rocket to help you get your constellation going.%n%nMore in the guide: [guide page=becom:space.md]Space and other dimensions[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
@@ -17,10 +17,10 @@
         "id:8": "becom:machine"
       },
       "isGlobal:1": 0,
-      "isMain:1": 0,
+      "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "\u00a75\u00a7lLiftoff",
+      "name:8": "\u00a75\u00a7lLiftoff!",
       "partySingleReward:1": 0,
       "questLogic:8": "AND",
       "repeatTime:3": -1,
@@ -45,6 +45,25 @@
           "Damage:2": 6,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
+        },
+        "1:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "becom:satellite_rocket"
+        }
+      }
+    },
+    "1:10": {
+      "ignoreDisabled:1": 0,
+      "index:3": 1,
+      "rewardID:8": "bq_standard:item",
+      "rewards:9": {
+        "0:10": {
+          "Count:3": 5,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "dreamcraft:CoinTechnicianI"
         }
       }
     }

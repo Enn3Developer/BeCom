@@ -10,8 +10,10 @@ item_ids:
   - becom:machine:25023
 quest_ids:
   - "n3P0tSabXDS4eCuzXQVCYQ"
-  - "Ed7TlqNoXOadd-3GRGTobw"
-  - "183gZQtdWIyw-FukK6qBAA"
+  - "9ik2e6GIVgGCXcNG0L49mw"
+  - "iAOfLdCzXrOtpSbV0Nzv7g"
+  - "52tJ4JT8Uce8rZt_sBSe_Q"
+  - "QaLrDIgjWOK04PfoiKKbCQ"
 ---
 
 # Phone apps

@@ -1,20 +1,20 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": -1687885790656963587,
-      "questIDLow:4": -7108660312439625008
+      "questIDHigh:4": 5269308973356307575,
+      "questIDLow:4": -7328679196644979368
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "Your ME Phone can reach past your ME network. From an ME Phone, call a Telephone, a Mobile Phone or a Videophone, through an ME Bridge.%n%nMore in the guide: [guide page=becom:phones.md]Phones[/guide].",
+      "desc:8": "ME Phones on the same AE2 network can already call each other for free \u2014 now connect them to the rest of the world!%n%nPlace an ME Bridge on an ME cable, wire it to a Router or Exchange, and call any regular phone from your ME Phone.%n%nMore in the guide: [guide page=becom:phones.md]Phones[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
-        "Damage:2": 0,
+        "Damage:2": 25008,
         "OreDict:8": "",
-        "id:8": "becom:me_phone"
+        "id:8": "becom:machine"
       },
       "isGlobal:1": 0,
       "isMain:1": 1,
@@ -64,8 +64,26 @@
   },
   "tasks:9": {
     "0:10": {
-      "becomTask:8": "ME_BRIDGE_CALL",
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 1,
       "index:3": 0,
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 25008,
+          "OreDict:8": "",
+          "id:8": "becom:machine"
+        }
+      },
+      "taskID:8": "bq_standard:retrieval"
+    },
+    "1:10": {
+      "becomTask:8": "ME_BRIDGE_CALL",
+      "index:3": 1,
       "taskID:8": "becom:event"
     }
   }

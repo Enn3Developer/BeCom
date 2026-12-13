@@ -15,7 +15,6 @@ item_ids:
   - becom:machine:25015
 quest_ids:
   - "oNm-cIc3Xoy6hejGu6UM7Q"
-  - "78j3bHKHWF6_v27ljQ8cYg"
   - "CW6Vyi4yXYClMf9my2HQKQ"
   - "J3UFmY7aUkyD5jAJI7lDBw"
   - "aEl8W97yVGeFRBy0p4O4ZA"

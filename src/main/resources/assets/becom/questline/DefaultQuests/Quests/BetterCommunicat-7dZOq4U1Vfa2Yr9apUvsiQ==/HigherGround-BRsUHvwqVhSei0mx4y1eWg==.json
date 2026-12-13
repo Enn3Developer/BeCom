@@ -1,22 +1,18 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": -6956947940483310540,
-      "questIDLow:4": -5154321724165766559
-    },
-    "1:10": {
-      "questIDHigh:4": 5269308973356307575,
-      "questIDLow:4": -7328679196644979368
+      "questIDHigh:4": 5874745841317728421,
+      "questIDLow:4": -8175533940696060407
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "An ME network can have the App Store to itself. The ME App Store Mirror is an EV multiblock: two server cabinets of EV Machine Casings either side of two Fluix Blocks behind Quartz Glass, under a Titanium Frame Box.%n%nIts controller is its link to ME: formed, it joins ME cable on any side and takes one channel. ME Phones online in that network, in any dimension it reaches, browse and download through it, with no cable or router. It draws 1536 EU/t, and more Energy Hatches overclock its rate.%n%nMore in the guide: [guide page=becom:apps.md]Phone apps[/guide].",
+      "desc:8": "Ready to blanket the whole neighborhood? The Antenna T2 doubles your open-ground range to ~128 blocks and handles twice as many calls.%n%nAntennas automatically link up with each other across the landscape, repeating all 16 radio channels and carrying phone calls from tower to tower.%n%nMore in the guide: [guide page=becom:antennas.md]Antennas[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
-        "Damage:2": 25023,
+        "Damage:2": 25005,
         "OreDict:8": "",
         "id:8": "becom:machine"
       },
@@ -24,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "\u00a78\u00a7lFluix Mirror",
+      "name:8": "\u00a76\u00a7lHigher Ground",
       "partySingleReward:1": 0,
       "questLogic:8": "AND",
       "repeatTime:3": -1,
@@ -36,8 +32,8 @@
       "visibility:8": "NORMAL"
     }
   },
-  "questIDHigh:4": 1287699187414621414,
-  "questIDLow:4": -7099944851719526289,
+  "questIDHigh:4": 367909917873034772,
+  "questIDLow:4": -7022438165584716198,
   "rewards:9": {
     "0:10": {
       "ignoreDisabled:1": 0,
@@ -46,7 +42,7 @@
       "rewards:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 7,
+          "Damage:2": 5,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
         }
@@ -65,7 +61,7 @@
       "requiredItems:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 25023,
+          "Damage:2": 25005,
           "OreDict:8": "",
           "id:8": "becom:machine"
         }

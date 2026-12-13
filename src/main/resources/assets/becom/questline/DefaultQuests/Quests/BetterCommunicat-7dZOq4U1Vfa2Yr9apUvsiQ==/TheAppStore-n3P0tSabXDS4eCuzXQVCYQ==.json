@@ -1,18 +1,18 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": -65402956228896849,
-      "questIDLow:4": -8945519870335909461
+      "questIDHigh:4": 4699504736794992539,
+      "questIDLow:4": -6381292509383225742
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "A Transceiver is a radio in a block. It runs on MV, 32 EU/t, and reaches about 125 blocks on open ground on its own.%n%nStand within 2 blocks of it and hold the radio push-to-talk key (Caps Lock, unless you changed it) to talk on its channel. Its loudspeaker plays the channel to everyone within 16 blocks.%n%nMore in the guide: [guide page=becom:radios.md]Radios[/guide].",
+      "desc:8": "Surprise: your Mobile Phone isn't just for calls \u2014 it runs real Lua apps and has a server-wide App Store!%n%nWire an App Store Mirror to any bus your phones can reach. Once it's powered, open the App Store tile on your phone to browse and download apps over the air!%n%nMore in the guide: [guide page=becom:apps.md]Phone apps[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
-        "Damage:2": 25007,
+        "Damage:2": 25022,
         "OreDict:8": "",
         "id:8": "becom:machine"
       },
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "\u00a76\u00a7lBase Station",
+      "name:8": "\u00a75\u00a7lThe App Store",
       "partySingleReward:1": 0,
       "questLogic:8": "AND",
       "repeatTime:3": -1,
@@ -32,8 +32,8 @@
       "visibility:8": "NORMAL"
     }
   },
-  "questIDHigh:4": 6185584477549449920,
-  "questIDLow:4": -5691346201536082568,
+  "questIDHigh:4": -6956947940483310540,
+  "questIDLow:4": -5154321724165766559,
   "rewards:9": {
     "0:10": {
       "ignoreDisabled:1": 0,
@@ -42,7 +42,7 @@
       "rewards:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 5,
+          "Damage:2": 6,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
         }
@@ -61,7 +61,7 @@
       "requiredItems:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 25007,
+          "Damage:2": 25022,
           "OreDict:8": "",
           "id:8": "becom:machine"
         }

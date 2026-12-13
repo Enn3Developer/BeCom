@@ -1,22 +1,22 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": -65402956228896849,
-      "questIDLow:4": -8945519870335909461
+      "questIDHigh:4": 5269308973356307575,
+      "questIDLow:4": -7328679196644979368
     },
     "1:10": {
-      "questIDHigh:4": -4472613424559861135,
-      "questIDLow:4": -7528772218964102371
+      "questIDHigh:4": -6956947940483310540,
+      "questIDLow:4": -5154321724165766559
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "One Router switches 8 calls. For a whole town, build an Exchange: a hall of Switching Racks, 3 wide and 5 tall, with up to 8 slices of 4 racks between its two caps and a ladder of frame boxes along its ridge. Build it all of one tier: LV, MV or HV Machine Casings, with Steel, Aluminium or Stainless Steel frames.%n%nIt draws power through an Energy Hatch for its tier and its racks, and joins a bus at each Line Hatch, on its caps, roof or floor. Each LV rack switches 8 calls at once, MV 16, HV 32; racks and hatches go up to the hall's tier.%n%nMore in the guide: [guide page=becom:wired.md]The wired network[/guide].",
+      "desc:8": "Bring the App Store and OpenComputers straight onto your AE2 grid.%n%nBuild the ME App Store Mirror (an EV server-cabinet multiblock) and craft a BeCom Card (ME) to publish, download, and exchange data at Max quality anywhere your ME network reaches \u2014 even across Quantum Bridges!%n%nMore in the guide: [guide page=becom:apps.md]Phone apps[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
-        "Damage:2": 25001,
+        "Damage:2": 25023,
         "OreDict:8": "",
         "id:8": "becom:machine"
       },
@@ -24,7 +24,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "\u00a72\u00a7lSwitchboard",
+      "name:8": "\u00a78\u00a7lFluix App Ecosystem",
       "partySingleReward:1": 0,
       "questLogic:8": "AND",
       "repeatTime:3": -1,
@@ -36,8 +36,8 @@
       "visibility:8": "NORMAL"
     }
   },
-  "questIDHigh:4": 999082999515141095,
-  "questIDLow:4": -8275097584676031454,
+  "questIDHigh:4": 4729600997748594914,
+  "questIDLow:4": -5413054174002504951,
   "rewards:9": {
     "0:10": {
       "ignoreDisabled:1": 0,
@@ -46,7 +46,7 @@
       "rewards:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 4,
+          "Damage:2": 7,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
         }
@@ -58,10 +58,10 @@
       "rewardID:8": "bq_standard:item",
       "rewards:9": {
         "0:10": {
-          "Count:3": 15,
+          "Count:3": 2,
           "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "dreamcraft:CoinTechnician"
+          "id:8": "dreamcraft:CoinTechnicianII"
         }
       }
     }
@@ -78,7 +78,7 @@
       "requiredItems:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 25001,
+          "Damage:2": 25023,
           "OreDict:8": "",
           "id:8": "becom:machine"
         }
@@ -96,9 +96,9 @@
       "requiredItems:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 25019,
+          "Damage:2": 2,
           "OreDict:8": "",
-          "id:8": "becom:machine"
+          "id:8": "becom:becom_card"
         }
       },
       "taskID:8": "bq_standard:retrieval"

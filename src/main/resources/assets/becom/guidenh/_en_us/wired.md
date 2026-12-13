@@ -19,12 +19,10 @@ item_ids:
   - becom:machine:25021
 quest_ids:
   - "IHTr1EMRVx6vQQ7722eirw"
-  - "b14IecXxXxuWU8oeGOPcNw"
-  - "ARn2PctkVOe0cqI7997r1Q"
-  - "we4VyYt3UnGXhG2OVdCzHQ"
+  - "8C-I8ufyVLmVIcogX6I1Ug"
   - "_xekW5q3V6-D2yESxW4Bqw"
-  - "EXDKXjgxXWGVm2xGizbPmw"
   - "Dd10sdc7U-eNKPKXD7E0Ig"
+  - "EXDKXjgxXWGVm2xGizbPmw"
 ---
 
 # The wired network

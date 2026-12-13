@@ -1121,6 +1121,10 @@ public final class CallService implements CallBook.Listener {
             .isEmpty()) BeComQuests.complete(QuestTask.ME_BRIDGE_CALL, done.meBridgeCall());
         if (!done.betweenDimensions()
             .isEmpty()) BeComQuests.complete(QuestTask.CALL_BETWEEN_DIMENSIONS, done.betweenDimensions());
+        List<UUID> participants = call.participants();
+        if (call.state() == Call.State.CONNECTED && participants.size() >= 3) {
+            BeComQuests.complete(QuestTask.GROUP_CALL, participants);
+        }
     }
 
     /** The dimension a player is in, or null when they aren't online. */
@@ -1219,6 +1223,9 @@ public final class CallService implements CallBook.Listener {
             BeComQuests.complete(QuestTask.FIRST_CALL, new ArrayList<>(joined));
             if (CallQuests.spansDimensions(players, this::dimensionOf)) {
                 BeComQuests.complete(QuestTask.CALL_BETWEEN_DIMENSIONS, new ArrayList<>(joined));
+            }
+            if (players.size() >= 3) {
+                BeComQuests.complete(QuestTask.GROUP_CALL, players);
             }
         }
         // Newcomers hear and are heard at the levels the speakerphone already has.

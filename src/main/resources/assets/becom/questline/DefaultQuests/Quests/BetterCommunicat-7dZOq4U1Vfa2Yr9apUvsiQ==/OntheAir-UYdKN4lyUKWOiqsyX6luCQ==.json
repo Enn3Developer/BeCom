@@ -8,7 +8,7 @@
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "Time to cut the cord. An Antenna T1 Head tops a guyed mast of 6 to 32 Steel Frame Boxes, a dipole under the head and three guys down to LV Machine Casing anchors; its Energy Hatch goes in the equipment shelter in front. It uses 24 EU/t.%n%nIt reaches about 64 blocks on open ground. Height helps; hills and roofs cost you signal. Antennas find each other on their own, but radio links carry little. Put a Line Hatch in its shelter and cable your Router to it: the antenna then carries your network's calls over the air, 4 at once.%n%nMore in the guide: [guide page=becom:antennas.md]Antennas[/guide].",
+      "desc:8": "Time to cut the cord! Build your first Antenna T1 tower \u2014 a real guyed radio mast with an equipment shelter at its base.%n%nPut it as high up as you can: height is king, while hills and roofs block signal. Use the bonus Line Hatch in its shelter to wire it to your Router, and your whole wired network goes wireless!%n%nMore in the guide: [guide page=becom:antennas.md]Antennas[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "\u00a72\u00a7lOn the Air",
+      "name:8": "\u00a72\u00a7lOn the Air!",
       "partySingleReward:1": 0,
       "questLogic:8": "AND",
       "repeatTime:3": -1,
@@ -45,6 +45,12 @@
           "Damage:2": 4,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
+        },
+        "1:10": {
+          "Count:3": 1,
+          "Damage:2": 25016,
+          "OreDict:8": "",
+          "id:8": "becom:machine"
         }
       }
     },

@@ -1,14 +1,14 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": 6185584477549449920,
-      "questIDLow:4": -5691346201536082568
+      "questIDHigh:4": -65402956228896849,
+      "questIDLow:4": -8945519870335909461
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "A radio you can carry. The Walkie-Talkie runs on its own MV battery; charge it like any GT tool.%n%nRight-click to pick one of 16 channels or switch it off, or sneak and scroll to change channel. Hold push-to-talk to transmit. It reaches about 80 blocks on its own, and much farther through antennas.%n%nAnyone within 6 blocks hears what it receives, so it's no good for secrets.%n%nMore in the guide: [guide page=becom:radios.md]Radios[/guide].",
+      "desc:8": "Heading out exploring or caving together? Grab a Walkie-Talkie! It gives you 16 open radio channels with push-to-talk (Caps Lock by default) \u2014 right-click to pick a channel, or Sneak + scroll to flip channels on the fly.%n%nWe'll give you a spare Walkie-Talkie so you can toss one straight to a friend. (Want a base-wide speaker too? Check out the Transceiver!)%n%nMore in the guide: [guide page=becom:radios.md]Radios[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
@@ -45,6 +45,12 @@
           "Damage:2": 5,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
+        },
+        "1:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "becom:walkie_talkie"
         }
       }
     }

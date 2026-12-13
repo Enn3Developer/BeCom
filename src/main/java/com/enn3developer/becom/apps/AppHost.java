@@ -48,6 +48,8 @@ import com.enn3developer.becom.logic.phone.PhoneKind;
 import com.enn3developer.becom.logic.phone.PhoneRecord;
 import com.enn3developer.becom.packet.BeComPackets;
 import com.enn3developer.becom.packet.HudPacket;
+import com.enn3developer.becom.quest.BeComQuests;
+import com.enn3developer.becom.quest.QuestTask;
 import com.enn3developer.becom.server.CallService;
 import com.enn3developer.becom.server.CarriedPhones;
 import com.enn3developer.becom.server.PhoneHandle;
@@ -1215,6 +1217,8 @@ public final class AppHost {
         BecomCard card = computers.card(to);
         if (card != null) {
             card.received(from, kind, m);
+            if (sender != null && sender.kind()
+                .carried()) completeComputerData(from);
             return;
         }
         int dot = m.name()
@@ -1243,6 +1247,16 @@ public final class AppHost {
         LivePhone phone = live.get(to);
         if (phone != null && id.equals(phone.foreground)) clock.changed();
         enqueue(to, id, Inbox.REMOTE, msg, m.ack(), true, null);
+        if (sender != null && sender.kind() == PhoneKind.COMPUTER) completeComputerData(to);
+    }
+
+    private void completeComputerData(int phoneNumber) {
+        Set<UUID> players = new HashSet<>();
+        EntityPlayerMP holder = holderOf(phoneNumber);
+        if (holder != null) players.add(holder.getUniqueID());
+        PhoneRecord record = phones.record(phoneNumber);
+        if (record != null && record.owner() != null) players.add(record.owner());
+        if (!players.isEmpty()) BeComQuests.complete(QuestTask.COMPUTER_DATA, players);
     }
 
     /**

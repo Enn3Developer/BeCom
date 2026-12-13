@@ -1,26 +1,26 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": 1287699187414621414,
-      "questIDLow:4": -7099944851719526289
+      "questIDHigh:4": -65402956228896849,
+      "questIDLow:4": -8945519870335909461
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "A computer joins an ME network too. The BeCom Card (ME) is the radio card turned to ME: link it in a Security Station, like an ME Phone, and while the computer stands in that network's Wireless Access Points' reach, it has service at Max.%n%nThrough it, becom publish reaches the ME App Store Mirror, and apps and computers trade data over the ME network.%n%nMore in the guide: [guide page=becom:apps.md]Phone apps[/guide].",
+      "desc:8": "Voice is nice, but what about live video? Place a Videophone on your wired network, right-click to call a friend, and see their character moving and nodding live on screen!%n%nIt's a full room speakerphone too: anyone within 4 blocks joins the call and appears on camera automatically.%n%nMore in the guide: [guide page=becom:phones.md]Phones[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
-        "Damage:2": 2,
+        "Damage:2": 25009,
         "OreDict:8": "",
-        "id:8": "becom:becom_card"
+        "id:8": "becom:machine"
       },
       "isGlobal:1": 0,
-      "isMain:1": 0,
+      "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "\u00a78\u00a7lPlugged into the Network",
+      "name:8": "\u00a76\u00a7lFace to Face",
       "partySingleReward:1": 0,
       "questLogic:8": "AND",
       "repeatTime:3": -1,
@@ -32,8 +32,8 @@
       "visibility:8": "NORMAL"
     }
   },
-  "questIDHigh:4": -2896412260742375284,
-  "questIDLow:4": -5694700968144633600,
+  "questIDHigh:4": -3030962193623132902,
+  "questIDLow:4": -5383714368208024286,
   "rewards:9": {
     "0:10": {
       "ignoreDisabled:1": 0,
@@ -42,9 +42,22 @@
       "rewards:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 7,
+          "Damage:2": 5,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
+        }
+      }
+    },
+    "1:10": {
+      "ignoreDisabled:1": 0,
+      "index:3": 1,
+      "rewardID:8": "bq_standard:item",
+      "rewards:9": {
+        "0:10": {
+          "Count:3": 25,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "dreamcraft:CoinTechnician"
         }
       }
     }
@@ -61,12 +74,17 @@
       "requiredItems:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 2,
+          "Damage:2": 25009,
           "OreDict:8": "",
-          "id:8": "becom:becom_card"
+          "id:8": "becom:machine"
         }
       },
       "taskID:8": "bq_standard:retrieval"
+    },
+    "1:10": {
+      "becomTask:8": "VIDEO_CALL",
+      "index:3": 1,
+      "taskID:8": "becom:event"
     }
   }
 }

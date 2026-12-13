@@ -1,26 +1,26 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": 2843184896839144012,
-      "questIDLow:4": -8942407194285358329
+      "questIDHigh:4": 2338753403402934046,
+      "questIDLow:4": -5818352768705387857
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "Your rocket is parked on another planet. Why not make it useful? Put a Rocket Radio Receiver in its cargo while it stands on a launch pad, and the rocket becomes an antenna there, linked to the Overworld's satellites at High.%n%nThe rocket needs chests to have cargo. Back in the Overworld, phones under open sky and networks with a dish can reach it.%n%nMore in the guide: [guide page=becom:space.md]Space and other dimensions[/guide].",
+      "desc:8": "Every phone network needs two things: a Router to switch calls (just 8 EU/t of LV power) and a Telephone at the end of the line.%n%nCraft both \u2014 we'll throw in a second Telephone as a reward so you can hand it to a friend, wire both to your Router, and test the line!%n%nMore in the guide: [guide page=becom:wired.md]The wired network[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
         "Damage:2": 0,
         "OreDict:8": "",
-        "id:8": "becom:rocket_radio_receiver"
+        "id:8": "becom:telephone"
       },
       "isGlobal:1": 0,
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "\u00a75\u00a7lCalling Home",
+      "name:8": "\u00a72\u00a7lRing, Ring!",
       "partySingleReward:1": 0,
       "questLogic:8": "AND",
       "repeatTime:3": -1,
@@ -32,8 +32,8 @@
       "visibility:8": "NORMAL"
     }
   },
-  "questIDHigh:4": -8459928846686203738,
-  "questIDLow:4": -6588832148752304389,
+  "questIDHigh:4": -1139541603846564679,
+  "questIDLow:4": -7700651647434607278,
   "rewards:9": {
     "0:10": {
       "ignoreDisabled:1": 0,
@@ -42,9 +42,15 @@
       "rewards:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 6,
+          "Damage:2": 4,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
+        },
+        "1:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "becom:telephone"
         }
       }
     }
@@ -63,7 +69,25 @@
           "Count:3": 1,
           "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "becom:rocket_radio_receiver"
+          "id:8": "becom:telephone"
+        }
+      },
+      "taskID:8": "bq_standard:retrieval"
+    },
+    "1:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 1,
+      "index:3": 1,
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 25003,
+          "OreDict:8": "",
+          "id:8": "becom:machine"
         }
       },
       "taskID:8": "bq_standard:retrieval"

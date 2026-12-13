@@ -10,12 +10,11 @@ item_ids:
   - becom:machine:25008
   - becom:machine:25009
 quest_ids:
-  - "Cs4eUVpnUBeevZzOvcInrw"
   - "1e_b8ZF0VRq1STROZstNIg"
   - "tmuzvF6QVE-ZigvcfAhM5Q"
   - "QTf-qLjuX5uncRhFsloOcg"
+  - "ztX6p6rIXs2z70AHlIFM_g"
   - "SSBYl-CuVHeaS00Zgy5NWA"
-  - "6JNs0PJ2W_2dWPcb8B5q0A"
   - "1FYiW9xFV5eNdWDcFL6cbw"
 ---
 

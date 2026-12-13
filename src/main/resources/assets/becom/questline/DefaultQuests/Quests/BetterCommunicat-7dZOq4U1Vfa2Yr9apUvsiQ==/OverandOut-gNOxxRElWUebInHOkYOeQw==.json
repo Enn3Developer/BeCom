@@ -8,7 +8,7 @@
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "Now put it to use! Talk to someone over the radio, or hear them: on a walkie, through a Transceiver, or through the antennas between you. It has to go over the radio: hearing them in person doesn't count.%n%nRadio etiquette: channels are open to anyone tuned in, and when two people talk at once, each listener only hears the stronger one. Say \"over\" when you're done.%n%nMore in the guide: [guide page=becom:radios.md]Radios[/guide].",
+      "desc:8": "Tune to the same channel, walk out of earshot (more than 16 blocks apart), hold push-to-talk, and say hi over the air!%n%nRemember radio etiquette: channels are open to anyone listening, and if two people talk at once, only the stronger signal comes through. Say \"over\" when you're done!%n%nMore in the guide: [guide page=becom:radios.md]Radios[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
@@ -49,23 +49,17 @@
       }
     },
     "1:10": {
-      "choices:9": {
+      "ignoreDisabled:1": 0,
+      "index:3": 1,
+      "rewardID:8": "bq_standard:item",
+      "rewards:9": {
         "0:10": {
           "Count:3": 25,
           "Damage:2": 0,
           "OreDict:8": "",
           "id:8": "dreamcraft:CoinTechnician"
-        },
-        "1:10": {
-          "Count:3": 1,
-          "Damage:2": 0,
-          "OreDict:8": "",
-          "id:8": "becom:walkie_talkie"
         }
-      },
-      "ignoreDisabled:1": 0,
-      "index:3": 1,
-      "rewardID:8": "bq_standard:choice"
+      }
     }
   },
   "tasks:9": {

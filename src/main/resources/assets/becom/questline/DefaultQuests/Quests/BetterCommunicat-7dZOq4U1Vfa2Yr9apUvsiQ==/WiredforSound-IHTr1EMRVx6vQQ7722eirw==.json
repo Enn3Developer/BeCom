@@ -2,7 +2,7 @@
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "Every phone network starts with a wire. Phone Cable is a twisted pair of fine copper wire in rubber, and the Assembler makes four at a time.%n%nPlaced against a block, it joins that block, and GT wire cutters open and close its sides. It runs from a Telephone to a Router, up to 128 blocks of it. Wire is digital: it loses nothing on the way, rain or shine. Make a couple to get started.%n%nMore in the guide: [guide page=becom:wired.md]The wired network[/guide].",
+      "desc:8": "Tired of running across the base just to ask your friend if they stole your steel? Time to wire up a real phone line.%n%nCraft some Phone Cable in the Assembler (4 per recipe). It works just like a GregTech cable, never loses quality in the rain, and runs up to 128 blocks per bus.%n%nHere's a starter bundle of extra cable on the house so you can wire your whole base right away.%n%nMore in the guide: [guide page=becom:wired.md]The wired network[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
@@ -39,6 +39,12 @@
           "Damage:2": 4,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
+        },
+        "1:10": {
+          "Count:3": 16,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "becom:phone_cable"
         }
       }
     }
@@ -54,7 +60,7 @@
       "requireOnlyOneItem:1": 0,
       "requiredItems:9": {
         "0:10": {
-          "Count:3": 2,
+          "Count:3": 4,
           "Damage:2": 0,
           "OreDict:8": "",
           "id:8": "becom:phone_cable"

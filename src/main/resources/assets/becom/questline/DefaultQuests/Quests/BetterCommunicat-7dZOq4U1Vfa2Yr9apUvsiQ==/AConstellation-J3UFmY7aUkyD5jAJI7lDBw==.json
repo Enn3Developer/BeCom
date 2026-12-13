@@ -8,7 +8,7 @@
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "One satellite gets lonely. Put 5 over a dimension and every phone and radio under its open sky gets a signal from them, at Low. 14 give Medium, 37 High and 100 Max.%n%nA roof weakens the signal, and rain costs a few dB. Satellites come down after about 100 days, so keep launching.%n%nMore in the guide: [guide page=becom:space.md]Space and other dimensions[/guide].",
+      "desc:8": "One satellite is a start, but 5 in orbit unlock dimension-wide coverage! Every Mobile Phone and radio under open sky can now connect from anywhere in the world.%n%nWant stronger signal? 14 satellites give Medium, 37 High, and 100 Max. Keep an eye on the pad's Orbit tab \u2014 satellites eventually deorbit after ~100 Minecraft days!%n%nMore in the guide: [guide page=becom:space.md]Space and other dimensions[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,

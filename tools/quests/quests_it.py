@@ -1,176 +1,152 @@
 """Italian quest text for make_quests.py, by quest key: (name, description). Every quest needs an entry here."""
 
-LINE_IT = ("Better Communications",
-           "Telefoni via cavo, radio, telefoni cellulari e satelliti, portati dalla chat vocale.")
+LINE_IT = (
+    "Better Communications",
+    "Chiamate vocali reali, radio, app su cellulare e satelliti interplanetari — integrati in GregTech.",
+)
+
 QUESTS_IT = {
-    "phone_cable": ("Cablato per il suono",
-        "Ogni rete telefonica comincia da un filo. Il Cavo telefonico è una coppia intrecciata di filo sottile di rame "
-        "nella gomma, e l'Assembler ne fa quattro alla volta.%n%nPiazzato contro un blocco, si unisce a quel blocco, e le tronchesi GT ne aprono e "
-        "chiudono i lati. Va da un Telefono a un Router, fino a 128 blocchi. Il filo è digitale: non perde nulla per "
-        "strada, con la pioggia o col sole. Fanne un paio per cominciare."),
-    "telephone": ("Driin, driin",
-        "Una Cornetta, cioè un altoparlante e un microfono su un filo, con un note block per la suoneria, "
-        "un circuito, un corpo d'acciaio e un Cavo telefonico al muro: ecco un Telefono. Fallo al banco, o un po' "
-        "più a buon mercato nell'Assembler.%n%nClic destro per alzare la cornetta. È tuo, e lo è anche il suo "
-        "numero di sei cifre."),
-    "router": ("Capolinea",
-        "La rete di ogni edificio parte da un Router. Dagli corrente LV, bastano 8 EU/t, e collegagli con il cavo i "
-        "tuoi Telefoni, su qualsiasi faccia. Il Router LV prende il Cavo telefonico e smista 8 chiamate insieme; "
-        "quello MV prende anche il coassiale e ne smista 16, quello HV la fibra e 32.%n%nIl cavo su ognuna delle sue "
-        "facce è un bus, e tutto quel che sta su un bus ne divide la velocità. Un bus funziona solo con un router in "
-        "funzione sopra, e fino a 128 blocchi di Cavo telefonico. Un router fa ripartire il conto, così il cavo tra "
-        "due router li unisce, da un edificio all'altro."),
-    "line_hatch": ("Presa diretta",
-        "Una struttura prende il cavo tramite le sue Line Hatch. Ognuna prende un cavo, sulla sua faccia frontale, e "
-        "collega quel bus alla sua macchina: una Centrale o un'antenna ne smista le chiamate, e una Parabola "
-        "satellitare ne fa la sua dorsale.%n%nUna hatch LV prende il Cavo telefonico, una MV anche il coassiale e una "
-        "HV la fibra. La sua spia è accesa mentre la sua macchina funziona."),
-    "first_call": ("Pronto? Mi senti?",
-        "È ora della prima chiamata! Collega con il cavo due Telefoni a un Router acceso, o ognuno a un Router suo "
-        "con un cavo tra i due.%n%nAlza la cornetta. Se c'è un solo altro telefono raggiungibile, squilla subito. "
-        "Altrimenti componi il suo numero o scegli un contatto.%n%nNon aspettarti l'alta fedeltà: al Telefono la voce "
-        "è stretta e ruvida. Però arriva fin dove arriva il cavo."),
-    "coaxial": ("Tubi più grossi",
-        "Il Cavo telefonico porta 16 KB/s, abbastanza per 8 chiamate, su bus fino a 128 blocchi. Il Cavo coassiale "
-        "porta 64 KB/s su bus fino a 512 blocchi, e si fa nell'Assembler con filo sottile di rame ricotto, lamina "
-        "d'alluminio e plastica. In HV, il Cavo in fibra porta 256 KB/s fino a 4096 blocchi.%n%nOgni cavo si unisce solo al cavo "
-        "del suo livello, e un router lo prende solo fino al livello del router: il coassiale vuole almeno un Router "
-        "MV, o una Line Hatch MV."),
-    "exchange": ("Centralino",
-        "Un Router smista 8 chiamate. Per un'intera città costruisci una Centrale: una sala di Rack di "
-        "commutazione, larga 3 e alta 5, con fino a 8 sezioni di 4 rack tra le sue due testate e una passerella di "
-        "frame box lungo il colmo. Costruiscila tutta di un livello: LV, MV o HV Machine Casing, con Frame Box di "
-        "Steel, Aluminium o Stainless Steel.%n%nConsuma tramite un Energy Hatch per il suo tier e i suoi rack, e "
-        "collega un bus a ogni Line Hatch, sulle testate, sul tetto o sul pavimento. Ogni rack LV smista 8 chiamate "
-        "insieme, MV 16, HV 32; rack "
-        "e hatch arrivano fino al livello della sala."),
-    "antenna_t1": ("In onda",
-        "È ora di tagliare il filo. Una Testa d'antenna T1 sta in cima a un albero strallato di 6-32 Steel Frame "
-        "Box, con un dipolo sotto la testa e tre stralli fino ad ancoraggi di LV Machine Casing; l'Energy Hatch va "
-        "nello shelter degli apparati davanti. Usa 24 EU/t.%n%nArriva a circa 64 blocchi in campo aperto. "
-        "L'altezza aiuta; colline e tetti ti costano segnale. Le antenne si trovano da sole, ma i collegamenti "
-        "radio portano poco. Metti una Line Hatch nel suo shelter e collegala con il cavo al tuo Router: l'antenna "
-        "porta allora le chiamate della tua rete via etere, 4 alla volta."),
-    "transceiver": ("Stazione base",
-        "Un Ricetrasmettitore è una radio in un blocco. Va a MV, 32 EU/t, e da solo arriva a circa 125 blocchi in "
-        "campo aperto.%n%nStagli entro 2 blocchi e tieni premuto il tasto per parlare della radio (Bloc Maiusc, se "
-        "non l'hai cambiato) per parlare sul suo canale. Il suo altoparlante riproduce il canale a chiunque sia "
-        "entro 16 blocchi."),
-    "signal_analyzer": ("Leggere l'aria",
-        "La radio è capricciosa, e l'Analizzatore di segnale ti dice perché. Tienilo in mano per vedere il tuo "
-        "segnale: la forza in dB, il livello, l'antenna che ti serve e cosa ti costa di più, tra distanza, terreno, "
-        "copertura, meteo e rumore.%n%nUn collegamento vuole 6 dB per il livello Basso e 12 per il Medio. Sotto i 4 "
-        "dB cade subito; tra 4 e 6 regge 3 secondi, poi cade."),
-    "walkie_talkie": ("Radio tascabile",
-        "Una radio da portare in giro. Il Walkie-talkie va con la sua batteria MV: si carica come qualsiasi "
-        "attrezzo GT.%n%nClic destro per scegliere uno dei 16 canali o spegnerlo, oppure accovacciati e usa la "
-        "rotellina per cambiare canale. Tieni premuto il tasto per parlare per trasmettere. Da solo arriva a circa "
-        "80 blocchi, e molto più lontano con le antenne.%n%nChiunque entro 6 blocchi sente quello che riceve, "
-        "quindi non è adatto ai segreti."),
-    "radio_contact": ("Passo e chiudo",
-        "Ora mettila alla prova! Parla con qualcuno via radio, o sentilo: con un walkie, con un Ricetrasmettitore o "
-        "attraverso le antenne tra voi. Deve passare per la radio: sentirlo di persona non conta.%n%nGalateo radio: "
-        "i canali sono aperti a chiunque sia sintonizzato, e se due parlano insieme ognuno sente solo il più forte. "
-        "Di' \"passo\" quando hai finito."),
-    "antenna_t2": ("Un albero più alto",
-        "Stessa idea, più portata. Una Testa d'antenna T2 sta in cima a un albero strallato più alto di "
-        "Aluminium Frame Box, da 8 a 32, con due dipoli incrociati e MV Machine Casing, e usa 96 EU/t.%n%nArriva a circa 128 blocchi, il doppio di una T1: ogni 6 dB di bilancio di "
-        "collegamento raddoppiano la portata in campo aperto. Le antenne ripetono tra loro tutti i 16 canali radio "
-        "e portano le chiamate tra i bus cablati a loro."),
-    "antenna_t3": ("Oltre la valle",
-        "Una Testa d'antenna T3 sta in cima a un traliccio autoportante di Stainless Steel "
-        "Frame Box su HV Machine Casing, con antenne a pannello in cima, usa 384 EU/t e "
-        "arriva a circa 256 blocchi.%n%nCostruiscila in alto. Rileva il terreno intorno ogni cinque minuti, e una "
-        "collina in mezzo può costarti più della distanza."),
-    "me_mirror": ("Specchio di fluix",
-        "Una rete ME può avere l'App Store tutto per sé. Il Mirror dell'App Store ME è una struttura EV: due armadi "
-        "server di EV Machine Casing ai lati di due Fluix Block dietro un Quartz Glass, sotto una Titanium Frame "
-        "Box.%n%nIl suo controller è il suo collegamento a ME: formata, si unisce al cavo ME su qualsiasi faccia e "
-        "prende un canale. I Telefoni ME collegati a quella rete, in ogni dimensione che raggiunge, ci navigano e "
-        "scaricano, senza cavi né router. Consuma 1536 EU/t, e più Energy Hatch ne mandano in overclock la velocità."),
-    "me_card": ("Collegato alla rete",
-        "Anche un computer si unisce a una rete ME. La Scheda BeCom (ME) è la scheda radio rivolta a ME: collegala in "
-        "una Security Station, come un Telefono ME, e finché il computer sta nella portata dei Punti d'accesso "
-        "wireless di quella rete ha servizio a Massimo.%n%nAttraverso di lei becom publish arriva al Mirror dell'App "
-        "Store ME, e app e computer si scambiano dati sulla rete ME."),
-    "app_mirror": ("Specchio, specchio",
-        "L'App Store è di tutto il server, ma un telefono ci arriva solo attraverso un Mirror dell'App Store: una "
-        "macchina HV, 64 EU/t, collegata con il cavo su qualsiasi faccia a un bus che i tuoi telefoni raggiungono."
-        "%n%nFinché un telefono ha un percorso verso un mirror in funzione, il suo App Store si apre e le app si "
-        "scaricano alla velocità di quel percorso; anche i computer pubblicano attraverso un mirror. Un cacciavite "
-        "lo riserva alla squadra del suo proprietario."),
-    "videophone": ("Faccia a faccia",
-        "Un vivavoce con uno schermo, per tutta la squadra. Il Videotelefono va a MV, 32 EU/t, e prende il cavo "
-        "su qualsiasi faccia, proprio come un Telefono.%n%nClic destro per comporre, "
-        "rispondere o riagganciare. Chiunque sia entro 4 blocchi è nella chiamata e sullo schermo, e il suo "
-        "altoparlante porta la chiamata a 16 blocchi. Riaggancia da solo 30 secondi dopo che l'ultima persona se ne "
-        "va."),
-    "video_call": ("Vedere per credere",
-        "Vedi qualcuno in una videochiamata, con un Videotelefono, un Telefono cellulare o un Telefono ME, con la "
-        "sua fotocamera frontale accesa.%n%nLa frontale mostra il tuo personaggio; la posteriore mostra quello che "
-        "vedi, nelle chiamate a due al livello Alto o meglio. Il video vuole almeno il livello Medio: al Basso "
-        "l'immagine si blocca, ma la voce continua.%n%nLa scheda Video dello schermo del telefono mostra la "
-        "chiamata a tutto schermo e accende o spegne ogni fotocamera."),
-    "mobile_phone": ("Un telefono in tasca",
-        "Un telefono che va dove vai tu. Il Telefono cellulare prende il servizio dalle antenne: circa 64 blocchi "
-        "da una T1 in campo aperto, il doppio da una T2.%n%nPrende il suo numero al primo uso e funziona "
-        "dall'inventario o da uno slot bauble. Il tasto Telefono (N, se non l'hai cambiato) risponde, riaggancia o "
-        "apre il suo schermo.%n%nLa batteria tiene 1.200.000 EU e consuma 4 EU/t in attesa, 16 in chiamata."),
-    "mobile_call": ("Mi senti adesso?",
-        "Fai o ricevi una chiamata con un Telefono cellulare. Tienilo in mano per vedere le tacche.%n%nIl maltempo "
-        "si fa sentire: la pioggia toglie 3 dB al servizio di un telefono, un temporale 6. Non sai dove c'è "
-        "copertura? Lo schermo di un'antenna mostra fin dove arriva il suo segnale.%n%nIn chiamata, aggiungi altri "
-        "telefoni dalla tastiera: si parla fino in 8."),
-    "me_phone": ("Senza fili dappertutto",
-        "Hai una rete ME con i punti d'accesso wireless? Allora la copertura ce l'hai già. Un Telefono ME è un "
-        "Telefono cellulare collegato a una rete ME.%n%nCollegalo a un Terminale di sicurezza ME, come un Terminale "
-        "wireless. Ovunque arrivino i Punti d'accesso wireless ME di quella rete, amplificatori compresi, ha "
-        "servizio al livello Massimo. Altrove è un Telefono cellulare, con il segnale di un Telefono cellulare. Si "
-        "carica in un Caricatore di AE2.%n%nI Telefoni ME della stessa rete ME si "
-        "chiamano senza nessuna antenna."),
-    "me_bridge": ("Unire le reti",
-        "Un Ponte ME unisce una rete ME alla tua rete telefonica, così i Telefoni ME possono chiamare qualsiasi "
-        "telefono.%n%nMettilo su un cavo ME, dove prende un canale, e collegalo con il cavo, su qualsiasi faccia, "
-        "a un Router o a una Centrale: quel cavo porta le sue chiamate. Va con l'energia della sua rete ME e porta 8 chiamate insieme."),
-    "me_bridge_call": ("Interurbana",
-        "Il tuo Telefono ME può arrivare oltre la tua rete ME. Da un Telefono ME, chiama un Telefono, "
-        "un Telefono cellulare o un Videotelefono, attraverso un Ponte ME."),
-    "portal_relay": ("Attraverso il portale",
-        "La radio da sola non passa da una dimensione all'altra. Un Ripetitore di portale funziona entro 4 blocchi "
-        "da un portale del Nether, dell'End, del Twilight Forest o di Personal Space, con 32 EU/t di corrente "
-        "MV.%n%nCollegalo con il cavo, su qualsiasi faccia, a un Router o a una Centrale della tua rete. Poi "
-        "attraversa il portale e metti un ripetitore dall'altra parte, collegato a uno di là: i due si accoppiano da soli. La coppia unisce le due reti al livello Alto, e porta 16 chiamate.%n%nI "
-        "ripetitori HV ed EV ne portano 32 e 64; una coppia lavora al livello del ripetitore più basso."),
-    "satellite_rocket": ("Carico utile",
-        "Un Satellite è il Modulo RF HV con due pannelli solari e un'antenna d'acciaio inossidabile. Mettilo sui pezzi del razzo di livello 1 "
-        "di Galacticraft nell'Assembler, e hai un Razzo per satelliti.%n%nLascia stare le piattaforme di "
-        "Galacticraft: questo razzo parte solo da una Rampa di lancio per satelliti."),
-    "first_satellite": ("Decollo",
-        "3, 2, 1... La Rampa di lancio per satelliti è un intero complesso di lancio: una rampa "
-        "di Clean Stainless Steel Machine Casing intorno a una fossa di scarico, una torre di servizio dietro con un "
-        "Input Bus per i razzi alla base, un serbatoio del propellente con un Input Hatch per il carburante, i "
-        "parafulmini, e un Energy Hatch e un Maintenance Hatch sul bordo anteriore. Tieni il cielo aperto sopra la "
-        "fossa.%n%nUn lancio dura 30 secondi a 480 EU/t con 1.000 L di carburante, e mette un satellite "
-        "in orbita sopra la dimensione della rampa. Costruisci la rampa e guarda partire il tuo primo satellite."),
-    "five_satellites": ("Una costellazione",
-        "Un satellite da solo si annoia. Mettine 5 sopra una dimensione e ogni telefono e radio sotto il suo cielo "
-        "aperto ne riceve il segnale, al livello Basso. 14 danno il Medio, 37 l'Alto e 100 il Massimo.%n%nUn tetto "
-        "indebolisce il segnale, e la pioggia costa qualche dB. I satelliti scendono dopo circa 100 giorni: "
-        "continua a lanciarne."),
-    "satellite_dish": ("Rete parabolica",
-        "Perché tirare cavi quando puoi rimbalzare su un satellite? Una Parabola satellitare collega la sua rete a "
-        "ogni altra parabola della stessa dimensione, attraverso i satelliti in orbita.%n%nÈ una parabola di Clean "
-        "Stainless Steel Machine Casing rivolta al cielo, con un illuminatore su quattro sostegni sopra di lei, su un "
-        "piedistallo di Stainless Steel Frame Box; l'Energy Hatch, il Maintenance Hatch e una Line Hatch vanno nel "
-        "basamento ai suoi piedi, accanto al controller. Usa 384 EU/t.%n%nCollega con un cavo la sua Line Hatch a un "
-        "Router o a una Centrale: quel bus è la sua dorsale. Tienila in ordine: ogni problema di manutenzione le costa 2 dB."),
-    "rocket_receiver": ("Chiamare casa",
-        "Il tuo razzo è parcheggiato su un altro pianeta: perché non renderlo utile? Metti un Ricevitore radio per "
-        "razzi nella sua stiva mentre è fermo su una piattaforma di lancio, e il razzo diventa un'antenna lì, "
-        "collegata ai satelliti dell'Overworld al livello Alto.%n%nIl razzo ha una stiva solo se è costruito con "
-        "dei bauli. Nell'Overworld lo raggiungono i telefoni a cielo aperto e le reti con una parabola."),
-    "call_between_dimensions": ("Fuori da questo mondo",
-        "Chiama qualcuno in un'altra dimensione: con una coppia di Ripetitori di portale verso il Nether, l'End, il "
-        "Twilight Forest o una dimensione personale, oppure attraverso i satelliti dell'Overworld verso un pianeta "
-        "con un Ricevitore radio per razzi."),
+    "phone_cable": (
+        "Si tirano i cavi",
+        "Stanco di correre da una parte all'altra della base solo per chiedere al tuo amico se ti ha fregato l'acciaio? È ora di tirare una vera linea telefonica.%n%n"
+        "Prepara del Cavo telefonico nell'Assembler (4 per ricetta). Funziona come un cavo GregTech, non perde mai qualità sotto la pioggia e copre fino a 128 blocchi per bus.%n%n"
+        "Ti regaliamo un bel po' di cavo extra così puoi cablare subito tutta la base.",
+    ),
+    "first_phone_setup": (
+        "Driin, driin!",
+        "Ogni rete telefonica parte da due cose: un Router per smistare le chiamate (bastano 8 EU/t in LV) e un Telefono a capo della linea.%n%n"
+        "Craftali entrambi — come ricompensa ti regaliamo un secondo Telefono, così puoi passarlo subito a un amico, collegarli al Router e provare la linea!",
+    ),
+    "first_call": (
+        "Pronto? Mi senti?",
+        "Il momento della verità! Collega due Telefoni a un Router alimentato, fai clic destro per alzare la cornetta e chiama un amico.%n%n"
+        "Senti che chicca: i Telefoni fissi hanno davvero una voce ruvida e gracchiante in chat vocale, proprio come un vecchio telefono di casa!%n%n"
+        "Se in rete c'è un solo altro telefono, alzare la cornetta lo fa squillare in automatico.",
+    ),
+    "exchange": (
+        "La Centrale",
+        "Un solo Router gestisce 8 chiamate — ottimo per iniziare, finché tutto il server non vuole attaccarsi alla tua rete.%n%n"
+        "Costruisci una Centrale: una sala di commutazione multiblocco piena di Rack di commutazione e Line Hatch. Mentre passano le chiamate, le spie dei rack si accendono dal davanti e puoi vedere dal vivo il traffico della tua rete!",
+    ),
+    "coaxial": (
+        "Banda larga",
+        "Devi collegare edifici lontani? Il Cavo telefonico si ferma a 128 blocchi.%n%n"
+        "Passa al Cavo coassiale e a un Router (MV): 4 volte la banda (64 KB/s) e tratte fino a 512 blocchi — e più avanti in HV il Cavo in fibra arriva fino a 4.096 blocchi!",
+    ),
+    "video_call": (
+        "Faccia a faccia",
+        "La voce è bella, ma una videochiamata dal vivo? Piazza un Videotelefono sulla tua rete cablata, fai clic destro per chiamare un amico e guarda il suo personaggio muoversi e annuire in diretta sullo schermo!%n%n"
+        "È anche un vivavoce di stanza: chiunque si trovi entro 4 blocchi entra automaticamente in chiamata e nell'inquadratura.",
+    ),
+    "walkie_talkie": (
+        "Radio tascabile",
+        "Uscite a esplorare o andare in miniera insieme? Prendi un Walkie-talkie! Hai 16 canali radio aperti con push-to-talk (Bloc Maiusc di default): clic destro per cambiare canale, oppure Accovacciati + rotellina per girare canale al volo.%n%n"
+        "Te ne regaliamo un secondo così puoi lanciarlo subito a un amico. (Vuoi anche un altoparlante fisso in base? Dai un'occhiata al Ricetrasmettitore!)",
+    ),
+    "radio_contact": (
+        "Passo e chiudo",
+        "Sintonizzatevi sullo stesso canale, allontanatevi oltre i 16 blocchi, tenete premuto il tasto per parlare e fatevi sentire via etere!%n%n"
+        "Galateo radio: i canali sono aperti a chiunque stia ascoltando, e se due parlano insieme passa solo il segnale più forte. Ricordati di dire \"passo\" quando hai finito!",
+    ),
+    "antenna_t1": (
+        "In onda!",
+        "È ora di tagliare il filo! Costruisci la tua prima Antenna T1: un vero albero radio strallato con lo shelter degli apparati ai piedi.%n%n"
+        "Piazzala più in alto che puoi: l'altezza è tutto, mentre colline e tetti bloccano il segnale. Usa la Line Hatch in regalo nello shelter per collegarla al Router e portare via etere tutta la tua rete cablata!",
+    ),
+    "signal_analyzer": (
+        "A caccia di tacche",
+        "Ti chiedi perché il segnale muore dietro quella collina o dentro il bunker? Tieni in mano un Analizzatore di segnale per vedere dal vivo le tacche VHF/UHF e cosa ti sta uccidendo il segnale.%n%n"
+        "Tieni premuto Accovacciati per il dettaglio in dB — ti mostra perfino una freccia che punta dritta all'antenna a cui sei agganciato!",
+    ),
+    "antenna_t2": (
+        "Più in alto!",
+        "Pronto a coprire tutto il quartiere? L'Antenna T2 raddoppia la portata in campo aperto (~128 blocchi) e gestisce il doppio delle chiamate.%n%n"
+        "Le antenne si agganciano automaticamente tra loro sul territorio, ripetendo tutti i 16 canali radio e passando le chiamate da una torre all'altra.",
+    ),
+    "antenna_t3": (
+        "Oltre la valle",
+        "Un vero traliccio autoportante in Stainless Steel con antenne a pannello in cima: arriva a ~256 blocchi in campo aperto e gestisce 16 chiamate insieme.%n%n"
+        "Piazzalo sulla cima più alta vicino alla base e apri la sua mappa di copertura integrata per ammirare il tuo impero di tacche.",
+    ),
+    "mobile_phone": (
+        "Il cellulare!",
+        "Benvenuto nell'era moderna! Il Telefono cellulare funziona direttamente dall'inventario o da uno slot bauble — premi N (predefinito) per aprirlo, rispondere o riagganciare.%n%n"
+        "Supporta videochiamate (perfino la fotocamera posteriore in prima persona nelle chiamate 1-a-1 con segnale Alto!), rubrica, modalità silenziosa e app personalizzate. Ricordati solo di ricaricarlo in un caricatore HV!",
+    ),
+    "mobile_call": (
+        "Mi senti adesso?",
+        "Fai o ricevi la tua prima chiamata dal Telefono cellulare! Tienilo in mano per vedere le tacche del segnale in tempo reale accanto alla hotbar.%n%n"
+        "Occhio ai temporali: il maltempo indebolisce davvero la ricezione!",
+    ),
+    "group_call": (
+        "Chiamata di gruppo!",
+        "Perché parlare con un solo amico quando puoi chiamare tutta la squadra?%n%n"
+        "Mentre sei in chiamata, apri la tastiera o i contatti e aggiungi altri giocatori — potete parlare fino in 8 contemporaneamente! Riunisci almeno 3 giocatori in chiamata per completare questa quest.",
+    ),
+    "app_mirror": (
+        "L'App Store!",
+        "Sorpresa: il tuo Telefono cellulare non serve solo a chiamare — esegue vere app scritte in Lua e ha un App Store condiviso su tutto il server!%n%n"
+        "Collega un Mirror dell'App Store a qualsiasi bus raggiungibile dai tuoi telefoni. Una volta alimentato, apri l'icona App Store sul telefono per sfogliare e scaricare app via etere!",
+    ),
+    "first_app": (
+        "C'è un'app per tutto",
+        "Proviamolo subito! Installa la tua prima app sul telefono — scaricandola dall'App Store oppure inviando una tua app Lua da un computer OpenComputers.%n%n"
+        "Da Settings puoi perfino controllare il consumo di batteria e i permessi di ogni singola app.",
+    ),
+    "computer_data": (
+        "Hai posta dal server",
+        "Hai mai sognato di ricevere una notifica sul telefono quando una macchina esplode o una tank si svuota in base?%n%n"
+        "Crafta una Scheda BeCom (radio o cablata), combina un qualsiasi disco loot di OpenComputers con una chiave inglese per ottenere il disco becom, e scambia un messaggio dati tra un computer e un telefono (ad esempio con becom send o l'app d'esempio Notes)!",
+    ),
+    "phone_root": (
+        "sudo root",
+        "Hai trovato il segreto! Il sistema operativo base ti sta stretto? Da un computer con una Scheda BeCom, lancia becom root <numero> e conferma sul tuo telefono.%n%n"
+        "Attenzione: fare il root cancella completamente il telefono (zero app di sistema!) e sblocca i permessi di root per le app personalizzate. Puoi sempre tornare indietro con becom unroot <numero>.",
+    ),
+    "portal_relay": (
+        "Attraverso il portale",
+        "Le onde radio da sole non attraversano il Nether, l'End, il Twilight Forest o Personal Space — costruisci un ponte!%n%n"
+        "Piazza un Ripetitore di portale entro 4 blocchi da un portale collegato alla tua rete, attraversa il portale e piazzane un secondo dall'altra parte. Si accoppiano da soli a qualità Alta!",
+    ),
+    "first_satellite": (
+        "Decollo!",
+        "3, 2, 1... Perché fermarsi alle antenne quando puoi conquistare lo spazio?%n%n"
+        "Costruisci la Rampa di lancio per satelliti, carica un Razzo per satelliti e del carburante, tieni il cielo libero sopra la fossa e guarda il tuo primo satellite partire in orbita!%n%n"
+        "Ti regaliamo un Razzo per satelliti extra per aiutarti a mettere su la costellazione.",
+    ),
+    "five_satellites": (
+        "Una costellazione",
+        "Un satellite è un inizio, ma con 5 in orbita sblocchi la copertura su tutta la dimensione! Ogni Telefono cellulare e ogni radio a cielo aperto ora prende da qualsiasi punto del mondo.%n%n"
+        "Vuoi segnale più forte? 14 satelliti danno Medio, 37 Alto e 100 Massimo. Tieni d'occhio la scheda Orbita della rampa: i satelliti rientrano dopo circa 100 giorni di Minecraft!",
+    ),
+    "satellite_dish": (
+        "Rete parabolica",
+        "Stanco di posare chilometri di Cavo in fibra tra una base e l'altra? Rimbalza la tua rete cablata sui satelliti!%n%n"
+        "Costruisci una Parabola satellitare a cielo aperto e collega la sua Line Hatch a un Router o a una Centrale. Unisce la base a tutte le altre Parabole della dimensione — e ai pianeti con un Ricevitore radio per razzi.",
+    ),
+    "rocket_receiver": (
+        "Houston, abbiamo campo",
+        "Il tuo razzo di Galacticraft è parcheggiato sulla Luna a prendere polvere — trasformalo in un ripetitore interplanetario!%n%n"
+        "Metti un Ricevitore radio per razzi nella stiva di un razzo (con bauli) fermo su una piattaforma di lancio su un altro pianeta o stazione spaziale. Collegamento diretto ad alta qualità verso i satelliti dell'Overworld!",
+    ),
+    "call_between_dimensions": (
+        "Fuori da questo mondo",
+        "Metti alla prova la tua rete interdimensionale: chiama un amico che si trova in un'altra dimensione!%n%n"
+        "Che stia scavando nel Nether tramite i Ripetitori di portale o saltellando sulla Luna grazie ai satelliti e al Ricevitore radio per razzi, ti basta comporre il numero.",
+    ),
+    "me_phone": (
+        "Copertura totale AE2",
+        "Hai già una rete AE2 con i Punti d'accesso wireless? Collega un Telefono ME al Terminale di sicurezza ME e goditi segnale Massimo cristallino ovunque arrivi la tua rete ME!%n%n"
+        "Ancora meglio: le app del Telefono ME possono leggere le scorte e avviare crafting automatici dal telefono. Fuori portata ME passa automaticamente ad antenne e satelliti.",
+    ),
+    "me_bridge_call": (
+        "Interurbana ME",
+        "I Telefoni ME sulla stessa rete AE2 si chiamano già senza antenne — ora collegali al resto del mondo!%n%n"
+        "Piazza un Ponte ME su un cavo ME, collegalo con un cavo a un Router o a una Centrale e chiama un qualsiasi telefono esterno dal tuo Telefono ME.",
+    ),
+    "me_apps": (
+        "Ecosistema App ME",
+        "Porta l'App Store e OpenComputers direttamente sulla tua rete AE2.%n%n"
+        "Costruisci il Mirror dell'App Store ME (un multiblocco EV a armadi server) e crafta una Scheda BeCom (ME) per pubblicare, scaricare e scambiare dati a qualità Massima ovunque arrivi la tua rete ME — anche attraverso i Quantum Bridge!",
+    ),
 }

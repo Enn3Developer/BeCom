@@ -8,7 +8,6 @@ item_ids:
   - becom:walkie_talkie:*
   - becom:machine:25007
 quest_ids:
-  - "VdecT0iBUsCxBEbIo6xNeA"
   - "82uwmy_wU3eMPoGqyurVlw"
   - "gNOxxRElWUebInHOkYOeQw"
 ---

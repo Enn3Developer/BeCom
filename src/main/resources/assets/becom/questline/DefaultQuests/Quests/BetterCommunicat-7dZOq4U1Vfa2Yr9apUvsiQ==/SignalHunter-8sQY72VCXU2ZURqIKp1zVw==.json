@@ -1,26 +1,26 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": 79365213721482471,
-      "questIDLow:4": -5444110621092156459
+      "questIDHigh:4": 5874745841317728421,
+      "questIDLow:4": -8175533940696060407
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "A multiblock takes cable through its Line Hatches. Each takes one cable, on its front face, and joins that bus to its machine: an Exchange or an antenna routes its calls, and a Satellite Dish makes it its backhaul.%n%nAn LV hatch takes Phone Cable, an MV one Coaxial too and an HV one Fibre. Its lamp is lit while its machine works.%n%nMore in the guide: [guide page=becom:wired.md]The wired network[/guide].",
+      "desc:8": "Wonder why your signal dies behind that hill or inside your bunker? Hold a Signal Analyzer to see live VHF/UHF reception bars and your biggest signal killer.%n%nHold Sneak for the full dB breakdown \u2014 it even points an arrow straight toward the antenna serving you!%n%nMore in the guide: [guide page=becom:analyzer.md]The Signal Analyzer[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
-        "Damage:2": 25016,
+        "Damage:2": 0,
         "OreDict:8": "",
-        "id:8": "becom:machine"
+        "id:8": "becom:signal_analyzer"
       },
       "isGlobal:1": 0,
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "\u00a72\u00a7lPlug and Play",
+      "name:8": "\u00a76\u00a7lSignal Hunter",
       "partySingleReward:1": 0,
       "questLogic:8": "AND",
       "repeatTime:3": -1,
@@ -32,8 +32,8 @@
       "visibility:8": "NORMAL"
     }
   },
-  "questIDHigh:4": -4472613424559861135,
-  "questIDLow:4": -7528772218964102371,
+  "questIDHigh:4": -953609804620604083,
+  "questIDLow:4": -7399103540660178089,
   "rewards:9": {
     "0:10": {
       "ignoreDisabled:1": 0,
@@ -42,7 +42,7 @@
       "rewards:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 4,
+          "Damage:2": 5,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
         }
@@ -61,9 +61,9 @@
       "requiredItems:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 25016,
+          "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "becom:machine"
+          "id:8": "becom:signal_analyzer"
         }
       },
       "taskID:8": "bq_standard:retrieval"

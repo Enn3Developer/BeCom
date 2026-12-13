@@ -1,26 +1,26 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": -65402956228896849,
-      "questIDLow:4": -8945519870335909461
+      "questIDHigh:4": 2843184896839144012,
+      "questIDLow:4": -8942407194285358329
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "A speakerphone with a screen, for the whole team. The Videophone runs on MV, 32 EU/t, and takes cable on any face, just like a Telephone.%n%nRight-click it to dial, answer or hang up. Everyone within 4 blocks is in the call and on screen, and its loudspeaker carries the call 16 blocks. It hangs up by itself 30 seconds after the last person walks away.%n%nMore in the guide: [guide page=becom:phones.md]Phones[/guide].",
+      "desc:8": "Your Galacticraft rocket is just sitting on the Moon doing nothing \u2014 turn it into an interplanetary relay!%n%nDrop a Rocket Radio Receiver into the cargo of a chest-equipped rocket parked on a launch pad on another planet or space station. Instant High-quality link back to the Overworld's satellites!%n%nMore in the guide: [guide page=becom:space.md]Space and other dimensions[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
-        "Damage:2": 25009,
+        "Damage:2": 0,
         "OreDict:8": "",
-        "id:8": "becom:machine"
+        "id:8": "becom:rocket_radio_receiver"
       },
       "isGlobal:1": 0,
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "\u00a76\u00a7lFace to Face",
+      "name:8": "\u00a75\u00a7lHouston, We Have Signal",
       "partySingleReward:1": 0,
       "questLogic:8": "AND",
       "repeatTime:3": -1,
@@ -32,8 +32,8 @@
       "visibility:8": "NORMAL"
     }
   },
-  "questIDHigh:4": 778593120339578903,
-  "questIDLow:4": -7008273033357809745,
+  "questIDHigh:4": -8459928846686203738,
+  "questIDLow:4": -6588832148752304389,
   "rewards:9": {
     "0:10": {
       "ignoreDisabled:1": 0,
@@ -42,7 +42,7 @@
       "rewards:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 5,
+          "Damage:2": 6,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
         }
@@ -61,9 +61,9 @@
       "requiredItems:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 25009,
+          "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "becom:machine"
+          "id:8": "becom:rocket_radio_receiver"
         }
       },
       "taskID:8": "bq_standard:retrieval"

@@ -25,6 +25,8 @@ import com.enn3developer.becom.logic.app.PhoneApps;
 import com.enn3developer.becom.logic.app.java.JavaApp;
 import com.enn3developer.becom.logic.net.CallGraph;
 import com.enn3developer.becom.logic.phone.PhoneRecord;
+import com.enn3developer.becom.quest.BeComQuests;
+import com.enn3developer.becom.quest.QuestTask;
 import com.enn3developer.becom.server.CallService;
 import com.enn3developer.becom.server.Ownership;
 import com.enn3developer.becom.server.PhoneService;
@@ -225,6 +227,9 @@ public final class StoreService {
             t.appsPerPhone());
         // Only a first install counts for the store's ranking, not installing the same app again.
         if (result == PhoneApps.Installed.NEW) store().installed(id);
+        if (result == PhoneApps.Installed.NEW || result == PhoneApps.Installed.UPDATED) {
+            BeComQuests.complete(QuestTask.APP_INSTALL, java.util.List.of(player.getUniqueID()));
+        }
         data.get()
             .markDirty();
         clock.changed();

@@ -22,5 +22,13 @@ public enum QuestTask {
     /** A launch from their pad leaves its dimension with at least 5 satellites: the pad's owner. */
     FIVE_SATELLITES,
     /** A call connects with people in different dimensions: everyone in it. */
-    CALL_BETWEEN_DIMENSIONS
+    CALL_BETWEEN_DIMENSIONS,
+    /** A connected call has at least 3 participants: everyone in it. */
+    GROUP_CALL,
+    /** An app is installed on a phone, from the App Store or from a computer: the holder. */
+    APP_INSTALL,
+    /** A data message is delivered between a computer and a phone: the phone's holder and owner. */
+    COMPUTER_DATA,
+    /** A phone's owner confirms rooting it from a computer: the owner. */
+    PHONE_ROOT
 }

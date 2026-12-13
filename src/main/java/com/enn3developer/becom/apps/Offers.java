@@ -25,6 +25,8 @@ import com.enn3developer.becom.logic.app.java.JavaApp;
 import com.enn3developer.becom.logic.app.java.JavaApps;
 import com.enn3developer.becom.logic.net.BlockPos;
 import com.enn3developer.becom.logic.phone.PhoneRecord;
+import com.enn3developer.becom.quest.BeComQuests;
+import com.enn3developer.becom.quest.QuestTask;
 import com.enn3developer.becom.server.CallService;
 import com.enn3developer.becom.server.CarriedPhones;
 import com.enn3developer.becom.server.PhoneHandle;
@@ -177,6 +179,7 @@ public final class Offers {
                 boolean root = offer.kind() == Kind.ROOT;
                 host.root(number, root);
                 Chat.tell(player, root ? "becom.apps.rooted" : "becom.apps.unrooted", number);
+                if (root) BeComQuests.complete(QuestTask.PHONE_ROOT, java.util.List.of(player.getUniqueID()));
                 tell(offer, number, "accepted", null);
             }
             case INSTALL, ROOT_INSTALL -> install(player, number, offer, owns, grants);
@@ -237,7 +240,10 @@ public final class Offers {
                 .name(),
             t.appsPerPhone());
         switch (result) {
-            case NEW, UPDATED -> tell(offer, number, "accepted", null);
+            case NEW, UPDATED -> {
+                BeComQuests.complete(QuestTask.APP_INSTALL, java.util.List.of(player.getUniqueID()));
+                tell(offer, number, "accepted", null);
+            }
             case FULL -> tell(offer, number, "full", "the phone has no room for it");
             case OTHER_AUTHOR -> tell(offer, number, "denied", "an app with this id by someone else is installed");
             case RESERVED -> tell(offer, number, "denied", "a mod's app has this id");

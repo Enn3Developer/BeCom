@@ -1,26 +1,26 @@
 {
   "preRequisites:9": {
     "0:10": {
-      "questIDHigh:4": 778593120339578903,
-      "questIDLow:4": -7008273033357809745
+      "questIDHigh:4": -8645891840497459533,
+      "questIDLow:4": -5934294234216730642
     }
   },
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "desc:8": "See someone in a video call, on a Videophone, a Mobile Phone or an ME Phone, with their front camera on.%n%nThe front camera shows your character; the rear camera shows what you see, in calls of two at High or better. Video needs at least Medium: at Low the picture freezes, but the voice carries on.%n%nThe phone screen's Video tab shows the call full size and switches each camera on or off.%n%nMore in the guide: [guide page=becom:phones.md]Phones[/guide].",
+      "desc:8": "You found the secret! Think the stock phone OS is too tame? From a computer with a BeCom Card, run becom root <number> and confirm on your phone.%n%nFair warning: rooting wipes the phone completely blank (no built-in apps at all!) and unlocks full system permissions for custom apps. You can always unroot later with becom unroot <number>.%n%nMore in the guide: [guide page=becom:apps.md]Phone apps[/guide].",
       "globalShare:1": 1,
       "icon:10": {
         "Count:3": 1,
-        "Damage:2": 25009,
+        "Damage:2": 1,
         "OreDict:8": "",
-        "id:8": "becom:machine"
+        "id:8": "becom:becom_card"
       },
       "isGlobal:1": 0,
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "\u00a76\u00a7lSeeing Is Believing",
+      "name:8": "\u00a75\u00a7lsudo root",
       "partySingleReward:1": 0,
       "questLogic:8": "AND",
       "repeatTime:3": -1,
@@ -29,11 +29,11 @@
       "snd_complete:8": "random.levelup",
       "snd_update:8": "random.levelup",
       "taskLogic:8": "AND",
-      "visibility:8": "NORMAL"
+      "visibility:8": "HIDDEN"
     }
   },
-  "questIDHigh:4": -3030962193623132902,
-  "questIDLow:4": -5383714368208024286,
+  "questIDHigh:4": -1771240799519092281,
+  "questIDLow:4": -4851050250890862851,
   "rewards:9": {
     "0:10": {
       "ignoreDisabled:1": 0,
@@ -42,7 +42,7 @@
       "rewards:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 5,
+          "Damage:2": 6,
           "OreDict:8": "",
           "id:8": "enhancedlootbags:lootbag"
         }
@@ -54,17 +54,17 @@
       "rewardID:8": "bq_standard:item",
       "rewards:9": {
         "0:10": {
-          "Count:3": 25,
+          "Count:3": 5,
           "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "dreamcraft:CoinTechnician"
+          "id:8": "dreamcraft:CoinTechnicianI"
         }
       }
     }
   },
   "tasks:9": {
     "0:10": {
-      "becomTask:8": "VIDEO_CALL",
+      "becomTask:8": "PHONE_ROOT",
       "index:3": 0,
       "taskID:8": "becom:event"
     }
