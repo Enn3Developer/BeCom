@@ -29,22 +29,33 @@ public final class HeightRegion {
         return cells[cz * SIDE + cx] & 0xFF;
     }
 
-    public void set(int cx, int cz, int height) {
+    public boolean set(int cx, int cz, int height) {
         byte value = (byte) Math.max(0, Math.min(255, height));
         int i = cz * SIDE + cx;
         if (cells[i] != value) {
             cells[i] = value;
             dirty = true;
+            return true;
         }
+        return false;
     }
 
-    /** Stores a chunk's 16 cells, from {@link #cellsOf}. {@code chunkX}, {@code chunkZ} are region-local. */
-    public void setChunk(int chunkX, int chunkZ, int[] chunkCells) {
+    /**
+     * Stores a chunk's 16 cells, from {@link #cellsOf}. {@code chunkX}, {@code chunkZ} are region-local.
+     *
+     * @return true if at least one cell changed height
+     */
+    public boolean setChunk(int chunkX, int chunkZ, int[] chunkCells) {
+        boolean changed = false;
         for (int z = 0; z < CELLS_PER_CHUNK; z++) {
             for (int x = 0; x < CELLS_PER_CHUNK; x++) {
-                set(chunkX * CELLS_PER_CHUNK + x, chunkZ * CELLS_PER_CHUNK + z, chunkCells[z * CELLS_PER_CHUNK + x]);
+                if (set(
+                    chunkX * CELLS_PER_CHUNK + x,
+                    chunkZ * CELLS_PER_CHUNK + z,
+                    chunkCells[z * CELLS_PER_CHUNK + x])) changed = true;
             }
         }
+        return changed;
     }
 
     public boolean dirty() {

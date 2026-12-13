@@ -81,7 +81,12 @@ public final class ServerEvents {
     @SubscribeEvent
     public void onChunkSave(ChunkDataEvent.Save event) {
         BeComServer becom = BeComServer.get();
-        if (becom != null) becom.heights.chunkChanged(event.world, event.getChunk());
+        if (becom != null && becom.heights.chunkChanged(event.world, event.getChunk())) {
+            becom.antennas.terrainChanged(
+                event.world.provider.dimensionId,
+                event.getChunk().xPosition,
+                event.getChunk().zPosition);
+        }
     }
 
     @SubscribeEvent
@@ -103,6 +108,18 @@ public final class ServerEvents {
      */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onPlace(BlockEvent.PlaceEvent event) {
+        if (!event.isCanceled() && !event.world.isRemote) {
+            BeComServer becom = BeComServer.get();
+            if (becom != null) {
+                if (event instanceof BlockEvent.MultiPlaceEvent multi) {
+                    for (net.minecraftforge.common.util.BlockSnapshot snap : multi.getReplacedBlockSnapshots()) {
+                        becom.heights.markDirty(event.world, snap.x >> 4, snap.z >> 4);
+                    }
+                } else {
+                    becom.heights.markDirty(event.world, event.x >> 4, event.z >> 4);
+                }
+            }
+        }
         Aim aim = aimed;
         aimed = null;
         if (aim == null || aim.player() != event.player || aim.world() != event.world || event.player.isSneaking())
@@ -111,6 +128,13 @@ public final class ServerEvents {
         if (aim.x() + face.offsetX != event.x || aim.y() + face.offsetY != event.y || aim.z() + face.offsetZ != event.z)
             return;
         if (event.world.getTileEntity(aim.x(), aim.y(), aim.z()) instanceof TileCable cable) cable.connect(face);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onBreak(BlockEvent.BreakEvent event) {
+        if (event.isCanceled() || event.world.isRemote) return;
+        BeComServer becom = BeComServer.get();
+        if (becom != null) becom.heights.markDirty(event.world, event.x >> 4, event.z >> 4);
     }
 
     /** Rockets are Galacticraft's entities, so BeCom follows them as they join their world (9.3). */

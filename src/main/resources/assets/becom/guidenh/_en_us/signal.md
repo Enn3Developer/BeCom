@@ -46,4 +46,4 @@ Every call or radio transmission travels hop by hop (for example: phone → ante
 
 **VHF vs. UHF:** Radios use the VHF band, which bends around hills better. Phones use UHF, which needs a clearer line of sight.
 
-> Antennas rescan nearby terrain every **5 minutes**, so newly built structures may take a few minutes to affect your signal.
+> Antennas update within a couple of seconds when you build or break blocks in their reach (with a periodic fallback scan every **5 minutes**).

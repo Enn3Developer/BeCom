@@ -85,14 +85,14 @@ public final class HeightCache implements Terrain {
         return height == 0 ? seaLevel : height;
     }
 
-    /** Takes a chunk's cells from its heightmap. */
-    public void update(Chunk chunk) {
+    /** Takes a chunk's cells from its heightmap. Returns true if any cell's height changed. */
+    public boolean update(Chunk chunk) {
         int[] cells = HeightRegion.cellsOf(chunk.heightMap);
         // Zero means "never seen", so a seen column with nothing in it is stored as 1.
         for (int i = 0; i < cells.length; i++) cells[i] = Math.max(1, cells[i]);
         int cx = chunk.xPosition;
         int cz = chunk.zPosition;
-        region(Math.floorDiv(cx, HeightRegion.CHUNKS), Math.floorDiv(cz, HeightRegion.CHUNKS))
+        return region(Math.floorDiv(cx, HeightRegion.CHUNKS), Math.floorDiv(cz, HeightRegion.CHUNKS))
             .setChunk(Math.floorMod(cx, HeightRegion.CHUNKS), Math.floorMod(cz, HeightRegion.CHUNKS), cells);
     }
 

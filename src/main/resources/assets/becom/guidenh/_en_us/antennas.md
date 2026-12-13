@@ -43,4 +43,4 @@ Right-click the **Antenna Head** to open its screen:
 - Inspect a **coverage map** showing expected ground-level signal around the tower, for either radios or phones.
 - **Team lock:** The owner, their team (ServerUtilities *My Team*, excluding allies and the `"singleplayer"` team on dedicated servers), or a server operator can lock the antenna to their team. Locked antennas only serve team members' devices, but still relay network calls between antennas.
 
-> Antennas scan the surrounding terrain when formed and refresh every **5 minutes** — newly built walls or hills show up on the next scan.
+> Antennas scan surrounding terrain when formed, refresh automatically within a couple of seconds whenever blocks change the skyline nearby, and run a periodic fallback scan every **5 minutes**.

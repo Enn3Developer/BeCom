@@ -46,4 +46,4 @@ Ogni chiamata o trasmissione radio viaggia tratto per tratto (ad esempio: telefo
 
 **VHF vs. UHF:** le radio usano la banda VHF, che aggira meglio le colline. I telefoni usano la banda UHF, che richiede una linea di vista più libera.
 
-> Le antenne riscansionano il terreno intorno ogni **5 minuti**, quindi eventuali nuove costruzioni impiegano qualche minuto a riflettersi sul segnale.
+> Le antenne si aggiornano entro un paio di secondi quando piazzi o rompi blocchi nel loro raggio (con una riscansione periodica di sicurezza ogni **5 minuti**).

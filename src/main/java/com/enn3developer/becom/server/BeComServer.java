@@ -207,7 +207,7 @@ public final class BeComServer {
     public void tick() {
         Runnable task;
         while ((task = LATER.poll()) != null) task.run();
-        heights.tick();
+        heights.tick(antennas::terrainChanged);
         space.tick();
         rockets.tick();
         // Surveys get at most the survey budget per tick. The node sweep walks the world too, so they

@@ -31,6 +31,8 @@ public final class AntennaNetwork {
 
     private static final long OFFLINE_AFTER_TICKS = 40;
     private static final int TICKS_PER_SECOND = 20;
+    // Coalesces rapid block edits (e.g. building a wall) into a single re-survey ~1 second later.
+    private static final long TERRAIN_DEBOUNCE_TICKS = TICKS_PER_SECOND;
 
     /** What the network needs to know about a dimension. */
     public interface Dimensions {
@@ -72,6 +74,7 @@ public final class AntennaNetwork {
         private UUID owner;
         private Survey survey;
         private long surveyedAt = Long.MIN_VALUE;
+        private long resurveyAt = Long.MAX_VALUE;
         private long seenAt = Long.MIN_VALUE;
         private boolean queued;
         private boolean wasWorking;
@@ -184,6 +187,7 @@ public final class AntennaNetwork {
             antenna.rains = dimensions.rains(ref.dimension(), (int) Math.floor(end.x()), (int) Math.floor(end.z()));
             antenna.survey = null;
             antenna.surveyedAt = Long.MIN_VALUE;
+            antenna.resurveyAt = Long.MAX_VALUE;
             antenna.queued = false;
             dropLinks(ref);
             queue(antenna);
@@ -236,6 +240,25 @@ public final class AntennaNetwork {
 
     // region Ticking and surveys
 
+    /**
+     * Terrain height in {@code (chunkX, chunkZ)} changed: schedules a debounced re-survey for any working antenna in
+     * that dimension whose range reaches the chunk. Uses the exact same survey job as the periodic refresh.
+     */
+    public void terrainChanged(int dimension, int chunkX, int chunkZ) {
+        double cx = chunkX * 16.0 + 8.0;
+        double cz = chunkZ * 16.0 + 8.0;
+        long due = tick + TERRAIN_DEBOUNCE_TICKS;
+        for (Antenna antenna : antennas.values()) {
+            if (antenna.ref.dimension() != dimension || !working(antenna) || antenna.end == null) continue;
+            double dx = antenna.end.x() - cx;
+            double dz = antenna.end.z() - cz;
+            double reach = tunables.rangeToHold(antenna.budget) + 16.0;
+            if (dx * dx + dz * dz <= reach * reach && due < antenna.resurveyAt) {
+                antenna.resurveyAt = due;
+            }
+        }
+    }
+
     /** One server tick: notices antennas going offline, queues surveys that are due, and runs survey steps. */
     public void tick(long budgetNanos, LongSupplier clock) {
         tick++;
@@ -251,9 +274,11 @@ public final class AntennaNetwork {
                     // Gone for longer than a survey lasts: unloaded or broken while unloaded. Forget it.
                     it.remove();
                     dropLinks(antenna.ref);
-                } else if (working && !antenna.queued && tick - antenna.surveyedAt >= surveyTicks) {
-                    queue(antenna);
-                }
+                } else if (working && !antenna.queued
+                    && (tick - antenna.surveyedAt >= surveyTicks || tick >= antenna.resurveyAt)) {
+                        antenna.resurveyAt = Long.MAX_VALUE;
+                        queue(antenna);
+                    }
             }
             lookAtTheWeather();
         }

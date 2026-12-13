@@ -43,4 +43,4 @@ Fai clic destro sulla **Testa d'antenna** per aprire la sua interfaccia:
 - Esplori la **mappa di copertura**, che mostra il segnale atteso a terra attorno alla torre (sia per radio che per telefoni).
 - **Blocco squadra:** il proprietario, la sua squadra (ServerUtilities *My Team*, esclusi alleati e la squadra `"singleplayer"` sui server dedicati) o un operatore possono riservare l'antenna alla squadra. Un'antenna riservata serve solo i dispositivi della squadra, ma continua a fare da ponte per le chiamate tra antenne.
 
-> Le antenne scansionano il terreno circostante quando si formano e si aggiornano ogni **5 minuti**: eventuali muri o edifici nuovi compariranno al controllo successivo.
+> Le antenne scansionano il terreno circostante quando si formano, si aggiornano entro un paio di secondi ogni volta che piazzi o rompi blocchi che cambiano il profilo del terreno nei dintorni, e fanno comunque una riscansione periodica ogni **5 minuti**.
