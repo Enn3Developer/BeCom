@@ -40,9 +40,8 @@ configurations {
 
 dependencies {
     // GTNH Voice carries every call: group routing on the server, frame filters and activations on the client.
-    // 0.11.0 adds what BeCom needs: the proximity range, isServed, frame positions, translated group names and
-    // routing test support.
-    implementation("com.github.Enn3Developer:gtnh-voice:v0.11.0:dev")
+    // Requires at least 0.11.0's API (proximity range, isServed, frame positions, translated group names, routing test kit).
+    implementation("com.github.Enn3Developer:gtnh-voice:v0.12.0:dev")
     // GregTech is a hard dependency: tiers, EU power and multiblocks. Pulls StructureLib/ModularUI transitively.
     implementation("com.github.GTNewHorizons:GT5-Unofficial:5.09.54.205:dev")
     // BeCom's machine block is GregTech's, which takes Chisel's facades when Chisel is there: a subclass can't compile
